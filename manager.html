@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <title>Manager Dashboard — Shree Annapurna</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen">
+  <div id="auth-gate"></div>
+
+  <div id="mgr-app" class="hidden min-h-screen flex flex-col">
+    <header class="bg-brand-green text-white px-4 py-3 shadow-md no-print">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 id="mgr-rest-title" class="font-serif-display text-xl font-bold">Manager Dashboard</h1>
+          <p id="mgr-user-label" class="text-xs text-emerald-100"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div id="spark-meter-wrap"></div>
+          <a href="index.html" class="px-3 py-2 rounded-xl bg-white/15 font-bold">Menu</a>
+          <a href="kitchen.html" class="px-3 py-2 rounded-xl bg-white/15 font-bold">KDS</a>
+          <a href="counter.html" class="px-3 py-2 rounded-xl bg-white/15 font-bold">Counter</a>
+          <a href="admin.html" class="px-3 py-2 rounded-xl bg-brand-terracotta font-bold">Admin</a>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 font-bold">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-card border-b border-warm px-4 py-2 overflow-x-auto no-scrollbar no-print">
+      <div id="mgr-tabs" class="max-w-7xl mx-auto flex gap-2 text-xs font-bold">
+        <button data-tab="reports" class="px-4 py-2 rounded-xl bg-brand-green text-white shrink-0">📊 Home & Reports</button>
+        <button data-tab="reservations" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">📅 Reservations</button>
+        <button data-tab="menu" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🍽️ Menu Manager</button>
+        <button data-tab="tables" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">📱 Tables & QRs</button>
+        <button data-tab="orders" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🧾 Order History</button>
+        <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Payment Settings</button>
+        <button data-tab="settings" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Restaurant & Takeaway</button>
+        <button data-tab="staff" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">👥 Staff</button>
+      </div>
+    </nav>
+
+    <main class="max-w-7xl w-full mx-auto p-4 space-y-6">
+
+      <!-- TAB 1: COMBINED HOME & REPORTS -->
+      <section id="panel-reports" class="mgr-panel space-y-5 no-print">
+        <!-- 3 Combined Today Cards (Module C) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase text-muted-warm">🍽️ Dine-In Orders Today</div>
+            <div id="stat-dinein-today" class="font-serif-display text-3xl font-extrabold text-brand-green mt-1">0</div>
+            <div id="stat-dinein-rev" class="text-xs font-semibold text-muted-warm mt-1">₹0 revenue</div>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase text-muted-warm">🛍️ Takeaway Orders Today</div>
+            <div id="stat-takeaway-today" class="font-serif-display text-3xl font-extrabold text-brand-terracotta mt-1">0</div>
+            <div id="stat-takeaway-rev" class="text-xs font-semibold text-muted-warm mt-1">₹0 revenue</div>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase text-muted-warm">📅 Table Bookings Today</div>
+            <div id="stat-bookings-today" class="font-serif-display text-3xl font-extrabold text-indigo-700 mt-1">0</div>
+            <div id="stat-bookings-guests" class="text-xs font-semibold text-muted-warm mt-1">0 total guests</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">Payment Breakdown (UPI / Card / Cash)</h3>
+            <canvas id="chart-payments" height="200"></canvas>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">Table-Wise Sales (₹)</h3>
+            <canvas id="chart-tables" height="200"></canvas>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">🔥 Top Selling Dishes</h3>
+            <div id="top-dishes-list" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: RESERVATIONS CALENDAR (MODULE B) -->
+      <section id="panel-reservations" class="mgr-panel hidden space-y-5 no-print">
+        <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="res-view-day" class="px-3.5 py-2 rounded-xl bg-brand-green text-white text-xs font-bold">Day View</button>
+            <button id="res-view-week" class="px-3.5 py-2 rounded-xl bg-muted-warm text-xs font-bold">Week View</button>
+            <input id="res-filter-date" type="date" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input id="res-block-date" type="date" class="px-2.5 py-1.5 rounded-lg border border-warm bg-cream" />
+            <button id="btn-block-date" class="px-3 py-2 rounded-xl bg-red-600 text-white font-bold">🚫 Block Date</button>
+          </div>
+        </div>
+
+        <!-- Slots & Advance Settings -->
+        <div class="bg-card border border-warm rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="text-xs font-bold text-muted-warm">Booking Advance (₹)</label>
+            <input id="res-adv-amt" type="number" min="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-muted-warm">Time Slots (comma-separated)</label>
+            <input id="res-slots-inp" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          </div>
+          <button id="btn-save-res-cfg" class="py-2.5 px-4 rounded-xl bg-brand-terracotta text-white font-bold text-xs">Save Booking Config</button>
+        </div>
+
+        <div id="blocked-dates-chips" class="flex flex-wrap gap-2"></div>
+        <div id="reservations-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- TAB 3: MENU MANAGER -->
+      <section id="panel-menu" class="mgr-panel hidden space-y-5 no-print">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Add Category -->
+          <form id="cat-form" class="bg-card border border-warm rounded-2xl p-4 space-y-3">
+            <h3 class="font-serif-display text-lg font-bold">Add / Edit Category</h3>
+            <input id="cat-name" type="text" required placeholder="Category Name (e.g. Curries)" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="cat-order" type="number" value="6" placeholder="Order" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <select id="cat-station" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm">
+                <option value="hot_kitchen">Hot Kitchen</option>
+                <option value="tandoor">Tandoor</option>
+                <option value="beverages">Beverages</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-green text-white font-bold text-xs">Save Category</button>
+            <div id="cat-list" class="space-y-1.5 pt-2 border-t border-warm text-xs"></div>
+          </form>
+
+          <!-- Add / Edit Dish -->
+          <form id="dish-form" class="lg:col-span-2 bg-card border border-warm rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif-display text-lg font-bold">Add / Edit Menu Dish</h3>
+              <button type="button" id="dish-reset-btn" class="text-xs text-brand-terracotta underline">Clear Form</button>
+            </div>
+            <input id="d-id" type="hidden" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input id="d-name" type="text" required placeholder="Dish Name" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <select id="d-cat" required class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm"></select>
+              <select id="d-spice" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm">
+                <option value="Mild">Mild</option><option value="Medium" selected>Medium</option><option value="Spicy">Spicy</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <input id="d-price" type="number" required placeholder="Price ₹" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <input id="d-mrp" type="number" placeholder="MRP ₹" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <input id="d-hhprice" type="number" placeholder="Happy Hr ₹" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <input id="d-prep" type="number" value="15" placeholder="Prep min" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+            </div>
+            <textarea id="d-desc" rows="2" placeholder="Dish description..." class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-sm"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="d-img-url" type="url" placeholder="Image URL (or upload file ->)" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <input id="d-img-file" type="file" accept="image/*" class="px-3 py-1.5 rounded-xl border border-warm bg-cream text-xs" />
+            </div>
+            <input id="d-addons" type="text" placeholder="Addons (e.g. Half:-80, Extra Cheese:45)" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+            <div class="flex flex-wrap gap-4 text-xs font-semibold">
+              <label class="flex items-center gap-1.5"><input id="d-veg" type="checkbox" checked /> Veg</label>
+              <label class="flex items-center gap-1.5"><input id="d-jain" type="checkbox" /> Jain</label>
+              <label class="flex items-center gap-1.5"><input id="d-vegan" type="checkbox" /> Vegan</label>
+              <label class="flex items-center gap-1.5"><input id="d-special" type="checkbox" /> Today's Special</label>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-sm">Save Menu Dish</button>
+          </form>
+        </div>
+
+        <div id="mgr-dishes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+      <!-- TAB 4: TABLE & QR MANAGER -->
+      <section id="panel-tables" class="mgr-panel hidden space-y-5">
+        <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-end gap-3 no-print">
+          <div class="flex-1 min-w-[220px]">
+            <label class="text-xs font-bold text-muted-warm">QR Base URL (Editable)</label>
+            <input id="qr-base-url" type="url" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-muted-warm">New Table No</label>
+            <input id="new-tb-no" type="text" placeholder="T11" class="w-24 mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-muted-warm">Seats</label>
+            <input id="new-tb-cap" type="number" value="4" class="w-20 mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          </div>
+          <button id="btn-add-table" class="px-4 py-2.5 rounded-xl bg-brand-green text-white font-bold text-xs">+ Add Table</button>
+          <button id="btn-print-all-qrs" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-xs">🖨️ Print All QRs (1 Page)</button>
+        </div>
+
+        <div id="qr-print-sheet" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4"></div>
+      </section>
+
+      <!-- TAB 5: ORDER HISTORY -->
+      <section id="panel-orders" class="mgr-panel hidden space-y-4 no-print">
+        <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap gap-2.5">
+          <input id="ord-search" type="search" placeholder="Search table, phone, KOT/TK..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          <input id="ord-date" type="date" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          <select id="ord-status" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm">
+            <option value="all">All Statuses</option>
+            <option value="received">Received</option><option value="preparing">Preparing</option>
+            <option value="ready">Ready</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div id="ord-history-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 6: PAYMENT GATEWAY SETTINGS -->
+      <section id="panel-payments" class="mgr-panel hidden no-print">
+        <form id="pay-settings-form" class="bg-card border border-warm rounded-2xl p-5 max-w-2xl space-y-4">
+          <h3 class="font-serif-display text-xl font-bold">Payment Gateway & UPI Setup</h3>
+          <p class="text-xs text-muted-warm">Saved to Firestore <code>settings/payments</code>. Customer checkout reads these live (never hardcoded).</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="text-xs font-bold">Razorpay Key ID</label><input id="ps-rzp-key" type="text" placeholder="rzp_test_..." class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Razorpay Key Secret</label><input id="ps-rzp-secret" type="password" placeholder="Optional server ref" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">UPI ID (VPA)</label><input id="ps-upi" type="text" required placeholder="restaurant@okicici" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Merchant Display Name</label><input id="ps-merchant" type="text" required class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">GST %</label><input id="ps-gst" type="number" value="5" min="0" max="28" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+          </div>
+          <div class="flex flex-wrap gap-5 text-sm font-semibold">
+            <label class="flex items-center gap-2"><input id="ps-en-upi" type="checkbox" checked /> Enable UPI</label>
+            <label class="flex items-center gap-2"><input id="ps-en-card" type="checkbox" checked /> Enable Razorpay Card</label>
+            <label class="flex items-center gap-2"><input id="ps-en-cash" type="checkbox" checked /> Enable Cash at Counter</label>
+            <label class="flex items-center gap-2"><input id="ps-test-mode" type="checkbox" /> Test Mode</label>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-sm">Save Payment Settings</button>
+        </form>
+      </section>
+
+      <!-- TAB 7: RESTAURANT & TAKEAWAY SETTINGS -->
+      <section id="panel-settings" class="mgr-panel hidden no-print">
+        <form id="rest-settings-form" class="bg-card border border-warm rounded-2xl p-5 max-w-3xl space-y-4">
+          <h3 class="font-serif-display text-xl font-bold">Restaurant, Hours & Takeaway Settings</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="text-xs font-bold">Restaurant Name</label><input id="rs-name" type="text" required class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Phone</label><input id="rs-phone" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">WhatsApp Number (with 91)</label><input id="rs-wa" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">GSTIN</label><input id="rs-gstin" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div class="sm:col-span-2"><label class="text-xs font-bold">Address</label><input id="rs-addr" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">WiFi Password</label><input id="rs-wifi" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Google Review URL</label><input id="rs-review" type="url" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Upload New Logo</label><input id="rs-logo-file" type="file" accept="image/*" class="w-full mt-1 text-xs" /></div>
+            <div><label class="text-xs font-bold">Theme Color</label><input id="rs-color" type="color" value="#0F3D2E" class="w-20 h-10 mt-1 rounded" /></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-warm">
+            <div><label class="text-xs font-bold">Open Time</label><input id="hs-open" type="time" value="11:00" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Close Time</label><input id="hs-close" type="time" value="23:00" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Happy Hours (HH:MM-HH:MM)</label><input id="hs-happy" type="text" placeholder="15:00-18:00" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-warm">
+            <label class="flex items-center gap-2 text-sm font-bold"><input id="rs-tk-en" type="checkbox" checked /> Enable Takeaway</label>
+            <div><label class="text-xs font-bold">Packing Charge (₹)</label><input id="rs-pack" type="number" value="20" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">Takeaway Min Order (₹)</label><input id="rs-tk-min" type="number" value="150" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+          </div>
+
+          <div class="flex flex-wrap gap-6 pt-2 border-t border-warm text-sm font-bold">
+            <label class="flex items-center gap-2"><input id="rs-open" type="checkbox" checked /> Restaurant Open</label>
+            <label class="flex items-center gap-2"><input id="rs-otp" type="checkbox" /> Require Phone OTP for Customer Orders</label>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-brand-terracotta text-white font-bold text-sm">Save All Settings</button>
+        </form>
+      </section>
+
+      <!-- TAB 8: STAFF MANAGER -->
+      <section id="panel-staff" class="mgr-panel hidden space-y-4 no-print">
+        <form id="staff-form" class="bg-card border border-warm rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end max-w-4xl">
+          <input id="st-name" type="text" required placeholder="Staff Name" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          <input id="st-email" type="email" required placeholder="Email" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          <input id="st-phone" type="tel" placeholder="Phone" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+          <select id="st-role" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm">
+            <option value="kitchen">Kitchen</option><option value="counter">Counter</option><option value="manager">Manager</option>
+          </select>
+          <button type="submit" class="py-2.5 px-4 rounded-xl bg-brand-green text-white font-bold text-xs">+ Add Staff</button>
+        </form>
+        <div id="staff-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module">
+    import {
+      initBackend, getActiveRestaurantId, subscribeCollection, subscribeDoc,
+      setDocument, addDocument, updateDocument, deleteDocument, uploadImageAsset, onAuthStateChangedListener
+    } from './firebase-config.js';
+    import { applyThemeFromStorage, renderStaffAuthGate, handleLogout, formatINR, showToast, getSparkLimitWarningHtml } from './app.js';
+
+    applyThemeFromStorage();
+    const restId = getActiveRestaurantId();
+    const allowed = ['manager', 'admin'];
+
+    const state = {
+      restaurant: {},
+      categories: [],
+      menuItems: [],
+      tables: [],
+      orders: [],
+      takeawayOrders: [],
+      reservations: [],
+      users: [],
+      paymentSettings: {},
+      hoursSettings: {},
+      resView: 'day',
+      payChart: null,
+      tbChart: null
+    };
+
+    await initBackend();
+
+    onAuthStateChangedListener((user) => {
+      if (!user || !user.isActive || !allowed.includes(user.role)) {
+        document.getElementById('mgr-app').classList.add('hidden');
+        document.getElementById('auth-gate').classList.remove('hidden');
+        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Manager Login', startMgr);
+      } else {
+        startMgr(user);
+      }
+    });
+
+    document.getElementById('btn-logout').onclick = () => handleLogout();
+
+    // Tab switching
+    document.querySelectorAll('#mgr-tabs button').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('#mgr-tabs button').forEach(b => b.className = b === btn ? 'px-4 py-2 rounded-xl bg-brand-green text-white shrink-0' : 'px-4 py-2 rounded-xl bg-muted-warm shrink-0');
+        document.querySelectorAll('.mgr-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.remove('hidden');
+        if (btn.dataset.tab === 'tables') renderTablesQr();
+      };
+    });
+
+    function startMgr(user) {
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('mgr-app').classList.remove('hidden');
+      document.getElementById('mgr-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
+      document.getElementById('spark-meter-wrap').innerHTML = getSparkLimitWarningHtml();
+      document.getElementById('qr-base-url').value = location.origin.startsWith('http') ? location.origin : 'https://shree-annapurna.web.app';
+      document.getElementById('res-filter-date').value = new Date().toISOString().slice(0, 10);
+
+      subscribeDoc('restaurants', restId, (d) => { if (d) { state.restaurant = d; fillRestForm(); renderReservations(); } });
+      subscribeDoc('settings', 'payments', (d) => { if (d) { state.paymentSettings = d; fillPaymentForm(); } });
+      subscribeDoc('settings', 'hours', (d) => { if (d) { state.hoursSettings = d; fillHoursForm(); } });
+      subscribeCollection('categories', (l) => { state.categories = l.sort((a, b) => (a.order || 0) - (b.order || 0)); renderCategories(); }, restId);
+      subscribeCollection('menuItems', (l) => { state.menuItems = l; renderDishes(); renderReports(); }, restId);
+      subscribeCollection('tables', (l) => { state.tables = l.sort((a, b) => a.tableNo.localeCompare(b.tableNo, undefined, { numeric: true })); renderTablesQr(); }, restId);
+      subscribeCollection('orders', (l) => { state.orders = l; renderReports(); renderOrderHistory(); }, restId);
+      subscribeCollection('takeawayOrders', (l) => { state.takeawayOrders = l; renderReports(); renderOrderHistory(); }, restId);
+      subscribeCollection('reservations', (l) => { state.reservations = l; renderReports(); renderReservations(); }, restId);
+      subscribeCollection('users', (l) => { state.users = l; renderStaff(); });
+    }
+
+    // REPORTS & COMBINED HOME
+    function renderReports() {
+      const today = new Date().toISOString().slice(0, 10);
+      const isToday = (ts) => ts && new Date(ts).toISOString().slice(0, 10) === today;
+      const dineToday = state.orders.filter(o => isToday(o.createdAt) && o.status !== 'cancelled');
+      const tkToday = state.takeawayOrders.filter(o => isToday(o.createdAt) && o.status !== 'cancelled');
+      const bkToday = state.reservations.filter(r => r.date === today && r.status !== 'cancelled');
+
+      document.getElementById('stat-dinein-today').textContent = dineToday.length;
+      document.getElementById('stat-dinein-rev').textContent = `${formatINR(dineToday.reduce((s, o) => s + (o.total || 0), 0))} revenue`;
+      document.getElementById('stat-takeaway-today').textContent = tkToday.length;
+      document.getElementById('stat-takeaway-rev').textContent = `${formatINR(tkToday.reduce((s, o) => s + (o.total || 0), 0))} revenue`;
+      document.getElementById('stat-bookings-today').textContent = bkToday.length;
+      document.getElementById('stat-bookings-guests').textContent = `${bkToday.reduce((s, r) => s + (Number(r.partySize) || 0), 0)} total guests`;
+
+      // Top dishes
+      const dishCounts = {};
+      [...dineToday, ...tkToday, ...state.orders].forEach(o => (o.items || []).forEach(i => { dishCounts[i.name] = (dishCounts[i.name] || 0) + (i.qty || 1); }));
+      const top = Object.entries(dishCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      document.getElementById('top-dishes-list').innerHTML = top.map(([name, cnt], idx) => `
+        <div class="flex justify-between p-2 rounded-xl bg-cream border border-warm">
+          <span><strong>#${idx + 1}</strong> ${name}</span>
+          <span class="font-extrabold text-brand-green">${cnt} sold</span>
+        </div>
+      `).join('');
+
+      if (!window.Chart) return;
+      const allPaid = [...state.orders, ...state.takeawayOrders].filter(o => o.status !== 'cancelled');
+      const pm = { upi: 0, card: 0, cash: 0 };
+      allPaid.forEach(o => { const k = o.paymentMethod || 'upi'; pm[k] = (pm[k] || 0) + (o.total || 0); });
+
+      const ctxP = document.getElementById('chart-payments');
+      if (state.payChart) state.payChart.destroy();
+      state.payChart = new Chart(ctxP, {
+        type: 'doughnut',
+        data: { labels: ['UPI', 'Card', 'Cash'], datasets: [{ data: [pm.upi, pm.card, pm.cash], backgroundColor: ['#0F3D2E', '#4F46E5', '#E85D2A'] }] }
+      });
+
+      const tbMap = {};
+      state.orders.forEach(o => { tbMap[o.tableNo] = (tbMap[o.tableNo] || 0) + (o.total || 0); });
+      const ctxT = document.getElementById('chart-tables');
+      if (state.tbChart) state.tbChart.destroy();
+      state.tbChart = new Chart(ctxT, {
+        type: 'bar',
+        data: { labels: Object.keys(tbMap), datasets: [{ label: 'Sales ₹', data: Object.values(tbMap), backgroundColor: '#0F3D2E' }] }
+      });
+    }
+
+    // RESERVATIONS (MODULE B)
+    document.getElementById('res-view-day').onclick = () => { state.resView = 'day'; renderReservations(); };
+    document.getElementById('res-view-week').onclick = () => { state.resView = 'week'; renderReservations(); };
+    document.getElementById('res-filter-date').onchange = () => renderReservations();
+
+    document.getElementById('btn-block-date').onclick = async () => {
+      const dt = document.getElementById('res-block-date').value;
+      if (!dt) return;
+      const blocked = Array.from(new Set([...(state.restaurant.blockedDates || []), dt]));
+      await updateDocument('restaurants', restId, { blockedDates: blocked });
+      showToast(`Blocked ${dt}`, 'info');
+    };
+
+    document.getElementById('btn-save-res-cfg').onclick = async () => {
+      const adv = Number(document.getElementById('res-adv-amt').value) || 0;
+      const slots = document.getElementById('res-slots-inp').value.split(',').map(s => s.trim()).filter(Boolean);
+      await updateDocument('restaurants', restId, { reservationAdvance: adv, reservationSlots: slots });
+      showToast('Reservation config saved!', 'success');
+    };
+
+    function renderReservations() {
+      document.getElementById('res-adv-amt').value = state.restaurant.reservationAdvance ?? 200;
+      document.getElementById('res-slots-inp').value = (state.restaurant.reservationSlots || ['12:30 PM', '01:30 PM', '07:00 PM', '08:00 PM', '09:00 PM']).join(', ');
+
+      const blocked = state.restaurant.blockedDates || [];
+      document.getElementById('blocked-dates-chips').innerHTML = blocked.map(d => `
+        <span class="px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold flex items-center gap-2">
+          🚫 ${d} <button data-unblock="${d}" class="underline">Unblock</button>
+        </span>
+      `).join('');
+      document.querySelectorAll('[data-unblock]').forEach(b => {
+        b.onclick = async () => {
+          await updateDocument('restaurants', restId, { blockedDates: blocked.filter(x => x !== b.dataset.unblock) });
+        };
+      });
+
+      const baseDate = document.getElementById('res-filter-date').value || new Date().toISOString().slice(0, 10);
+      const endWeek = new Date(new Date(baseDate).getTime() + 6 * 86400000).toISOString().slice(0, 10);
+      const list = state.reservations.filter(r => state.resView === 'day' ? r.date === baseDate : (r.date >= baseDate && r.date <= endWeek));
+
+      const wrap = document.getElementById('reservations-list');
+      wrap.innerHTML = list.map(r => `
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-brand-terracotta">${r.bookingId} • ${r.tableNo}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-muted-warm">${r.status.toUpperCase()}</span>
+          </div>
+          <div class="font-bold text-base">${r.name} (${r.phone})</div>
+          <div class="text-xs text-muted-warm">📅 ${r.date} • 🕒 ${r.timeSlot} • 👥 ${r.partySize} Guests • ${r.occasion}</div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button data-rst="${r.id}" data-val="confirmed" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Confirm</button>
+            <button data-rst="${r.id}" data-val="arrived" data-tid="${r.tableId}" class="px-2.5 py-1.5 rounded-lg bg-brand-green text-white text-xs font-bold">Arrived</button>
+            <button data-rst="${r.id}" data-val="cancelled" class="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Cancel</button>
+            <button data-rst="${r.id}" data-val="no-show" class="px-2.5 py-1.5 rounded-lg bg-gray-600 text-white text-xs font-bold">No-Show</button>
+          </div>
+        </div>
+      `).join('') || `<p class="text-sm text-muted-warm col-span-full">No bookings for selected ${state.resView}.</p>`;
+
+      wrap.querySelectorAll('[data-rst]').forEach(b => {
+        b.onclick = async () => {
+          await updateDocument('reservations', b.dataset.rst, { status: b.dataset.val });
+          if (b.dataset.val === 'arrived' && b.dataset.tid) {
+            await updateDocument('tables', b.dataset.tid, { status: 'occupied' });
+            showToast('Guest arrived — Table marked Occupied!', 'success');
+          }
+        };
+      });
+    }
+
+    // MENU MANAGER
+    function renderCategories() {
+      document.getElementById('d-cat').innerHTML = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      const wrap = document.getElementById('cat-list');
+      wrap.innerHTML = state.categories.map(c => `
+        <div class="flex items-center justify-between py-1">
+          <span>${c.order}. ${c.name} (${c.station})</span>
+          <button data-del-cat="${c.id}" class="text-red-600 font-bold">Delete</button>
+        </div>
+      `).join('');
+      wrap.querySelectorAll('[data-del-cat]').forEach(b => b.onclick = () => deleteDocument('categories', b.dataset.delCat));
+    }
+
+    document.getElementById('cat-form').onsubmit = async (e) => {
+      e.preventDefault();
+      await addDocument('categories', {
+        restaurantId: restId,
+        name: document.getElementById('cat-name').value.trim(),
+        order: Number(document.getElementById('cat-order').value) || 1,
+        station: document.getElementById('cat-station').value,
+        isActive: true
+      });
+      e.target.reset();
+      showToast('Category saved!', 'success');
+    };
+
+    document.getElementById('dish-reset-btn').onclick = () => { document.getElementById('dish-form').reset(); document.getElementById('d-id').value = ''; };
+
+    document.getElementById('dish-form').onsubmit = async (e) => {
+      e.preventDefault();
+      let imageUrl = document.getElementById('d-img-url').value.trim();
+      const file = document.getElementById('d-img-file').files[0];
+      if (file) imageUrl = await uploadImageAsset(file, 'menu');
+      const addonsRaw = document.getElementById('d-addons').value.trim();
+      const addons = addonsRaw ? addonsRaw.split(',').map(p => {
+        const [name, price] = p.split(':').map(x => x.trim());
+        return { name, price: Number(price) || 0 };
+      }).filter(a => a.name) : [];
+
+      const payload = {
+        restaurantId: restId,
+        name: document.getElementById('d-name').value.trim(),
+        categoryId: document.getElementById('d-cat').value,
+        spiceLevel: document.getElementById('d-spice').value,
+        price: Number(document.getElementById('d-price').value),
+        mrp: Number(document.getElementById('d-mrp').value) || 0,
+        happyHourPrice: Number(document.getElementById('d-hhprice').value) || 0,
+        prepTime: Number(document.getElementById('d-prep').value) || 15,
+        description: document.getElementById('d-desc').value.trim(),
+        image: imageUrl || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80',
+        addons,
+        isVeg: document.getElementById('d-veg').checked,
+        isJain: document.getElementById('d-jain').checked,
+        isVegan: document.getElementById('d-vegan').checked,
+        isTodaySpecial: document.getElementById('d-special').checked,
+        isAvailable: true
+      };
+      const existingId = document.getElementById('d-id').value;
+      if (existingId) await setDocument('menuItems', existingId, payload, true);
+      else await addDocument('menuItems', payload);
+      e.target.reset();
+      document.getElementById('d-id').value = '';
+      showToast('Dish saved!', 'success');
+    };
+
+    function renderDishes() {
+      const wrap = document.getElementById('mgr-dishes-grid');
+      wrap.innerHTML = state.menuItems.map(d => `
+        <div class="bg-card border border-warm rounded-2xl p-3.5 space-y-2 shadow-sm">
+          <div class="flex gap-3">
+            <img src="${d.image}" class="w-16 h-16 rounded-xl object-cover shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-sm truncate">${d.name}</div>
+              <div class="text-xs font-extrabold text-brand-green">${formatINR(d.price)} ${d.happyHourPrice ? `• HH ${formatINR(d.happyHourPrice)}` : ''}</div>
+              <div class="text-[11px] text-muted-warm">${d.isVeg ? 'Veg' : 'Non-Veg'} • ${d.prepTime || 15}m</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button data-avail="${d.id}" class="px-2.5 py-1 rounded-lg font-bold ${d.isAvailable === false ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'}">${d.isAvailable === false ? 'Sold Out' : 'Available'}</button>
+            <button data-spec="${d.id}" class="px-2.5 py-1 rounded-lg font-bold ${d.isTodaySpecial ? 'bg-brand-terracotta text-white' : 'bg-muted-warm'}">★ Special</button>
+            <button data-edit-d="${d.id}" class="px-2.5 py-1 rounded-lg bg-muted-warm font-bold">Edit</button>
+            <button data-del-d="${d.id}" class="px-2.5 py-1 rounded-lg text-red-600 font-bold">Delete</button>
+          </div>
+        </div>
+      `).join('');
+
+      wrap.querySelectorAll('[data-avail]').forEach(b => b.onclick = () => {
+        const d = state.menuItems.find(x => x.id === b.dataset.avail);
+        updateDocument('menuItems', d.id, { isAvailable: d.isAvailable === false });
+      });
+      wrap.querySelectorAll('[data-spec]').forEach(b => b.onclick = () => {
+        const d = state.menuItems.find(x => x.id === b.dataset.spec);
+        updateDocument('menuItems', d.id, { isTodaySpecial: !d.isTodaySpecial });
+      });
+      wrap.querySelectorAll('[data-del-d]').forEach(b => b.onclick = () => deleteDocument('menuItems', b.dataset.delD));
+      wrap.querySelectorAll('[data-edit-d]').forEach(b => b.onclick = () => {
+        const d = state.menuItems.find(x => x.id === b.dataset.editD);
+        document.getElementById('d-id').value = d.id;
+        document.getElementById('d-name').value = d.name;
+        document.getElementById('d-cat').value = d.categoryId;
+        document.getElementById('d-price').value = d.price;
+        document.getElementById('d-mrp').value = d.mrp || '';
+        document.getElementById('d-hhprice').value = d.happyHourPrice || '';
+        document.getElementById('d-prep').value = d.prepTime || 15;
+        document.getElementById('d-desc').value = d.description || '';
+        document.getElementById('d-img-url').value = d.image || '';
+        document.getElementById('d-veg').checked = !!d.isVeg;
+        document.getElementById('d-jain').checked = !!d.isJain;
+        document.getElementById('d-vegan').checked = !!d.isVegan;
+        document.getElementById('d-special').checked = !!d.isTodaySpecial;
+        document.getElementById('d-addons').value = (d.addons || []).map(a => `${a.name}:${a.price}`).join(', ');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    // TABLES & QR GENERATOR
+    function renderTablesQr() {
+      const base = (document.getElementById('qr-base-url').value || location.origin).replace(/\/$/, '');
+      const wrap = document.getElementById('qr-print-sheet');
+      wrap.innerHTML = state.tables.map(tb => `
+        <div class="bg-card border border-warm rounded-2xl p-4 text-center space-y-2 shadow-sm">
+          <div class="font-serif-display text-xl font-extrabold text-brand-green">${tb.tableNo}</div>
+          <div class="text-[11px] text-muted-warm">Capacity: ${tb.capacity || 4}</div>
+          <div id="qr-box-${tb.id}" class="inline-block bg-white p-2 rounded-xl border"></div>
+          <div class="flex gap-1.5 justify-center pt-1 no-print">
+            <button data-dl-qr="${tb.id}" data-tno="${tb.tableNo}" class="px-2.5 py-1 rounded-lg bg-brand-green text-white text-[11px] font-bold">PNG</button>
+            <button data-del-tb="${tb.id}" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold">Del</button>
+          </div>
+        </div>
+      `).join('');
+
+      state.tables.forEach(tb => {
+        const box = document.getElementById(`qr-box-${tb.id}`);
+        if (box && window.QRCode) {
+          box.innerHTML = '';
+          new QRCode(box, { text: `${base}/index.html?table=${tb.tableNo}`, width: 120, height: 120 });
+        }
+      });
+
+      wrap.querySelectorAll('[data-dl-qr]').forEach(b => {
+        b.onclick = () => {
+          const canvas = document.querySelector(`#qr-box-${b.dataset.dlQr} canvas`);
+          if (!canvas) return showToast('QR canvas ready in a moment', 'info');
+          const a = document.createElement('a');
+          a.href = canvas.toDataURL('image/png');
+          a.download = `Table_${b.dataset.tno}_QR.png`;
+          a.click();
+        };
+      });
+      wrap.querySelectorAll('[data-del-tb]').forEach(b => b.onclick = () => deleteDocument('tables', b.dataset.delTb));
+    }
+
+    document.getElementById('qr-base-url').onchange = () => renderTablesQr();
+    document.getElementById('btn-add-table').onclick = async () => {
+      const no = document.getElementById('new-tb-no').value.trim().toUpperCase();
+      if (!no) return;
+      const base = document.getElementById('qr-base-url').value.replace(/\/$/, '');
+      await setDocument('tables', no, {
+        restaurantId: restId, tableNo: no,
+        capacity: Number(document.getElementById('new-tb-cap').value) || 4,
+        status: 'free', currentOrderId: '', qrCodeUrl: `${base}/index.html?table=${no}`
+      }, true);
+      document.getElementById('new-tb-no').value = '';
+      showToast(`Table ${no} added!`, 'success');
+    };
+    document.getElementById('btn-print-all-qrs').onclick = () => {
+      document.body.classList.add('printing-qrs');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-qrs'), 500);
+    };
+
+    // ORDER HISTORY
+    ['ord-search', 'ord-date', 'ord-status'].forEach(id => {
+      document.getElementById(id).oninput = () => renderOrderHistory();
+    });
+
+    function renderOrderHistory() {
+      const q = document.getElementById('ord-search').value.toLowerCase();
+      const dt = document.getElementById('ord-date').value;
+      const st = document.getElementById('ord-status').value;
+      const all = [
+        ...state.orders.map(o => ({ ...o, _col: 'orders' })),
+        ...state.takeawayOrders.map(o => ({ ...o, _col: 'takeawayOrders' }))
+      ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      const filtered = all.filter(o => {
+        if (st !== 'all' && o.status !== st) return false;
+        if (dt && o.createdAt && new Date(o.createdAt).toISOString().slice(0, 10) !== dt) return false;
+        if (q && !(`${o.tableNo || ''} ${o.orderId || ''} ${o.kotNo || ''} ${o.customerName || ''} ${o.customerPhone || o.phone || ''}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const wrap = document.getElementById('ord-history-list');
+      wrap.innerHTML = filtered.map(o => `
+        <div class="bg-card border border-warm rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <div class="font-bold text-sm">${o.orderId || `Table ${o.tableNo}`} • KOT #${o.kotNo} • ${formatINR(o.total)}</div>
+            <div class="text-muted-warm">${o.customerName || ''} (${o.customerPhone || o.phone || ''}) • ${new Date(o.createdAt).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-muted-warm font-bold">${o.status.toUpperCase()} / ${o.paymentStatus.toUpperCase()}</span>
+            ${o.status !== 'cancelled' ? `<button data-cancel-ord="${o.id}" data-col="${o._col}" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold">Cancel / Refund</button>` : ''}
+          </div>
+        </div>
+      `).join('') || `<p class="text-sm text-muted-warm">No orders match filter.</p>`;
+
+      wrap.querySelectorAll('[data-cancel-ord]').forEach(b => b.onclick = () => updateDocument(b.dataset.col, b.dataset.cancelOrd, { status: 'cancelled' }));
+    }
+
+    // PAYMENT SETTINGS
+    function fillPaymentForm() {
+      const p = state.paymentSettings;
+      document.getElementById('ps-rzp-key').value = p.razorpayKeyId || '';
+      document.getElementById('ps-rzp-secret').value = p.razorpayKeySecret || '';
+      document.getElementById('ps-upi').value = p.upiId || '';
+      document.getElementById('ps-merchant').value = p.merchantName || '';
+      document.getElementById('ps-gst').value = p.gstPercent ?? 5;
+      document.getElementById('ps-en-upi').checked = p.enableUPI !== false;
+      document.getElementById('ps-en-card').checked = p.enableCard !== false;
+      document.getElementById('ps-en-cash').checked = p.enableCash !== false;
+      document.getElementById('ps-test-mode').checked = !!p.testMode;
+    }
+
+    document.getElementById('pay-settings-form').onsubmit = async (e) => {
+      e.preventDefault();
+      await setDocument('settings', 'payments', {
+        razorpayKeyId: document.getElementById('ps-rzp-key').value.trim(),
+        razorpayKeySecret: document.getElementById('ps-rzp-secret').value.trim(),
+        upiId: document.getElementById('ps-upi').value.trim(),
+        merchantName: document.getElementById('ps-merchant').value.trim(),
+        gstPercent: Number(document.getElementById('ps-gst').value) || 5,
+        enableUPI: document.getElementById('ps-en-upi').checked,
+        enableCard: document.getElementById('ps-en-card').checked,
+        enableCash: document.getElementById('ps-en-cash').checked,
+        testMode: document.getElementById('ps-test-mode').checked
+      }, true);
+      showToast('Payment settings saved to Firestore settings/payments!', 'success');
+    };
+
+    // RESTAURANT & TAKEAWAY SETTINGS
+    function fillRestForm() {
+      const r = state.restaurant;
+      document.getElementById('mgr-rest-title').textContent = `${r.name || 'Restaurant'} — Manager`;
+      document.getElementById('rs-name').value = r.name || '';
+      document.getElementById('rs-phone').value = r.phone || '';
+      document.getElementById('rs-wa').value = r.whatsapp || '';
+      document.getElementById('rs-gstin').value = r.gstin || '';
+      document.getElementById('rs-addr').value = r.address || '';
+      document.getElementById('rs-wifi').value = r.wifiPassword || '';
+      document.getElementById('rs-review').value = r.googleReviewUrl || '';
+      document.getElementById('rs-color').value = r.themeColor || '#0F3D2E';
+      document.getElementById('rs-open').checked = r.isOpen !== false;
+      document.getElementById('rs-otp').checked = !!r.requireOtp;
+      document.getElementById('rs-tk-en').checked = r.takeawayEnabled !== false;
+      document.getElementById('rs-pack').value = r.packingCharge ?? 20;
+      document.getElementById('rs-tk-min').value = r.takeawayMinOrder ?? 150;
+    }
+
+    function fillHoursForm() {
+      const h = state.hoursSettings;
+      document.getElementById('hs-open').value = h.openTime || '11:00';
+      document.getElementById('hs-close').value = h.closeTime || '23:00';
+      document.getElementById('hs-happy').value = h.happyHours || '15:00-18:00';
+    }
+
+    document.getElementById('rest-settings-form').onsubmit = async (e) => {
+      e.preventDefault();
+      let logoUrl = state.restaurant.logo || '';
+      const f = document.getElementById('rs-logo-file').files[0];
+      if (f) logoUrl = await uploadImageAsset(f, 'logos');
+      await updateDocument('restaurants', restId, {
+        name: document.getElementById('rs-name').value.trim(),
+        phone: document.getElementById('rs-phone').value.trim(),
+        whatsapp: document.getElementById('rs-wa').value.trim(),
+        gstin: document.getElementById('rs-gstin').value.trim(),
+        address: document.getElementById('rs-addr').value.trim(),
+        wifiPassword: document.getElementById('rs-wifi').value.trim(),
+        googleReviewUrl: document.getElementById('rs-review').value.trim(),
+        themeColor: document.getElementById('rs-color').value,
+        logo: logoUrl,
+        isOpen: document.getElementById('rs-open').checked,
+        requireOtp: document.getElementById('rs-otp').checked,
+        takeawayEnabled: document.getElementById('rs-tk-en').checked,
+        packingCharge: Number(document.getElementById('rs-pack').value) || 0,
+        takeawayMinOrder: Number(document.getElementById('rs-tk-min').value) || 0
+      });
+      await setDocument('settings', 'hours', {
+        openTime: document.getElementById('hs-open').value,
+        closeTime: document.getElementById('hs-close').value,
+        happyHours: document.getElementById('hs-happy').value.trim()
+      }, true);
+      showToast('Restaurant, Hours & Takeaway settings saved!', 'success');
+    };
+
+    // STAFF MANAGER
+    document.getElementById('staff-form').onsubmit = async (e) => {
+      e.preventDefault();
+      await addDocument('users', {
+        name: document.getElementById('st-name').value.trim(),
+        email: document.getElementById('st-email').value.trim(),
+        phone: document.getElementById('st-phone').value.trim(),
+        role: document.getElementById('st-role').value,
+        isActive: true
+      });
+      e.target.reset();
+      showToast('Staff added!', 'success');
+    };
+
+    function renderStaff() {
+      const wrap = document.getElementById('staff-list');
+      wrap.innerHTML = state.users.map(u => `
+        <div class="bg-card border border-warm rounded-2xl p-3.5 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-bold text-sm">${u.name}</div>
+            <div class="text-muted-warm">${u.email || u.phone || ''} • <strong>${(u.role || '').toUpperCase()}</strong></div>
+          </div>
+          <button data-st-act="${u.id}" class="px-3 py-1.5 rounded-lg font-bold ${u.isActive !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+            ${u.isActive !== false ? 'Active' : 'Inactive'}
+          </button>
+        </div>
+      `).join('');
+      wrap.querySelectorAll('[data-st-act]').forEach(b => b.onclick = () => {
+        const u = state.users.find(x => x.id === b.dataset.stAct);
+        updateDocument('users', u.id, { isActive: u.isActive === false });
+      });
+    }
+  </script>
+</body>
+</html>

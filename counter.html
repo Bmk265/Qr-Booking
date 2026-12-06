@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <title>Counter & Captain — Shree Annapurna</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen">
+  <div id="auth-gate"></div>
+
+  <div id="counter-app" class="hidden min-h-screen flex flex-col no-print">
+    <header class="bg-brand-green text-white px-4 py-3 shadow-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="font-serif-display text-xl font-bold">Counter & Captain Dashboard</h1>
+          <p id="counter-user-label" class="text-xs text-emerald-100">Live Floor & Takeaway</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="tab-floor" class="px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-bold">🪑 Floor View</button>
+          <button id="tab-takeaway" class="px-4 py-2 rounded-xl bg-white/15 text-white text-xs font-bold">🛍️ Takeaway (<span id="tk-badge-count">0</span>)</button>
+          <button id="btn-new-parcel" class="px-3.5 py-2 rounded-xl bg-amber-500 text-black text-xs font-extrabold">+ Walk-in Parcel</button>
+          <a href="kitchen.html" class="px-3 py-2 rounded-xl bg-white/15 text-xs font-bold">KDS →</a>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 text-xs font-bold">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto p-4 space-y-5">
+      <!-- Legend -->
+      <div class="flex flex-wrap gap-3 text-xs font-semibold">
+        <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">🟢 Free</span>
+        <span class="px-3 py-1 rounded-full bg-yellow-100 text-yellow-900">🟡 Occupied / Ordering</span>
+        <span class="px-3 py-1 rounded-full bg-orange-100 text-orange-900">🟠 Preparing</span>
+        <span class="px-3 py-1 rounded-full bg-red-100 text-red-900">🔴 Needs Help / Bill Requested</span>
+        <span class="px-3 py-1 rounded-full bg-gray-200 text-gray-800">⚪ Paid</span>
+      </div>
+
+      <!-- Floor Grid -->
+      <section id="view-floor" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4"></section>
+
+      <!-- Takeaway Tab -->
+      <section id="view-takeaway" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-serif-display text-xl font-bold">Takeaway & Parcel Queue</h2>
+        </div>
+        <div id="takeaway-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Table Order Inspector Modal -->
+  <div id="table-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-card border border-warm rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-warm flex items-center justify-between">
+        <div>
+          <h3 id="tm-title" class="font-serif-display text-xl font-bold">Table T1</h3>
+          <p id="tm-subtitle" class="text-xs text-muted-warm"></p>
+        </div>
+        <button id="tm-close" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <!-- Quick Add Manual Item -->
+        <div class="bg-muted-warm p-3 rounded-2xl flex flex-wrap gap-2 items-center">
+          <select id="tm-add-select" class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-warm bg-card text-xs"></select>
+          <button id="tm-add-item-btn" class="px-4 py-2 rounded-xl bg-brand-green text-white text-xs font-bold">+ Add Dish</button>
+        </div>
+
+        <div id="tm-items" class="space-y-2"></div>
+
+        <!-- Discount & Split Bill -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-muted-warm p-3.5 rounded-2xl text-xs">
+          <div>
+            <label class="font-bold block mb-1">Apply Discount (₹)</label>
+            <div class="flex gap-2">
+              <input id="tm-discount" type="number" min="0" value="0" class="w-full px-3 py-1.5 rounded-lg border border-warm bg-card" />
+              <button id="tm-apply-disc" class="px-3 py-1.5 rounded-lg bg-brand-terracotta text-white font-bold">Apply</button>
+            </div>
+          </div>
+          <div>
+            <label class="font-bold block mb-1">Split Bill Calculator</label>
+            <div class="flex items-center gap-2">
+              <input id="tm-split-n" type="number" min="1" max="12" value="2" class="w-16 px-2 py-1.5 rounded-lg border border-warm bg-card" />
+              <span id="tm-split-result" class="font-bold text-brand-green">₹0 / person</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="tm-totals" class="text-sm font-bold text-right space-y-0.5"></div>
+      </div>
+
+      <div class="p-4 border-t border-warm grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <button id="tm-print-kot" class="py-2.5 px-2 rounded-xl bg-gray-800 text-white text-xs font-bold">🖨️ Print KOT</button>
+        <button id="tm-print-bill" class="py-2.5 px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🧾 GST Bill</button>
+        <button id="tm-mark-paid" class="py-2.5 px-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">✓ Mark Paid</button>
+        <button id="tm-resolve-help" class="py-2.5 px-2 rounded-xl bg-amber-500 text-white text-xs font-bold">🔔 Resolve Help</button>
+        <button id="tm-free-table" class="py-2.5 px-2 rounded-xl bg-red-600 text-white text-xs font-bold">🪑 Free Table</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Walk-in Takeaway Parcel Modal -->
+  <div id="parcel-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-card border border-warm rounded-3xl max-w-lg w-full p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="font-serif-display text-lg font-bold">New Walk-in Takeaway Order</h3>
+        <button id="close-parcel" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="p-name" type="text" placeholder="Customer Name" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+        <input id="p-phone" type="tel" placeholder="10-digit Phone" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+      </div>
+      <div id="parcel-menu-pick" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-warm">
+        <span id="parcel-total-lbl" class="font-extrabold text-base">Total: ₹0</span>
+        <button id="parcel-submit" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-sm">Create Takeaway Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden 80mm Thermal KOT & GST Bill Print Containers -->
+  <div id="kot-print-area" class="hidden print:block"></div>
+  <div id="bill-print-area" class="hidden print:block"></div>
+
+  <script type="module">
+    import {
+      initBackend, getActiveRestaurantId, subscribeCollection, subscribeDoc, setDocument, updateDocument, onAuthStateChangedListener, getNextKotNo
+    } from './firebase-config.js';
+    import { applyThemeFromStorage, renderStaffAuthGate, handleLogout, formatINR, showToast } from './app.js';
+
+    applyThemeFromStorage();
+    const restId = getActiveRestaurantId();
+    const allowed = ['counter', 'manager', 'admin'];
+
+    const state = {
+      restaurant: {},
+      tables: [],
+      orders: [],
+      takeawayOrders: [],
+      menuItems: [],
+      paymentSettings: { gstPercent: 5 },
+      selectedTable: null,
+      parcelQty: {}
+    };
+
+    await initBackend();
+
+    onAuthStateChangedListener((user) => {
+      if (!user || !user.isActive || !allowed.includes(user.role)) {
+        document.getElementById('counter-app').classList.add('hidden');
+        document.getElementById('auth-gate').classList.remove('hidden');
+        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Counter / Captain Login', startCounter);
+      } else {
+        startCounter(user);
+      }
+    });
+
+    function startCounter(user) {
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('counter-app').classList.remove('hidden');
+      document.getElementById('counter-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
+
+      subscribeDoc('restaurants', restId, (d) => { if (d) state.restaurant = d; });
+      subscribeDoc('settings', 'payments', (d) => { if (d) state.paymentSettings = d; });
+      subscribeCollection('menuItems', (list) => { state.menuItems = list; populateMenuDropdown(); renderParcelMenu(); }, restId);
+      subscribeCollection('tables', (list) => {
+        state.tables = list.sort((a, b) => a.tableNo.localeCompare(b.tableNo, undefined, { numeric: true }));
+        renderFloor();
+      }, restId);
+      subscribeCollection('orders', (list) => { state.orders = list; renderFloor(); if (state.selectedTable) openTableModal(state.selectedTable.id); }, restId);
+      subscribeCollection('takeawayOrders', (list) => { state.takeawayOrders = list; renderTakeaway(); }, restId);
+    }
+
+    document.getElementById('btn-logout').onclick = () => handleLogout();
+
+    document.getElementById('tab-floor').onclick = () => {
+      document.getElementById('view-floor').classList.remove('hidden');
+      document.getElementById('view-takeaway').classList.add('hidden');
+      document.getElementById('tab-floor').className = 'px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-bold';
+      document.getElementById('tab-takeaway').className = 'px-4 py-2 rounded-xl bg-white/15 text-white text-xs font-bold';
+    };
+    document.getElementById('tab-takeaway').onclick = () => {
+      document.getElementById('view-floor').classList.add('hidden');
+      document.getElementById('view-takeaway').classList.remove('hidden');
+      document.getElementById('tab-takeaway').className = 'px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-bold';
+      document.getElementById('tab-floor').className = 'px-4 py-2 rounded-xl bg-white/15 text-white text-xs font-bold';
+    };
+
+    function getOrderForTable(tb) {
+      if (tb.currentOrderId) {
+        const match = state.orders.find(o => o.id === tb.currentOrderId);
+        if (match) return match;
+      }
+      return state.orders.filter(o => o.tableNo === tb.tableNo && o.paymentStatus !== 'paid' && o.status !== 'cancelled')
+        .sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+    }
+
+    function renderFloor() {
+      const wrap = document.getElementById('view-floor');
+      wrap.innerHTML = state.tables.map(tb => {
+        const ord = getOrderForTable(tb);
+        let style = 'bg-emerald-50 border-emerald-400 text-emerald-950';
+        let label = 'Free';
+        if (tb.status === 'needs_help' || tb.status === 'bill_requested') {
+          style = 'bg-red-50 border-red-500 text-red-950 pulse-alert';
+          label = tb.status === 'needs_help' ? '🔔 NEEDS HELP' : '🧾 BILL REQUESTED';
+        } else if (ord && ord.paymentStatus === 'paid') {
+          style = 'bg-gray-100 border-gray-400 text-gray-800';
+          label = 'Paid (Clear)';
+        } else if (tb.status === 'preparing') {
+          style = 'bg-orange-50 border-orange-400 text-orange-950';
+          label = 'Preparing';
+        } else if (tb.status === 'occupied' || tb.status === 'ordering' || ord) {
+          style = 'bg-yellow-50 border-yellow-400 text-yellow-950';
+          label = 'Occupied';
+        }
+
+        return `
+          <button data-tb-id="${tb.id}" class="p-4 rounded-2xl border-2 text-left shadow-sm hover:scale-[1.02] transition ${style}">
+            <div class="flex items-center justify-between">
+              <span class="font-serif-display text-2xl font-extrabold">${tb.tableNo}</span>
+              <span class="text-xs font-bold opacity-75">👥 ${tb.capacity || 4}</span>
+            </div>
+            <div class="text-xs font-extrabold uppercase mt-2">${label}</div>
+            <div class="text-xs mt-1 font-semibold">${ord ? `KOT #${ord.kotNo} • ${formatINR(ord.total)}` : 'No active bill'}</div>
+          </button>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('[data-tb-id]').forEach(b => {
+        b.onclick = () => openTableModal(b.dataset.tbId);
+      });
+    }
+
+    function populateMenuDropdown() {
+      const sel = document.getElementById('tm-add-select');
+      sel.innerHTML = state.menuItems.filter(m => m.isAvailable !== false)
+        .map(m => `<option value="${m.id}">${m.name} (${formatINR(m.price)})</option>`).join('');
+    }
+
+    function openTableModal(tbId) {
+      const tb = state.tables.find(x => x.id === tbId);
+      if (!tb) return;
+      state.selectedTable = tb;
+      const ord = getOrderForTable(tb);
+
+      document.getElementById('tm-title').textContent = `Table ${tb.tableNo} (${tb.capacity || 4} Seats)`;
+      document.getElementById('tm-subtitle').textContent = ord
+        ? `KOT #${ord.kotNo} • ${ord.customerName || 'Guest'} (${ord.customerPhone || ''}) • Status: ${ord.status.toUpperCase()}`
+        : 'Table currently has no active order. Add an item below to start a captain order.';
+
+      const itemsWrap = document.getElementById('tm-items');
+      if (!ord || !ord.items?.length) {
+        itemsWrap.innerHTML = `<p class="text-xs text-muted-warm text-center py-4">No items yet</p>`;
+      } else {
+        itemsWrap.innerHTML = ord.items.map((it, idx) => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-cream border border-warm text-sm">
+            <div>
+              <div class="font-bold">${it.name}</div>
+              ${it.addon ? `<div class="text-[11px] text-brand-terracotta">${it.addon}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <button data-qminus="${idx}" class="w-7 h-7 rounded bg-muted-warm font-bold">−</button>
+              <span class="font-bold">${it.qty}</span>
+              <button data-qplus="${idx}" class="w-7 h-7 rounded bg-muted-warm font-bold">+</button>
+              <span class="font-bold w-16 text-right">${formatINR(it.price * it.qty)}</span>
+            </div>
+          </div>
+        `).join('');
+
+        itemsWrap.querySelectorAll('[data-qminus]').forEach(b => b.onclick = () => modifyOrderQty(ord, Number(b.dataset.qminus), -1));
+        itemsWrap.querySelectorAll('[data-qplus]').forEach(b => b.onclick = () => modifyOrderQty(ord, Number(b.dataset.qplus), 1));
+      }
+
+      document.getElementById('tm-discount').value = ord?.discount || 0;
+      const total = ord?.total || 0;
+      const splitN = Math.max(1, Number(document.getElementById('tm-split-n').value) || 2);
+      document.getElementById('tm-split-result').textContent = `${formatINR(total / splitN)} / person`;
+      document.getElementById('tm-totals').innerHTML = ord
+        ? `Subtotal: ${formatINR(ord.subtotal)} • GST: ${formatINR(ord.gstAmount)} • Discount: -${formatINR(ord.discount || 0)} • <span class="text-brand-green text-base">Total: ${formatINR(ord.total)}</span>`
+        : '';
+
+      document.getElementById('table-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('tm-close').onclick = () => {
+      state.selectedTable = null;
+      document.getElementById('table-modal').classList.add('hidden');
+    };
+
+    document.getElementById('tm-split-n').oninput = () => {
+      if (!state.selectedTable) return;
+      const ord = getOrderForTable(state.selectedTable);
+      const splitN = Math.max(1, Number(document.getElementById('tm-split-n').value) || 1);
+      document.getElementById('tm-split-result').textContent = `${formatINR((ord?.total || 0) / splitN)} / person`;
+    };
+
+    async function recalcAndSaveOrder(ord, items, discount) {
+      const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+      const gstPct = Number(state.paymentSettings?.gstPercent ?? 5);
+      const gstAmount = Math.round(subtotal * (gstPct / 100));
+      const total = Math.max(0, subtotal + gstAmount + (ord.packingCharge || 0) - discount);
+      await updateDocument('orders', ord.id, { items, subtotal, gstAmount, discount, total });
+    }
+
+    async function modifyOrderQty(ord, idx, delta) {
+      const items = [...ord.items];
+      items[idx].qty += delta;
+      if (items[idx].qty <= 0) items.splice(idx, 1);
+      await recalcAndSaveOrder(ord, items, ord.discount || 0);
+    }
+
+    document.getElementById('tm-add-item-btn').onclick = async () => {
+      const tb = state.selectedTable;
+      const item = state.menuItems.find(m => m.id === document.getElementById('tm-add-select').value);
+      if (!tb || !item) return;
+      let ord = getOrderForTable(tb);
+      if (!ord) {
+        const orderId = `ord_${Date.now()}`;
+        const kotNo = getNextKotNo([...state.orders, ...state.takeawayOrders]);
+        const gstAmount = Math.round(item.price * ((state.paymentSettings?.gstPercent ?? 5) / 100));
+        ord = {
+          id: orderId, restaurantId: restId, tableNo: tb.tableNo, tableId: tb.id, kotNo,
+          items: [{ itemId: item.id, name: item.name, categoryId: item.categoryId, qty: 1, price: item.price, addon: '', note: 'Captain Added' }],
+          subtotal: item.price, gstAmount, discount: 0, packingCharge: 0, total: item.price + gstAmount,
+          status: 'received', orderType: 'dine_in', paymentMethod: 'cash', paymentStatus: 'pending',
+          customerName: 'Walk-in Guest', customerPhone: '', createdAt: Date.now()
+        };
+        await setDocument('orders', orderId, ord, false);
+        await updateDocument('tables', tb.id, { status: 'occupied', currentOrderId: orderId });
+      } else {
+        const items = [...(ord.items || [])];
+        const ex = items.find(x => x.itemId === item.id && !x.addon);
+        if (ex) ex.qty++; else items.push({ itemId: item.id, name: item.name, categoryId: item.categoryId, qty: 1, price: item.price, addon: '', note: '' });
+        await recalcAndSaveOrder(ord, items, ord.discount || 0);
+      }
+      showToast(`Added ${item.name} to ${tb.tableNo}`, 'success');
+    };
+
+    document.getElementById('tm-apply-disc').onclick = async () => {
+      const ord = getOrderForTable(state.selectedTable);
+      if (!ord) return;
+      const disc = Math.max(0, Number(document.getElementById('tm-discount').value) || 0);
+      await recalcAndSaveOrder(ord, ord.items, disc);
+      showToast('Discount applied!', 'success');
+    };
+
+    document.getElementById('tm-mark-paid').onclick = async () => {
+      const ord = getOrderForTable(state.selectedTable);
+      if (!ord) return;
+      await updateDocument('orders', ord.id, { paymentStatus: 'paid', status: 'paid' });
+      await updateDocument('tables', state.selectedTable.id, { status: 'free', currentOrderId: '' });
+      showToast(`${state.selectedTable.tableNo} marked PAID!`, 'success');
+      document.getElementById('table-modal').classList.add('hidden');
+    };
+
+    document.getElementById('tm-resolve-help').onclick = async () => {
+      if (!state.selectedTable) return;
+      const ord = getOrderForTable(state.selectedTable);
+      await updateDocument('tables', state.selectedTable.id, { status: ord ? 'occupied' : 'free' });
+      showToast('Alert resolved!', 'success');
+    };
+
+    document.getElementById('tm-free-table').onclick = async () => {
+      if (!state.selectedTable) return;
+      await updateDocument('tables', state.selectedTable.id, { status: 'free', currentOrderId: '' });
+      showToast(`${state.selectedTable.tableNo} is now FREE`, 'success');
+      document.getElementById('table-modal').classList.add('hidden');
+    };
+
+    // 80mm Thermal KOT Print
+    function printKot(ord) {
+      const el = document.getElementById('kot-print-area');
+      el.innerHTML = `
+        <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px;">
+          <strong>KOT #${ord.kotNo}</strong><br/>
+          ${ord.orderId ? `TAKEAWAY: ${ord.orderId}` : `TABLE: ${ord.tableNo}`}<br/>
+          ${new Date(ord.createdAt).toLocaleTimeString('en-IN')}
+        </div>
+        ${(ord.items || []).map(i => `<div><strong>${i.qty} x ${i.name}</strong>${i.addon ? `<br/><small>  + ${i.addon}</small>` : ''}${i.note ? `<br/><small>  Note: ${i.note}</small>` : ''}</div>`).join('<hr style="border-top:1px dotted #ccc;margin:4px 0;"/>')}
+      `;
+      el.classList.remove('hidden');
+      document.body.classList.add('printing-kot');
+      window.print();
+      setTimeout(() => { document.body.classList.remove('printing-kot'); el.classList.add('hidden'); }, 400);
+    }
+
+    document.getElementById('tm-print-kot').onclick = () => {
+      const ord = getOrderForTable(state.selectedTable);
+      if (ord) printKot(ord);
+    };
+
+    document.getElementById('tm-print-bill').onclick = () => {
+      const ord = getOrderForTable(state.selectedTable);
+      if (!ord) return;
+      const el = document.getElementById('bill-print-area');
+      const r = state.restaurant;
+      el.innerHTML = `
+        <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px;">
+          <strong>${r.name || 'Shree Annapurna'}</strong><br/>
+          <small>${r.address || ''}</small><br/>
+          <small>GSTIN: ${r.gstin || '36AABCS1429B1ZS'}</small><br/>
+          <strong>Table ${ord.tableNo} • KOT #${ord.kotNo}</strong>
+        </div>
+        ${(ord.items || []).map(i => `<div style="display:flex;justify-content:space-between;"><span>${i.qty}x ${i.name}</span><span>₹${i.price * i.qty}</span></div>`).join('')}
+        <hr style="border-top:1px dashed #000;margin:6px 0;"/>
+        <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span>₹${ord.subtotal}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span>GST</span><span>₹${ord.gstAmount}</span></div>
+        ${ord.discount ? `<div style="display:flex;justify-content:space-between;"><span>Discount</span><span>-₹${ord.discount}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:14px;"><span>TOTAL</span><span>₹${ord.total}</span></div>
+      `;
+      el.classList.remove('hidden');
+      document.body.classList.add('printing-bill');
+      window.print();
+      setTimeout(() => { document.body.classList.remove('printing-bill'); el.classList.add('hidden'); }, 400);
+    };
+
+    // Takeaway Tab
+    function renderTakeaway() {
+      const activeCount = state.takeawayOrders.filter(t => t.status !== 'pickedup').length;
+      document.getElementById('tk-badge-count').textContent = activeCount;
+      const wrap = document.getElementById('takeaway-list');
+      const sorted = [...state.takeawayOrders].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      wrap.innerHTML = sorted.map(tk => `
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold text-brand-terracotta">${tk.orderId || tk.id}</span>
+              <h3 class="font-bold text-base">${tk.customerName} (${tk.phone})</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${tk.status === 'ready' ? 'bg-emerald-100 text-emerald-800' : tk.status === 'pickedup' ? 'bg-gray-200 text-gray-700' : 'bg-amber-100 text-amber-900'}">${tk.status.toUpperCase()}</span>
+          </div>
+          <div class="text-xs text-muted-warm">
+            ${tk.pickupTime === 'scheduled' ? `🕒 Scheduled: ${tk.pickupDateTime}` : '⚡ ASAP Pickup'} • Payment: <strong>${tk.paymentStatus.toUpperCase()}</strong>
+          </div>
+          <div class="text-xs space-y-1 bg-cream p-2.5 rounded-xl border border-warm">
+            ${(tk.items || []).map(i => `<div><strong>${i.qty}×</strong> ${i.name}</div>`).join('')}
+          </div>
+          <div class="flex items-center justify-between font-extrabold text-sm">
+            <span>Total: ${formatINR(tk.total)}</span>
+            <div class="flex gap-1.5">
+              ${tk.status !== 'ready' && tk.status !== 'pickedup' ? `<button data-tk-act="${tk.id}" data-st="ready" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Ready</button>` : ''}
+              ${tk.status !== 'pickedup' ? `<button data-tk-act="${tk.id}" data-st="pickedup" class="px-3 py-1.5 rounded-lg bg-brand-green text-white text-xs font-bold">Picked Up</button>` : ''}
+              ${tk.paymentStatus !== 'paid' ? `<button data-tk-pay="${tk.id}" class="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold">Mark Paid</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('') || `<p class="text-sm text-muted-warm">No takeaway orders yet.</p>`;
+
+      wrap.querySelectorAll('[data-tk-act]').forEach(b => b.onclick = () => updateDocument('takeawayOrders', b.dataset.tkAct, { status: b.dataset.st }));
+      wrap.querySelectorAll('[data-tk-pay]').forEach(b => b.onclick = () => updateDocument('takeawayOrders', b.dataset.tkPay, { paymentStatus: 'paid' }));
+    }
+
+    // Walk-in Parcel Creator
+    document.getElementById('btn-new-parcel').onclick = () => { state.parcelQty = {}; renderParcelMenu(); document.getElementById('parcel-modal').classList.remove('hidden'); };
+    document.getElementById('close-parcel').onclick = () => document.getElementById('parcel-modal').classList.add('hidden');
+
+    function renderParcelMenu() {
+      const wrap = document.getElementById('parcel-menu-pick');
+      wrap.innerHTML = state.menuItems.filter(m => m.isAvailable !== false).map(m => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-cream border border-warm text-xs">
+          <span><strong>${m.name}</strong> (${formatINR(m.price)})</span>
+          <div class="flex items-center gap-2">
+            <button data-pm="${m.id}" class="w-6 h-6 rounded bg-muted-warm font-bold">−</button>
+            <span class="w-4 text-center font-bold">${state.parcelQty[m.id] || 0}</span>
+            <button data-pp="${m.id}" class="w-6 h-6 rounded bg-muted-warm font-bold">+</button>
+          </div>
+        </div>
+      `).join('');
+      wrap.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { const id = b.dataset.pm; state.parcelQty[id] = Math.max(0, (state.parcelQty[id] || 0) - 1); renderParcelMenu(); });
+      wrap.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { const id = b.dataset.pp; state.parcelQty[id] = (state.parcelQty[id] || 0) + 1; renderParcelMenu(); });
+      const sub = state.menuItems.reduce((s, m) => s + (state.parcelQty[m.id] || 0) * m.price, 0);
+      document.getElementById('parcel-total-lbl').textContent = `Subtotal: ${formatINR(sub)}`;
+    }
+
+    document.getElementById('parcel-submit').onclick = async () => {
+      const items = state.menuItems.filter(m => (state.parcelQty[m.id] || 0) > 0)
+        .map(m => ({ itemId: m.id, name: m.name, categoryId: m.categoryId, qty: state.parcelQty[m.id], price: m.price, addon: '', note: 'Counter Parcel' }));
+      if (!items.length) return showToast('Select at least 1 dish', 'error');
+      const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+      const gstAmount = Math.round(subtotal * ((state.paymentSettings?.gstPercent ?? 5) / 100));
+      const packingCharge = Number(state.restaurant?.packingCharge ?? 20);
+      const kotNo = getNextKotNo([...state.orders, ...state.takeawayOrders]);
+      const tkId = `tk_${Date.now()}`;
+      await setDocument('takeawayOrders', tkId, {
+        id: tkId, orderId: `TK-${kotNo}`, restaurantId: restId, kotNo,
+        customerName: document.getElementById('p-name').value.trim() || 'Walk-in Parcel',
+        phone: document.getElementById('p-phone').value.trim() || '0000000000',
+        items, pickupTime: 'asap', pickupDateTime: '',
+        subtotal, gstAmount, packingCharge, total: subtotal + gstAmount + packingCharge,
+        status: 'received', paymentMethod: 'cash', paymentStatus: 'pending', createdAt: Date.now()
+      }, false);
+      document.getElementById('parcel-modal').classList.add('hidden');
+      showToast(`Takeaway TK-${kotNo} created!`, 'success');
+    };
+  </script>
+</body>
+</html>

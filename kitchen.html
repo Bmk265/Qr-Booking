@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <title>Kitchen Display (KDS) — Shree Annapurna</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen">
+  <div id="auth-gate"></div>
+
+  <div id="kds-app" class="hidden min-h-screen flex flex-col">
+    <header class="bg-brand-green text-white px-4 py-3 shadow-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">👨‍🍳</span>
+          <div>
+            <h1 class="font-serif-display text-lg sm:text-xl font-bold">Kitchen Display System (KDS)</h1>
+            <p id="kds-user-label" class="text-xs text-emerald-100">Live Firestore Sync</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Station Filter -->
+          <div id="station-filters" class="flex gap-1 bg-black/20 p-1 rounded-xl text-xs font-bold">
+            <button data-st="all" class="px-3 py-1.5 rounded-lg bg-brand-terracotta text-white">All</button>
+            <button data-st="hot_kitchen" class="px-3 py-1.5 rounded-lg text-white/85">Hot Kitchen</button>
+            <button data-st="tandoor" class="px-3 py-1.5 rounded-lg text-white/85">Tandoor</button>
+            <button data-st="beverages" class="px-3 py-1.5 rounded-lg text-white/85">Beverages</button>
+          </div>
+          <button id="btn-soldout-modal" class="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">🚫 Sold Out Items</button>
+          <button id="btn-enable-notif" class="px-3 py-2 rounded-xl bg-white/15 text-xs font-bold">🔔 Sound/Alerts</button>
+          <a href="counter.html" class="px-3 py-2 rounded-xl bg-white/15 text-xs font-bold">Counter →</a>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 text-xs font-bold">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Column 1: New Orders -->
+      <section class="bg-card border border-warm rounded-2xl p-3.5 flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-warm mb-3">
+          <h2 class="font-serif-display text-lg font-bold text-red-600">🔴 New Orders (Received)</h2>
+          <span id="cnt-received" class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 text-xs font-extrabold">0</span>
+        </div>
+        <div id="col-received" class="space-y-3 flex-1"></div>
+      </section>
+
+      <!-- Column 2: Preparing -->
+      <section class="bg-card border border-warm rounded-2xl p-3.5 flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-warm mb-3">
+          <h2 class="font-serif-display text-lg font-bold text-amber-600">🟠 Preparing</h2>
+          <span id="cnt-preparing" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">0</span>
+        </div>
+        <div id="col-preparing" class="space-y-3 flex-1"></div>
+      </section>
+
+      <!-- Column 3: Ready -->
+      <section class="bg-card border border-warm rounded-2xl p-3.5 flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-warm mb-3">
+          <h2 class="font-serif-display text-lg font-bold text-emerald-700">🟢 Ready to Serve / Pickup</h2>
+          <span id="cnt-ready" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">0</span>
+        </div>
+        <div id="col-ready" class="space-y-3 flex-1"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Quick Sold Out Drawer Modal -->
+  <div id="soldout-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-warm flex items-center justify-between">
+        <h3 class="font-serif-display text-lg font-bold">Instant Dish Availability (Sold Out)</h3>
+        <button id="close-soldout" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div id="soldout-list" class="p-4 overflow-y-auto space-y-2"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      initBackend, getActiveRestaurantId, subscribeCollection, updateDocument, onAuthStateChangedListener
+    } from './firebase-config.js';
+    import {
+      applyThemeFromStorage, renderStaffAuthGate, handleLogout, playKitchenBeep, notifyBrowser, getMinutesElapsed, showToast
+    } from './app.js';
+
+    applyThemeFromStorage();
+    const restId = getActiveRestaurantId();
+    const allowed = ['kitchen', 'manager', 'admin'];
+
+    const state = {
+      categories: [],
+      menuItems: [],
+      dineOrders: [],
+      takeawayOrders: [],
+      station: 'all',
+      knownOrderIds: new Set(),
+      firstLoad: true
+    };
+
+    await initBackend();
+
+    onAuthStateChangedListener((user) => {
+      if (!user || !user.isActive || !allowed.includes(user.role)) {
+        document.getElementById('kds-app').classList.add('hidden');
+        document.getElementById('auth-gate').classList.remove('hidden');
+        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Kitchen Display Login', startKds);
+      } else {
+        startKds(user);
+      }
+    });
+
+    function startKds(user) {
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('kds-app').classList.remove('hidden');
+      document.getElementById('kds-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
+
+      subscribeCollection('categories', (list) => { state.categories = list; renderColumns(); }, restId);
+      subscribeCollection('menuItems', (list) => { state.menuItems = list; renderSoldOutList(); }, restId);
+      subscribeCollection('orders', (list) => { handleIncomingOrders(list, 'dine'); }, restId);
+      subscribeCollection('takeawayOrders', (list) => { handleIncomingOrders(list, 'takeaway'); }, restId);
+
+      setInterval(renderColumns, 15000);
+    }
+
+    function handleIncomingOrders(list, src) {
+      if (src === 'dine') state.dineOrders = list;
+      else state.takeawayOrders = list;
+
+      const allNew = list.filter(o => o.status === 'received');
+      if (!state.firstLoad) {
+        const brandNew = allNew.filter(o => !state.knownOrderIds.has(o.id));
+        if (brandNew.length) {
+          playKitchenBeep();
+          brandNew.forEach(o => notifyBrowser('New Kitchen Order!', `${o.orderId || `Table ${o.tableNo}`} • KOT #${o.kotNo}`));
+          showToast(`🔔 ${brandNew.length} New Order(s) received!`, 'success');
+        }
+      }
+      list.forEach(o => state.knownOrderIds.add(o.id));
+      state.firstLoad = false;
+      renderColumns();
+    }
+
+    document.querySelectorAll('#station-filters button').forEach(btn => {
+      btn.onclick = () => {
+        state.station = btn.dataset.st;
+        document.querySelectorAll('#station-filters button').forEach(b => {
+          b.className = b === btn ? 'px-3 py-1.5 rounded-lg bg-brand-terracotta text-white' : 'px-3 py-1.5 rounded-lg text-white/85';
+        });
+        renderColumns();
+      };
+    });
+
+    document.getElementById('btn-enable-notif').onclick = async () => {
+      playKitchenBeep();
+      if ('Notification' in window) await Notification.requestPermission();
+      showToast('Kitchen sound & browser alerts enabled!', 'success');
+    };
+    document.getElementById('btn-logout').onclick = () => handleLogout();
+    document.getElementById('btn-soldout-modal').onclick = () => document.getElementById('soldout-modal').classList.remove('hidden');
+    document.getElementById('close-soldout').onclick = () => document.getElementById('soldout-modal').classList.add('hidden');
+
+    function getCategoryStation(catId) {
+      return state.categories.find(c => c.id === catId)?.station || 'hot_kitchen';
+    }
+
+    function renderColumns() {
+      const combined = [
+        ...state.dineOrders.map(o => ({ ...o, _col: 'orders' })),
+        ...state.takeawayOrders.map(o => ({ ...o, _col: 'takeawayOrders' }))
+      ].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+      const buckets = { received: [], preparing: [], ready: [] };
+      for (const ord of combined) {
+        if (!buckets[ord.status]) continue;
+        const filteredItems = state.station === 'all'
+          ? (ord.items || [])
+          : (ord.items || []).filter(it => getCategoryStation(it.categoryId) === state.station);
+        if (!filteredItems.length) continue;
+        buckets[ord.status].push({ ...ord, filteredItems });
+      }
+
+      ['received', 'preparing', 'ready'].forEach(st => {
+        document.getElementById(`cnt-${st}`).textContent = buckets[st].length;
+        document.getElementById(`col-${st}`).innerHTML = buckets[st].length
+          ? buckets[st].map(ord => orderCardHtml(ord)).join('')
+          : `<p class="text-xs text-muted-warm text-center py-8">No orders here</p>`;
+      });
+
+      document.querySelectorAll('[data-kds-act]').forEach(btn => {
+        btn.onclick = async () => {
+          const { id, col, next, tableid } = btn.dataset;
+          await updateDocument(col, id, { status: next });
+          if (col === 'orders' && tableid) {
+            const tbStatus = next === 'preparing' ? 'preparing' : next === 'ready' ? 'occupied' : 'occupied';
+            await updateDocument('tables', tableid, { status: tbStatus });
+          }
+          showToast(`Order moved to ${next.toUpperCase()}`, 'success');
+        };
+      });
+    }
+
+    function orderCardHtml(ord) {
+      const mins = getMinutesElapsed(ord.createdAt);
+      const timerColor = mins < 10 ? 'bg-emerald-100 text-emerald-800' : mins <= 15 ? 'bg-amber-100 text-amber-900' : 'bg-red-600 text-white';
+      const isTk = ord._col === 'takeawayOrders';
+      const headerLabel = isTk ? `🛍️ ${ord.orderId}` : `🪑 Table ${ord.tableNo}`;
+
+      let actionBtn = '';
+      if (ord.status === 'received') {
+        actionBtn = `<button data-kds-act="1" data-id="${ord.id}" data-col="${ord._col}" data-tableid="${ord.tableId || ''}" data-next="preparing" class="w-full py-3 rounded-xl bg-amber-500 text-white font-extrabold text-sm shadow">Accept → Preparing</button>`;
+      } else if (ord.status === 'preparing') {
+        actionBtn = `<button data-kds-act="1" data-id="${ord.id}" data-col="${ord._col}" data-tableid="${ord.tableId || ''}" data-next="ready" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-sm shadow">Mark Ready ✓</button>`;
+      } else if (ord.status === 'ready') {
+        const nextSt = isTk ? 'pickedup' : 'served';
+        actionBtn = `<button data-kds-act="1" data-id="${ord.id}" data-col="${ord._col}" data-tableid="${ord.tableId || ''}" data-next="${nextSt}" class="w-full py-3 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">${isTk ? 'Mark Picked Up' : 'Mark Served & Clear'}</button>`;
+      }
+
+      return `
+        <div class="rounded-2xl border-2 border-warm bg-cream p-3.5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-extrabold uppercase text-brand-terracotta">KOT #${ord.kotNo}</span>
+              <h3 class="text-lg font-extrabold">${headerLabel}</h3>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${timerColor}">⏱ ${mins}m</span>
+          </div>
+          ${isTk && ord.pickupTime === 'scheduled' ? `<div class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">🕒 Pickup: ${ord.pickupDateTime}</div>` : ''}
+          <div class="space-y-2">
+            ${ord.filteredItems.map(it => `
+              <div class="bg-card p-2.5 rounded-xl border border-warm">
+                <div class="text-base font-extrabold"><span class="text-brand-terracotta">${it.qty}×</span> ${it.name}</div>
+                ${it.addon ? `<div class="text-xs font-semibold text-brand-green">+ ${it.addon}</div>` : ''}
+                ${it.note ? `<div class="mt-1 text-xs font-bold bg-amber-100 text-amber-950 px-2 py-1 rounded">📝 ${it.note}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+          ${actionBtn}
+        </div>
+      `;
+    }
+
+    function renderSoldOutList() {
+      const wrap = document.getElementById('soldout-list');
+      wrap.innerHTML = state.menuItems.map(it => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl border border-warm bg-cream">
+          <span class="font-bold text-sm">${it.name}</span>
+          <button data-toggle-avail="${it.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold ${it.isAvailable === false ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'}">
+            ${it.isAvailable === false ? 'Sold Out (Tap to Restore)' : 'Available'}
+          </button>
+        </div>
+      `).join('');
+      wrap.querySelectorAll('[data-toggle-avail]').forEach(b => {
+        b.onclick = async () => {
+          const item = state.menuItems.find(x => x.id === b.dataset.toggleAvail);
+          await updateDocument('menuItems', item.id, { isAvailable: item.isAvailable === false });
+          showToast(`${item.name} updated!`, 'info');
+        };
+      });
+    }
+  </script>
+</body>
+</html>

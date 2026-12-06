@@ -1,0 +1,152 @@
+/* Shree Annapurna - QR Menu & Restaurant Suite Styles */
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-cream: #FFF8F0;
+  --surface-card: #FFFFFF;
+  --surface-muted: #F5ECE1;
+  --brand-green: #0F3D2E;
+  --brand-green-light: #195944;
+  --brand-terracotta: #E85D2A;
+  --brand-terracotta-dark: #C94A1C;
+  --text-main: #1A1A18;
+  --text-muted: #66635B;
+  --border-warm: #E8DDD0;
+}
+
+html.dark {
+  --bg-cream: #121715;
+  --surface-card: #1B2320;
+  --surface-muted: #242E2A;
+  --brand-green: #22785B;
+  --brand-green-light: #2B9270;
+  --brand-terracotta: #F06D3E;
+  --brand-terracotta-dark: #D95729;
+  --text-main: #F4EFE6;
+  --text-muted: #A6B0AA;
+  --border-warm: #2E3A35;
+}
+
+body {
+  background-color: var(--bg-cream);
+  color: var(--text-main);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-serif-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.bg-cream { background-color: var(--bg-cream); }
+.bg-card { background-color: var(--surface-card); }
+.bg-muted-warm { background-color: var(--surface-muted); }
+.bg-brand-green { background-color: var(--brand-green); }
+.bg-brand-terracotta { background-color: var(--brand-terracotta); }
+.text-brand-green { color: var(--brand-green); }
+.text-brand-terracotta { color: var(--brand-terracotta); }
+.text-main { color: var(--text-main); }
+.text-muted-warm { color: var(--text-muted); }
+.border-warm { border-color: var(--border-warm); }
+
+/* Hide scrollbars for horizontal carousels & category tabs */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Veg / Non-Veg / Jain Indian FSSAI indicators */
+.fssai-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid;
+  flex-shrink: 0;
+}
+.fssai-veg { border-color: #16803C; }
+.fssai-veg::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #16803C;
+}
+.fssai-nonveg { border-color: #B91C1C; }
+.fssai-nonveg::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-bottom: 8px solid #B91C1C;
+}
+
+/* Smooth slide-up drawer */
+@keyframes slideUp {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-slide-up { animation: slideUp 0.22s ease-out forwards; }
+
+/* Pulsing alert for Needs Help / Bill Requested */
+@keyframes pulseAlert {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+}
+.pulse-alert { animation: pulseAlert 1.6s infinite; }
+
+/* Safe touch targets */
+button, a.btn-touch {
+  min-height: 40px;
+}
+
+/* Print Styles: 80mm Thermal KOT, GST Bill, & All-QR Print Sheet */
+@media print {
+  body { background: #FFFFFF !important; color: #000000 !important; }
+  .no-print { display: none !important; }
+
+  body.printing-kot * { visibility: hidden; }
+  body.printing-kot #kot-print-area,
+  body.printing-kot #kot-print-area * { visibility: visible; }
+  body.printing-kot #kot-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 76mm;
+    padding: 4mm;
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.35;
+    background: #fff;
+    color: #000;
+  }
+
+  body.printing-bill * { visibility: hidden; }
+  body.printing-bill #bill-print-area,
+  body.printing-bill #bill-print-area * { visibility: visible; }
+  body.printing-bill #bill-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 80mm;
+    padding: 6mm;
+    background: #fff;
+    color: #000;
+  }
+
+  body.printing-qrs * { visibility: hidden; }
+  body.printing-qrs #qr-print-sheet,
+  body.printing-qrs #qr-print-sheet * { visibility: visible; }
+  body.printing-qrs #qr-print-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    padding: 12px;
+  }
+}

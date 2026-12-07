@@ -15,16 +15,16 @@
 </head>
 <body class="bg-cream text-main min-h-screen">
   <!-- Mandatory Demo Banner -->
-  <div class="bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-50">
-    🎭 You are viewing DEMO - Data resets daily
+  <div id="demo-global-banner" class="bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-50">
+    🎭 This is DEMO - Try It! Scan, Order, See Kitchen. Your real restaurant will look like this. Call +91 98490 00001 to start.
   </div>
 
   <header class="bg-brand-green text-white px-4 py-6 rounded-b-3xl shadow-lg">
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div>
         <span class="px-2.5 py-0.5 rounded-full bg-brand-terracotta text-[11px] font-extrabold uppercase">Public Sandbox</span>
-        <h1 class="font-serif-display text-2xl sm:text-3xl font-bold mt-1">Demo Bistro &amp; Kitchen</h1>
-        <p class="text-xs text-emerald-100 mt-1">20 Demo Dishes • 10 Tables (T1–T10) • 15 Sample Orders • Real notifications disabled</p>
+        <h1 class="font-serif-display text-2xl sm:text-3xl font-bold mt-1">Shree Annapurna - Demo</h1>
+        <p class="text-xs text-emerald-100 mt-1">6 Categories • 18 Dishes (English + తెలుగు) • 5 Tables (T1–T5) • 8 Sample Orders • 2 Coupons</p>
       </div>
       <div class="flex flex-wrap gap-2 text-xs">
         <a href="/super-admin" class="px-3.5 py-2 rounded-xl bg-white/15 font-bold hover:bg-white/25">Super Admin</a>
@@ -40,7 +40,7 @@
         <div class="space-y-2">
           <div class="inline-flex w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 items-center justify-center text-2xl">📱</div>
           <h2 class="font-serif-display text-xl font-bold">Customer QR Menu</h2>
-          <p class="text-xs text-muted-warm">Browse 20 demo dishes, place dine-in or takeaway orders, and test shared table carts without logging in.</p>
+          <p class="text-xs text-muted-warm">Browse 18 bilingual dishes across 6 categories, apply WELCOME10 / DEMO50 coupons, and test shared table carts.</p>
           <div class="pt-1">
             <label class="text-[11px] font-bold text-muted-warm block mb-1">Choose Table</label>
             <select id="demo-table-sel" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-bold"></select>
@@ -57,7 +57,7 @@
         <div class="space-y-2">
           <div class="inline-flex w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 items-center justify-center text-2xl">📊</div>
           <h2 class="font-serif-display text-xl font-bold">Manager Dashboard</h2>
-          <p class="text-xs text-muted-warm">View 15 seeded report orders, manage the 20 menu items, generate table QRs, and configure payment settings.</p>
+          <p class="text-xs text-muted-warm">View all 8 seeded today orders (#D101–#D108), GST bills with UPI QR, and 18 menu dishes.</p>
           <div class="p-3 rounded-2xl bg-muted-warm border border-warm text-xs space-y-1 font-mono">
             <div>Email: <strong>demo@demo.com</strong></div>
             <div>Password: <strong>demo123</strong></div>
@@ -74,7 +74,7 @@
         <div class="space-y-2">
           <div class="inline-flex w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-800 items-center justify-center text-2xl">👨‍🍳</div>
           <h2 class="font-serif-display text-xl font-bold">KDS &amp; Staff Terminals</h2>
-          <p class="text-xs text-muted-warm">Live Kitchen Display System (KDS), Counter billing, and Waiter floor service scoped to Demo Bistro.</p>
+          <p class="text-xs text-muted-warm">Live Kitchen Display System (KDS), Counter billing, and Waiter floor service scoped to Shree Annapurna - Demo.</p>
           <div class="p-3 rounded-2xl bg-muted-warm border border-warm text-xs space-y-1 font-mono">
             <div>Kitchen PIN: <strong>1111</strong></div>
             <div>Counter PIN: <strong>2222</strong></div>
@@ -105,25 +105,31 @@
   <script type="module">
     import {
       initBackend, DEMO_RESTAURANT_ID, setActiveRestaurantId, setActiveBranchId,
-      loginWithEmail, loginStaffWithPin
+      loginWithEmail, loginStaffWithPin, ensureDemoSeeded, checkAndAutoResetDemoOrders, subscribeDoc
     } from '/firebase-config.js';
-    import { applyThemeFromStorage, toggleDarkMode, showToast } from '/app.js';
+    import { applyThemeFromStorage, toggleDarkMode, showToast, renderDemoBanner } from '/app.js';
     import { initPwaFeatures } from '/pwa.js';
 
     applyThemeFromStorage();
     document.getElementById('theme-toggle').onclick = () => toggleDarkMode();
 
     await initBackend();
+    await ensureDemoSeeded();
+    await checkAndAutoResetDemoOrders();
     setActiveRestaurantId(DEMO_RESTAURANT_ID);
     setActiveBranchId('br_demo_main');
+    renderDemoBanner(DEMO_RESTAURANT_ID);
+    subscribeDoc('settings', 'saasPayments', (pg) => {
+      if (pg?.whatsapp) renderDemoBanner(DEMO_RESTAURANT_ID, { superAdminPhone: pg.whatsapp });
+    });
     initPwaFeatures({
-      restaurant: { id: DEMO_RESTAURANT_ID, slug: 'demo', name: 'Demo Bistro & Kitchen', themeColor: '#0F3D2E' },
+      restaurant: { id: DEMO_RESTAURANT_ID, slug: 'demo', name: 'Shree Annapurna - Demo', themeColor: '#7C2D12' },
       mode: 'customer',
       showSplash: false
     });
 
     const tSel = document.getElementById('demo-table-sel');
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 5; i++) {
       const opt = document.createElement('option');
       opt.value = `T${i}`;
       opt.textContent = `Table T${i}`;

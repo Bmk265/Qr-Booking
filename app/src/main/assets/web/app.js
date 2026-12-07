@@ -21,6 +21,7 @@ import {
   getTodayYYYYMMDD,
   isDemoRestaurant,
   isSuperAdminRole,
+  resetDemoRestaurant,
   DEMO_RESTAURANT_ID
 } from '/firebase-config.js';
 
@@ -273,21 +274,72 @@ export function notifyBrowser(title, body, restId = null) {
   }
 }
 
-export function renderDemoBanner(restOrId) {
+let _lastDemoSuperAdmin = null;
+let _lastDemoAdminPhone = '';
+
+function formatSaPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '+91 98490 00001';
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  }
+  return String(raw).startsWith('+') ? String(raw) : `+${digits}`;
+}
+
+export function renderDemoBanner(restOrId, options = {}) {
   const existing = document.getElementById('demo-global-banner');
   if (!isDemoRestaurant(restOrId)) {
     if (existing) existing.remove();
     return;
   }
-  if (existing) return;
-  const bar = document.createElement('div');
+  if (typeof options.isSuperAdmin === 'boolean') _lastDemoSuperAdmin = options.isSuperAdmin;
+  if (options.superAdminPhone) _lastDemoAdminPhone = options.superAdminPhone;
+
+  let isSuper = _lastDemoSuperAdmin === true;
+  if (!isSuper) {
+    try {
+      const stored = JSON.parse(localStorage.getItem('annapurna_demo_user') || 'null');
+      if (stored && isSuperAdminRole(stored.role)) isSuper = true;
+    } catch (_) {}
+  }
+
+  const displayPhone = formatSaPhone(_lastDemoAdminPhone || '+91 98490 00001');
+  const telHref = `tel:${displayPhone.replace(/\s+/g, '')}`;
+
+  const bar = existing || document.createElement('div');
   bar.id = 'demo-global-banner';
-  bar.className = 'bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-[60] no-print flex flex-wrap items-center justify-center gap-3';
+  bar.className = 'bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-[60] no-print flex flex-wrap items-center justify-center gap-2.5';
   bar.innerHTML = `
-    <span>🎭 You are viewing DEMO - Data resets daily</span>
+    <span>🎭 This is DEMO - Try It! Scan, Order, See Kitchen. Your real restaurant will look like this. Call <a href="${telHref}" class="underline font-black">${displayPhone}</a> to start.</span>
     <a href="/demo" class="px-2.5 py-0.5 rounded-full bg-black text-white text-[11px] font-bold hover:opacity-90">Demo Hub →</a>
+    ${isSuper ? `<button id="demo-banner-reset-btn" type="button" class="px-2.5 py-0.5 rounded-full bg-red-700 text-white text-[11px] font-extrabold hover:bg-red-800 shadow">🔄 Reset Demo Data</button>` : ''}
   `;
-  document.body.prepend(bar);
+  if (!existing) document.body.prepend(bar);
+
+  const resetBtn = bar.querySelector('#demo-banner-reset-btn');
+  if (resetBtn) {
+    resetBtn.onclick = async () => {
+      resetBtn.disabled = true;
+      const prevTxt = resetBtn.textContent;
+      resetBtn.textContent = 'Resetting...';
+      try {
+        if (typeof options.onResetDemo === 'function') {
+          await options.onResetDemo();
+        } else {
+          await resetDemoRestaurant({ ordersOnly: true });
+        }
+        showToast('Demo orders & table statuses reset to fresh showcase!', 'success');
+      } catch (err) {
+        showToast(err?.message || 'Failed to reset demo data', 'error');
+      } finally {
+        resetBtn.disabled = false;
+        resetBtn.textContent = prevTxt;
+      }
+    };
+  }
 }
 
 export function getMinutesElapsed(createdAt) {
@@ -329,7 +381,7 @@ export function renderRestaurantNotFound(containerEl, { reason = '', host = '', 
         <div class="flex flex-wrap gap-2 justify-center pt-2">
           <a href="tel:+919849000001" class="px-4 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">📞 Call Support</a>
           <a href="https://wa.me/919849000001?text=${encodeURIComponent(`Hi Support, restaurant not found for slug: ${slug || host || 'unknown'}`)}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">💬 WhatsApp Support</a>
-          <a href="/r/annapurna?table=T4" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Open Demo Menu</a>
+          <a href="/r/demo?table=T4" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Open Demo Menu</a>
           <a href="/super-admin" class="px-4 py-2.5 rounded-xl bg-muted-warm text-main text-xs font-bold">Super Admin</a>
         </div>
       </div>

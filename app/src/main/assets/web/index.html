@@ -376,7 +376,8 @@
       initBackend, setActiveRestaurantId, setActiveBranchId, subscribeCollection, subscribeDoc,
       setDocument, updateDocument, addDocument, queueOfflineOrder, getNextKotNo, isSubscriptionBlocked,
       sendPhoneOtp, verifyPhoneOtp, resolveTenantContext, subscribeRestaurantBySlug, clearRestaurantSwitchCache,
-      detectTenantFromLocation, isDemoRestaurant, incrementCouponUsage, reserveNextBillNo
+      detectTenantFromLocation, isDemoRestaurant, incrementCouponUsage, reserveNextBillNo,
+      ensureDemoSeeded, checkAndAutoResetDemoOrders, onAuthStateChangedListener, isSuperAdminRole
     } from '/firebase-config.js';
     import {
       t, getLang, setLang, formatINR, applyThemeFromStorage, toggleDarkMode,
@@ -452,7 +453,9 @@
       modalQty: 1,
       modalSelectedAddons: new Set(),
       otpVerified: false,
-      selectedRating: 5
+      selectedRating: 5,
+      isSuperAdminUser: false,
+      saasAdminPhone: ''
     };
 
     applyThemeFromStorage();
@@ -540,6 +543,21 @@
     });
 
     await initBackend();
+
+    onAuthStateChangedListener((authUser) => {
+      state.isSuperAdminUser = !!(authUser && isSuperAdminRole(authUser.role));
+      if (state.restaurant && isDemoRestaurant(state.restaurant)) {
+        renderDemoBanner(state.restaurant, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
+      }
+    });
+    subscribeDoc('settings', 'saasPayments', (pg) => {
+      if (pg?.whatsapp) {
+        state.saasAdminPhone = pg.whatsapp;
+        if (state.restaurant && isDemoRestaurant(state.restaurant)) {
+          renderDemoBanner(state.restaurant, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
+        }
+      }
+    });
 
     function cleanupTenantDataListeners() {
       if (unsubBranchList) { try { unsubBranchList(); } catch (_) {} unsubBranchList = null; }
@@ -704,6 +722,7 @@
       );
     }
 
+    let demoAutoResetChecked = false;
     function bindActiveRestaurant(doc, token) {
       if (token !== routeLoadToken || !doc) return;
       const switchedRestaurant = activeBoundRestId !== doc.id;
@@ -711,7 +730,11 @@
       restId = doc.id;
       clearRestaurantSwitchCache(restId);
       setActiveRestaurantId(restId);
-      renderDemoBanner(doc);
+      if (isDemoRestaurant(doc) && !demoAutoResetChecked) {
+        demoAutoResetChecked = true;
+        checkAndAutoResetDemoOrders();
+      }
+      renderDemoBanner(doc, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
       onRestaurantDocUpdate(doc);
 
       if (!switchedRestaurant && unsubDataList.length > 0) return;
@@ -758,6 +781,11 @@
       const hint = detectTenantFromLocation();
       if (hint.explicit) {
         clearRestaurantSwitchCache('');
+      }
+      if (String(hint.slug || '').toLowerCase() === 'demo') {
+        await ensureDemoSeeded();
+        await checkAndAutoResetDemoOrders();
+        demoAutoResetChecked = true;
       }
 
       if ((hint.type === 'path' || hint.type === 'subdomain') && hint.slug) {
@@ -815,7 +843,7 @@
       if (state.dietFilter === 'nonveg' && item.isVeg) return false;
       if (state.dietFilter === 'jain' && !item.isJain) return false;
       if (state.dietFilter === 'vegan' && !item.isVegan) return false;
-      if (state.search && !(`${item.name} ${item.description} ${(item.tags || []).join(' ')}`).toLowerCase().includes(state.search)) return false;
+      if (state.search && !(`${item.name} ${item.teluguName || ''} ${item.description} ${(item.tags || []).join(' ')}`).toLowerCase().includes(state.search)) return false;
       return true;
     }
 
@@ -985,8 +1013,9 @@
           <div class="p-3">
             <div class="flex items-center gap-1.5">
               <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
-              <h4 class="font-bold text-sm truncate" style="font-family:${tpl.displayFont}">${item.name}</h4>
+              <h4 class="font-bold text-sm truncate" style="font-family:${tpl.displayFont}">${esc(item.name)}</h4>
             </div>
+            ${item.teluguName ? `<div class="text-[11px] font-semibold text-brand-terracotta truncate mt-0.5">${esc(item.teluguName)}</div>` : ''}
             <div class="flex items-center justify-between mt-2">
               <span class="font-extrabold text-sm ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${formatINR(getEffectivePrice(item))}</span>
               <button data-add-id="${item.id}" ${item.isAvailable === false ? 'disabled' : ''} class="px-3 py-1 rounded-lg text-xs font-bold ${item.isAvailable === false ? 'bg-gray-300 text-gray-600' : 'bg-brand-terracotta text-white'}">
@@ -1000,7 +1029,10 @@
     }
 
     function renderPopular() {
-      const popular = [...state.menuItems].filter(filterItem).sort((a, b) => (b.orderCount || 0) - (a.orderCount || 0)).slice(0, 4);
+      const popular = [...state.menuItems]
+        .filter(filterItem)
+        .sort((a, b) => (Number(!!b.isPopular) - Number(!!a.isPopular)) || ((b.orderCount || 0) - (a.orderCount || 0)))
+        .slice(0, 4);
       const wrap = document.getElementById('popular-grid');
       const tpl = state.activeTemplate || getHomepageTemplate(state.restaurant?.homepageTemplate || 'classic_list');
       wrap.className = getMenuGridClass(tpl.id);
@@ -1043,7 +1075,7 @@
       state.modalItem = item;
       state.modalQty = 1;
       state.modalSelectedAddons = new Set();
-      document.getElementById('dm-name').textContent = item.name;
+      document.getElementById('dm-name').textContent = item.teluguName ? `${item.name} (${item.teluguName})` : item.name;
       document.getElementById('dm-desc').textContent = item.description || '';
       document.getElementById('dm-note').value = '';
       document.getElementById('dm-qty').textContent = '1';
@@ -1793,6 +1825,7 @@
       const combined = [...state.orders, ...state.takeawayOrders]
         .filter((o) => {
           if (filterPhone) return (o.customerPhone || o.phone || '').includes(filterPhone);
+          if (isDemoRestaurant(restId)) return true;
           return (targetPhone && (o.customerPhone === targetPhone || o.phone === targetPhone)) ||
             o.id === lastTk ||
             (!o.orderId && o.tableNo === tableNo);

@@ -90,7 +90,8 @@
     import {
       initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId,
       subscribeCollection, subscribeDoc, updateDocument, onAuthStateChangedListener,
-      isSuperAdminRole, isSubscriptionBlocked, DEMO_RESTAURANT_ID, resolveTenantContext
+      isSuperAdminRole, isSubscriptionBlocked, DEMO_RESTAURANT_ID, resolveTenantContext,
+      isDemoRestaurant, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, playKitchenBeep, notifyBrowser, getMinutesElapsed, showToast, mountBranchSelector
@@ -189,7 +190,10 @@
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('kds-app').classList.remove('hidden');
       document.getElementById('kds-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
-      renderDemoBanner(restId);
+      if (isDemoRestaurant(restId)) {
+        ensureDemoSeeded().then(() => checkAndAutoResetDemoOrders());
+      }
+      renderDemoBanner(restId, { isSuperAdmin: superMode });
 
       subscribeDoc('restaurants', restId, (doc) => {
         if (!doc) return;
@@ -201,7 +205,7 @@
           renderSubscriptionBlocked(blk, doc, { isCustomer: false, onLogout: () => handleLogout() });
           return;
         }
-        renderDemoBanner(doc);
+        renderDemoBanner(doc, { isSuperAdmin: superMode });
         state.restaurantName = doc.name || state.restaurantName;
         initPwaFeatures({ restaurant: doc, mode: 'manager', showSplash: false });
         refreshKdsBranchUI();

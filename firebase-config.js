@@ -11,7 +11,8 @@ const LS_KEYS = {
   OFFLINE_QUEUE: 'annapurna_offline_queue',
   SPARK_USAGE: 'annapurna_spark_usage',
   DEMO_USER: 'annapurna_demo_user',
-  IMPERSONATE_REST: 'annapurna_impersonate_rest_id'
+  IMPERSONATE_REST: 'annapurna_impersonate_rest_id',
+  DEMO_LAST_RESET: 'annapurna_demo_last_reset_v1'
 };
 
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('annapurna_sync') : null;
@@ -422,12 +423,21 @@ export function getTodayYYYYMMDD() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export const DEMO_RESTAURANT_ID = 'demo_restaurant';
+export const DEMO_RESTAURANT_ID = 'demo-restaurant';
+export const DEMO_AUTO_RESET_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 hours
 
 export function isDemoRestaurant(restOrId) {
   if (!restOrId) return false;
-  if (typeof restOrId === 'string') return restOrId === DEMO_RESTAURANT_ID;
-  return restOrId.id === DEMO_RESTAURANT_ID || String(restOrId.plan || '').toLowerCase() === 'demo' || String(restOrId.slug || '').toLowerCase() === 'demo';
+  if (typeof restOrId === 'string') {
+    return restOrId === DEMO_RESTAURANT_ID || restOrId === 'demo_restaurant' || restOrId === 'demo';
+  }
+  return (
+    restOrId.id === DEMO_RESTAURANT_ID ||
+    restOrId.id === 'demo_restaurant' ||
+    restOrId.isDemo === true ||
+    String(restOrId.plan || '').toLowerCase() === 'demo' ||
+    String(restOrId.slug || '').toLowerCase() === 'demo'
+  );
 }
 
 export function isSubscriptionBlocked(restaurant) {
@@ -500,129 +510,199 @@ export function buildDemoRestaurantSeed() {
   const br = 'br_demo_main';
   const now = Date.now();
   const today = getTodayYYYYMMDD();
+  const utcDayFloor = new Date(`${today}T00:00:30.000Z`).getTime();
+  const tsAgo = (mins) => Math.max(utcDayFloor, now - mins * 60 * 1000);
 
   const demoDishesSpec = [
-    ['Paneer Tikka Masala', 'cat_demo_tandoor', 280, 320, 240, true, true, false, 'Medium', 'hot_kitchen', 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=600&q=80', true],
-    ['Hyderabadi Chicken Biryani', 'cat_demo_mains', 340, 380, 300, false, false, false, 'Spicy', 'hot_kitchen', 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=600&q=80', true],
-    ['Veg Dum Biryani', 'cat_demo_mains', 230, 260, 200, true, false, true, 'Medium', 'hot_kitchen', 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80', true],
-    ['Crispy Chilli Paneer', 'cat_demo_starters', 240, 270, 210, true, false, false, 'Spicy', 'hot_kitchen', 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80', false],
-    ['Chicken 65 Fry', 'cat_demo_starters', 310, 350, 275, false, false, false, 'Spicy', 'hot_kitchen', 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&w=600&q=80', true],
-    ['Tandoori Malai Broccoli', 'cat_demo_tandoor', 250, 290, 220, true, true, false, 'Mild', 'tandoor', 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=600&q=80', false],
-    ['Seekh Mutton Kebab', 'cat_demo_tandoor', 390, 440, 350, false, false, false, 'Spicy', 'tandoor', 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80', false],
-    ['Dal Makhani Slow-Simmered', 'cat_demo_mains', 220, 250, 190, true, true, false, 'Mild', 'hot_kitchen', 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80', true],
-    ['Butter Chicken Classic', 'cat_demo_mains', 350, 390, 310, false, false, false, 'Mild', 'hot_kitchen', 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=600&q=80', true],
-    ['Palak Paneer Homestyle', 'cat_demo_mains', 260, 290, 230, true, true, false, 'Medium', 'hot_kitchen', 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=600&q=80', false],
-    ['Punjabi Samosa Platter', 'cat_demo_starters', 120, 140, 99, true, true, true, 'Medium', 'hot_kitchen', 'https://images.unsplash.com/photo-1601050690117-94f5f6fa8bd7?auto=format&fit=crop&w=600&q=80', false],
-    ['Gobi Manchurian Dry', 'cat_demo_starters', 200, 230, 175, true, false, true, 'Medium', 'hot_kitchen', 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=600&q=80', false],
-    ['Garlic Butter Naan', 'cat_demo_breads', 75, 90, 60, true, false, false, 'Mild', 'tandoor', 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=600&q=80', false],
-    ['Tandoori Butter Roti', 'cat_demo_breads', 45, 55, 35, true, true, false, 'Mild', 'tandoor', 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=600&q=80', false],
-    ['Stuffed Aloo Kulcha', 'cat_demo_breads', 95, 110, 80, true, false, false, 'Mild', 'tandoor', 'https://images.unsplash.com/photo-1628294895950-9805252327bc?auto=format&fit=crop&w=600&q=80', false],
-    ['Jeera Basmati Rice', 'cat_demo_mains', 150, 175, 130, true, true, true, 'Mild', 'hot_kitchen', 'https://images.unsplash.com/photo-1516714435131-44d6b64dc6a2?auto=format&fit=crop&w=600&q=80', false],
-    ['Irani Cardamom Chai', 'cat_demo_beverages', 45, 55, 35, true, true, false, 'Mild', 'beverages', 'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=600&q=80', false],
-    ['Kesar Mango Lassi', 'cat_demo_beverages', 115, 135, 95, true, true, false, 'Mild', 'beverages', 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80', true],
-    ['Fresh Mint Nimbu Pani', 'cat_demo_beverages', 70, 85, 55, true, true, true, 'Mild', 'beverages', 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80', false],
-    ['Hot Gulab Jamun (2 pcs)', 'cat_demo_beverages', 95, 115, 80, true, true, false, 'Mild', 'beverages', 'https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?auto=format&fit=crop&w=600&q=80', false]
+    // [id, name, teluguName, categoryId, price, isVeg, isPopular, isTodaySpecial, spiceLevel, image, descEn, descTe, orderCount]
+    ['demo_item_1', 'Chicken Dum Biryani', 'చికెన్ దమ్ బిర్యానీ', 'cat_demo_biryani', 220, false, true, true, 'Spicy', 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=600&q=80', 'Slow-cooked Hyderabadi basmati rice layered with spiced chicken.', 'సుగంధ ద్రవ్యాలతో వండిన హైదరాబాదీ చికెన్ దమ్ బిర్యానీ.', 240],
+    ['demo_item_2', 'Paneer Biryani', 'పన్నీర్ బిర్యానీ', 'cat_demo_biryani', 180, true, false, false, 'Medium', 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80', 'Fragrant dum rice tossed with roasted cottage cheese & saffron.', 'వేయించిన పన్నీర్ ముక్కలతో కమ్మని దమ్ బిర్యానీ.', 145],
+    ['demo_item_3', 'Mutton Biryani', 'మటన్ దమ్ బిర్యానీ', 'cat_demo_biryani', 320, false, true, true, 'Spicy', 'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=600&q=80', 'Tender marinated mutton cooked on dum with aged basmati.', 'మృదువైన మటన్ మరియు బాస్మతి బియ్యంతో రాయల్ దమ్ బిర్యానీ.', 215],
+    ['demo_item_4', 'Egg Biryani', 'ఎగ్ బిర్యానీ', 'cat_demo_biryani', 150, false, false, false, 'Medium', 'https://images.unsplash.com/photo-1642821373181-696a54913e93?auto=format&fit=crop&w=600&q=80', 'Spiced boiled eggs layered in aromatic masala biryani rice.', 'మసాలా గుడ్లతో ఘుమఘుమలాడే ఎగ్ బిర్యానీ.', 130],
+
+    ['demo_item_5', 'Chicken 65', 'చికెన్ 65', 'cat_demo_starters', 200, false, true, true, 'Spicy', 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&w=600&q=80', 'Crispy curry-leaf tossed spicy Hyderabadi chicken bites.', 'కరివేపాకు మరియు మిరియాలతో కరకరలాడే చికెన్ 65.', 230],
+    ['demo_item_6', 'Paneer Tikka', 'పన్నీర్ టిక్కా', 'cat_demo_starters', 180, true, false, false, 'Medium', 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=600&q=80', 'Charcoal-grilled cottage cheese cubes marinated in curd spices.', 'బొగ్గుల పొయ్యిపై కాల్చిన మసాలా పన్నీర్ టిక్కా.', 155],
+    ['demo_item_7', 'Crispy Corn', 'క్రిస్పీ కార్న్', 'cat_demo_starters', 140, true, false, false, 'Medium', 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80', 'Golden fried sweet corn kernels tossed with pepper & spring onion.', 'మిరియాల పొడితో వేయించిన కరకరలాడే స్వీట్ కార్న్.', 140],
+
+    ['demo_item_8', 'Veg Meals', 'వెజ్ భోజనం', 'cat_demo_meals', 120, true, true, true, 'Mild', 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80', 'Traditional Andhra thali with rice, sambar, dal, fry, curd & sweet.', 'అన్నం, పప్పు, సాంబార్, కూర, పెరుగుతో పూర్తి శాకాహార భోజనం.', 225],
+    ['demo_item_9', 'Chicken Meals', 'చికెన్ భోజనం', 'cat_demo_meals', 180, false, false, false, 'Medium', 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=600&q=80', 'Wholesome Andhra meals served with homestyle chicken curry & fry.', 'రుచికరమైన చికెన్ కూర, ఫ్రైతో కూడిన సంపూర్ణ భోజనం.', 165],
+    ['demo_item_10', 'Fish Meals', 'చేపల భోజనం', 'cat_demo_meals', 220, false, false, false, 'Spicy', 'https://images.unsplash.com/photo-1559847844-5315695dadae?auto=format&fit=crop&w=600&q=80', 'Coastal spicy fish pulusu served with steamed rice & sides.', 'ఆంధ్రా చేపల పులుసు మరియు వేయించిన చేపతో ప్రత్యేక భోజనం.', 150],
+
+    ['demo_item_11', 'Butter Chicken', 'బటర్ చికెన్', 'cat_demo_tandoori', 260, false, false, false, 'Mild', 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=600&q=80', 'Tandoor-roasted chicken simmered in rich velvety tomato butter gravy.', 'వెన్న మరియు టొమాటో గ్రేవీలో వండిన కమ్మని బటర్ చికెన్.', 175],
+    ['demo_item_12', 'Paneer Butter Masala', 'పన్నీర్ బటర్ మసాలా', 'cat_demo_tandoori', 200, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=600&q=80', 'Soft paneer cubes in creamy cashew-tomato makhani gravy.', 'జీడిపప్పు టొమాటో క్రీమ్ గ్రేవీలో పన్నీర్ బటర్ మసాలా.', 160],
+    ['demo_item_13', 'Dal Fry', 'దాల్ ఫ్రై', 'cat_demo_tandoori', 160, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1516714435131-44d6b64dc6a2?auto=format&fit=crop&w=600&q=80', 'Yellow toor dal tempered with ghee, garlic, cumin & red chillies.', 'నెయ్యి, వెల్లుల్లి తాలింపుతో రుచికరమైన దాల్ ఫ్రై.', 120],
+
+    ['demo_item_14', 'Cold Drink', 'కూల్ డ్రింక్', 'cat_demo_drinks', 40, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1581006852262-e4307cf6283a?auto=format&fit=crop&w=600&q=80', 'Chilled fizzy soft drink served with ice & lemon slice.', 'చల్లని రిఫ్రెషింగ్ కూల్ డ్రింక్.', 135],
+    ['demo_item_15', 'Fresh Lime Soda', 'నిమ్మ సోడా', 'cat_demo_drinks', 60, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80', 'Freshly squeezed lemon fizz with sweet & salt masala twist.', 'తాజా నిమ్మరసం మరియు మసాలాతో నిమ్మ సోడా.', 110],
+    ['demo_item_16', 'Mango Lassi', 'మామిడి లస్సీ', 'cat_demo_drinks', 80, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80', 'Thick Alphonso mango & fresh curd lassi topped with pistachio.', 'తియ్యని మామిడి పండు మరియు పెరుగుతో చేసిన మామిడి లస్సీ.', 148],
+
+    ['demo_item_17', 'Gulab Jamun (2 pc)', 'గులాబ్ జామూన్ (2)', 'cat_demo_desserts', 60, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?auto=format&fit=crop&w=600&q=80', 'Warm melt-in-mouth khoya dumplings soaked in rose cardamom syrup.', 'యాలకుల పాకంలో నానబెట్టిన వేడి వేడి గులాబ్ జామూన్.', 142],
+    ['demo_item_18', 'Ice Cream', 'ఐస్ క్రీమ్', 'cat_demo_desserts', 80, true, false, false, 'Mild', 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=600&q=80', 'Creamy vanilla & chocolate double scoop chilled dessert.', 'క్రీమీ వెనీలా మరియు చాక్లెట్ ఐస్ క్రీమ్.', 118]
   ];
 
   const menuItems = {};
-  demoDishesSpec.forEach((d, idx) => {
-    const id = `demo_item_${idx + 1}`;
+  demoDishesSpec.forEach(([id, name, teluguName, categoryId, price, isVeg, isPopular, isTodaySpecial, spiceLevel, image, descEn, descTe, orderCount], idx) => {
     menuItems[id] = {
       id,
       restaurantId: rd,
       branchId: br,
-      categoryId: d[1],
-      name: d[0],
-      description: `Chef-crafted ${d[0]} prepared fresh to order in our demo kitchen.`,
-      price: d[2],
-      mrp: d[3],
-      happyHourPrice: d[4],
-      isVeg: d[5],
-      isJain: d[6],
-      isVegan: d[7],
-      spiceLevel: d[8],
-      image: d[10],
-      isTodaySpecial: d[11],
-      tags: d[11] ? ['Bestseller', 'Demo Special'] : ['Popular'],
-      addons: [{ name: 'Extra Dip / Chutney', price: 20 }, { name: 'Chef Spice Boost', price: 15 }],
+      categoryId,
+      name,
+      teluguName,
+      description: `${descEn} • ${descTe}`,
+      price,
+      mrp: Math.round(price * 1.15),
+      happyHourPrice: Math.round(price * 0.85),
+      isVeg,
+      veg: isVeg,
+      isJain: isVeg && !name.toLowerCase().includes('corn'),
+      isVegan: categoryId === 'cat_demo_drinks' && name !== 'Mango Lassi',
+      spiceLevel,
+      image,
+      isPopular,
+      isTodaySpecial,
+      tags: isTodaySpecial ? ["Today's Special", 'Popular'] : isPopular ? ['Popular'] : ['Chef Fresh'],
+      addons: [{ name: 'Extra Raita / Gravy', price: 20 }, { name: 'Chef Spice Boost', price: 15 }],
       isAvailable: true,
-      prepTime: 10 + (idx % 12),
-      orderCount: 80 + ((20 - idx) * 7)
+      prepTime: 10 + (idx % 10),
+      orderCount
     };
   });
 
-  const tables = {};
-  for (let i = 1; i <= 10; i++) {
-    const tNo = `T${i}`;
-    const tid = `demo_${tNo}`;
-    tables[tid] = {
-      id: tid,
-      restaurantId: rd,
-      branchId: br,
-      tableNo: tNo,
-      capacity: i <= 2 ? 2 : i >= 9 ? 6 : 4,
-      status: i === 2 ? 'occupied' : i === 3 ? 'preparing' : 'free',
-      currentOrderId: i === 2 ? 'demo_ord_14' : i === 3 ? 'demo_ord_15' : '',
-      qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=${tNo}&branch=${br}`
-    };
-  }
+  const tables = {
+    demo_T1: { id: 'demo_T1', restaurantId: rd, branchId: br, tableNo: 'T1', capacity: 4, status: 'occupied', currentOrderId: 'demo_ord_d102', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T1` },
+    demo_T2: { id: 'demo_T2', restaurantId: rd, branchId: br, tableNo: 'T2', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T2` },
+    demo_T3: { id: 'demo_T3', restaurantId: rd, branchId: br, tableNo: 'T3', capacity: 4, status: 'bill_requested', currentOrderId: 'demo_ord_d103', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T3` },
+    demo_T4: { id: 'demo_T4', restaurantId: rd, branchId: br, tableNo: 'T4', capacity: 4, status: 'occupied', currentOrderId: 'demo_ord_d101', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T4` },
+    demo_T5: { id: 'demo_T5', restaurantId: rd, branchId: br, tableNo: 'T5', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T5` }
+  };
 
-  const demoCusts = ['Aarav Mehta', 'Sneha Kapoor', 'Vikram Joshi', 'Meera Nair', 'Kabir Sharma', 'Divya Rao', 'Arjun Verma', 'Neha Reddy'];
-  const payMethods = ['upi', 'card', 'cash'];
-  const itemKeys = Object.keys(menuItems);
-  const orders = {};
-  for (let i = 1; i <= 15; i++) {
-    const oId = `demo_ord_${i}`;
-    const d1 = menuItems[itemKeys[(i * 2) % itemKeys.length]];
-    const d2 = menuItems[itemKeys[(i * 3 + 5) % itemKeys.length]];
-    const sub = d1.price * (1 + (i % 2)) + d2.price;
-    const rawDisc = (i <= 2) ? Math.min(120, Math.round(sub * 0.2)) : 0;
-    const gst = Math.round((sub - rawDisc) * 0.05);
-    const total = Math.max(0, sub - rawDisc) + gst;
-    const tNum = ((i - 1) % 10) + 1;
-    const isLive = i >= 14;
-    const status = i === 15 ? 'preparing' : i === 14 ? 'received' : (i % 3 === 0 ? 'served' : 'paid');
-    const ageMs = isLive ? (16 - i) * 4 * 60 * 1000 : (16 - i) * 35 * 60 * 1000;
-    orders[oId] = {
-      id: oId,
+  const makeInclusiveBillAmounts = (total) => {
+    const subtotal = +(total / 1.05).toFixed(2);
+    const gstAmount = +(total - subtotal).toFixed(2);
+    return { subtotal, gstPercent: 5, gstAmount };
+  };
+
+  const buildOrderRecord = ({
+    id, orderNo, billNo, kotNo, tableNo, tableId, orderType = 'dine_in', orderId = '',
+    items, total, status, paymentStatus, paymentMethod = 'upi', minsAgo
+  }) => {
+    const { subtotal, gstPercent, gstAmount } = makeInclusiveBillAmounts(total);
+    return {
+      id,
+      orderNo,
+      ...(orderId ? { orderId } : {}),
       restaurantId: rd,
       branchId: br,
-      tableNo: `T${tNum}`,
-      tableId: `demo_T${tNum}`,
-      kotNo: 900 + i,
-      billNo: `INV-${1000 + i}`,
-      items: [
-        { itemId: d1.id, name: d1.name, qty: 1 + (i % 2), price: d1.price, addon: '', note: '', categoryId: d1.categoryId },
-        { itemId: d2.id, name: d2.name, qty: 1, price: d2.price, addon: '', note: '', categoryId: d2.categoryId }
-      ],
-      subtotal: sub,
-      gstAmount: gst,
-      discount: rawDisc,
-      couponCode: rawDisc > 0 ? 'DEMO20' : '',
-      couponTitle: rawDisc > 0 ? '20% Off Demo Orders' : '',
-      couponDiscount: rawDisc,
+      tableNo,
+      tableId,
+      kotNo,
+      billNo,
+      items,
+      subtotal,
+      gstPercent,
+      gstAmount,
+      discount: 0,
+      couponCode: '',
+      couponTitle: '',
+      couponDiscount: 0,
       happyHourDiscount: 0,
       packingCharge: 0,
       total,
       status,
-      orderType: 'dine_in',
-      paymentMethod: payMethods[i % 3],
-      paymentStatus: isLive ? 'unpaid' : 'paid',
-      customerName: demoCusts[i % demoCusts.length],
-      customerPhone: `98000000${String(i).padStart(2, '0')}`,
-      createdAt: now - ageMs
+      orderType,
+      paymentMethod,
+      paymentStatus,
+      customerName: 'Demo Customer',
+      customerPhone: '9849000100',
+      ...(orderType === 'takeaway' ? { phone: '9849000100', pickupTime: 'asap', pickupDateTime: '' } : {}),
+      createdAt: tsAgo(minsAgo)
     };
-  }
+  };
+
+  const orders = {
+    demo_ord_d101: buildOrderRecord({
+      id: 'demo_ord_d101', orderNo: '#D101', billNo: 'DEMO-101', kotNo: 101,
+      tableNo: 'T4', tableId: 'demo_T4',
+      items: [
+        { itemId: 'demo_item_1', name: 'Chicken Dum Biryani', categoryId: 'cat_demo_biryani', qty: 1, price: 220, addon: '', note: '', prepTime: 14 },
+        { itemId: 'demo_item_14', name: 'Cold Drink', categoryId: 'cat_demo_drinks', qty: 1, price: 40, addon: '', note: 'Chilled', prepTime: 5 }
+      ],
+      total: 260, status: 'received', paymentStatus: 'unpaid', paymentMethod: 'upi', minsAgo: 2
+    }),
+    demo_ord_d102: buildOrderRecord({
+      id: 'demo_ord_d102', orderNo: '#D102', billNo: 'DEMO-102', kotNo: 102,
+      tableNo: 'T1', tableId: 'demo_T1',
+      items: [
+        { itemId: 'demo_item_8', name: 'Veg Meals', categoryId: 'cat_demo_meals', qty: 2, price: 120, addon: '', note: '', prepTime: 12 }
+      ],
+      total: 240, status: 'ready', paymentStatus: 'unpaid', paymentMethod: 'upi', minsAgo: 10
+    }),
+    demo_ord_d103: buildOrderRecord({
+      id: 'demo_ord_d103', orderNo: '#D103', billNo: 'DEMO-103', kotNo: 103,
+      tableNo: 'T3', tableId: 'demo_T3',
+      items: [
+        { itemId: 'demo_item_3', name: 'Mutton Biryani', categoryId: 'cat_demo_biryani', qty: 1, price: 320, addon: '', note: '', prepTime: 18 },
+        { itemId: 'demo_item_17', name: 'Gulab Jamun (2 pc)', categoryId: 'cat_demo_desserts', qty: 1, price: 60, addon: '', note: 'Warm', prepTime: 8 }
+      ],
+      total: 380, status: 'served', paymentStatus: 'payment_pending', paymentMethod: 'upi', minsAgo: 25
+    }),
+    demo_ord_d104: buildOrderRecord({
+      id: 'demo_ord_d104', orderNo: '#D104', billNo: 'DEMO-104', kotNo: 104,
+      tableNo: 'T2', tableId: 'demo_T2',
+      items: [
+        { itemId: 'demo_item_2', name: 'Paneer Biryani', categoryId: 'cat_demo_biryani', qty: 1, price: 180, addon: '', note: '', prepTime: 14 }
+      ],
+      total: 180, status: 'paid', paymentStatus: 'paid', paymentMethod: 'upi', minsAgo: 60
+    }),
+    demo_ord_d105: buildOrderRecord({
+      id: 'demo_ord_d105', orderNo: '#D105', billNo: 'DEMO-105', kotNo: 105,
+      tableNo: 'T5', tableId: 'demo_T5',
+      items: [
+        { itemId: 'demo_item_5', name: 'Chicken 65', categoryId: 'cat_demo_starters', qty: 2, price: 200, addon: '', note: '', prepTime: 14 },
+        { itemId: 'demo_item_16', name: 'Mango Lassi', categoryId: 'cat_demo_drinks', qty: 1, price: 80, addon: '', note: '', prepTime: 6 }
+      ],
+      total: 480, status: 'paid', paymentStatus: 'paid', paymentMethod: 'cash', minsAgo: 120
+    }),
+    demo_ord_d107: buildOrderRecord({
+      id: 'demo_ord_d107', orderNo: '#D107', billNo: 'DEMO-107', kotNo: 107,
+      tableNo: 'T4', tableId: 'demo_T4',
+      items: [
+        { itemId: 'demo_item_11', name: 'Butter Chicken', categoryId: 'cat_demo_tandoori', qty: 1, price: 260, addon: '', note: '', prepTime: 16 },
+        { itemId: 'demo_item_14', name: 'Cold Drink', categoryId: 'cat_demo_drinks', qty: 1, price: 40, addon: '', note: '', prepTime: 5 }
+      ],
+      total: 300, status: 'preparing', paymentStatus: 'unpaid', paymentMethod: 'upi', minsAgo: 6
+    }),
+    demo_ord_d108: buildOrderRecord({
+      id: 'demo_ord_d108', orderNo: '#D108', billNo: 'DEMO-108', kotNo: 108,
+      tableNo: 'T1', tableId: 'demo_T1',
+      items: [
+        { itemId: 'demo_item_4', name: 'Egg Biryani', categoryId: 'cat_demo_biryani', qty: 1, price: 150, addon: '', note: '', prepTime: 12 }
+      ],
+      total: 150, status: 'completed', paymentStatus: 'paid', paymentMethod: 'card', minsAgo: 180
+    })
+  };
+
+  const takeawayOrders = {
+    demo_ord_d106: buildOrderRecord({
+      id: 'demo_ord_d106', orderNo: '#D106', orderId: '#D106', billNo: 'DEMO-106', kotNo: 106,
+      tableNo: 'Takeaway', tableId: 'Takeaway', orderType: 'takeaway',
+      items: [
+        { itemId: 'demo_item_9', name: 'Chicken Meals', categoryId: 'cat_demo_meals', qty: 1, price: 180, addon: '', note: 'Takeaway Parcel', prepTime: 15 }
+      ],
+      total: 180, status: 'pickedup', paymentStatus: 'paid', paymentMethod: 'upi', minsAgo: 150
+    })
+  };
 
   return {
     restaurant: {
       id: rd,
       slug: 'demo',
       customDomain: '',
-      name: 'Demo Bistro & Kitchen',
-      city: 'Demo City',
+      name: 'Shree Annapurna - Demo',
+      city: 'Hyderabad',
       ownerName: 'Demo Manager',
-      phone: '+91 90000 00000',
+      phone: '+91 98490 00001',
       email: 'demo@demo.com',
       plan: 'Demo',
       billingType: 'monthly',
@@ -630,45 +710,49 @@ export function buildDemoRestaurantSeed() {
       startDate: today,
       expiryDate: 'never',
       status: 'active',
+      isDemo: true,
       isActive: true,
       createdBy: 'system',
-      logo: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=200&q=80',
-      address: 'Interactive Live Sandbox • Data Resets Daily',
-      whatsapp: '919000000000',
-      upiId: 'demobistro@okicici',
-      gstin: '27DEMO0000A1Z5',
-      fssai: '11524001000888',
-      billFooterMessage: 'Thank you for dining at Demo Bistro! Visit again.',
+      logo: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=200&q=80',
+      address: 'Road No. 12, Banjara Hills, Hyderabad • Interactive Sandbox',
+      whatsapp: '919849000001',
+      upiId: 'demo@okhdfcbank',
+      gstin: '36DEMO0000A1Z5',
+      fssai: '13624001000888',
+      billFooterMessage: 'Thank you for dining at Shree Annapurna - Demo! Visit again.',
       billFormat: 'a4',
-      billCounter: 1015,
+      billCounter: 108,
       currency: 'INR',
       isOpen: true,
-      wifiPassword: 'DemoGuest@Free',
+      wifiPassword: 'Annapurna@Demo',
       themeColor: '#7C2D12',
       homepageTemplate: 'biryani_king',
       bannerImage: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=1200&q=80',
-      googleReviewUrl: 'https://g.page/r/demo-bistro/review',
+      googleReviewUrl: 'https://g.page/r/shree-annapurna-demo/review',
       requireOtp: false,
       takeawayEnabled: true,
       packingCharge: 20,
       takeawayMinOrder: 100,
       reservationAdvance: 0,
       reservationSlots: ['12:30 PM', '01:30 PM', '07:00 PM', '08:00 PM', '09:00 PM'],
-      blockedDates: []
+      blockedDates: [],
+      demoLastResetAt: now
     },
     branches: {
-      [br]: { id: br, restaurantId: rd, name: 'Demo Flagship Branch', address: '100 Demo Street, Sandbox Plaza', phone: '+91 90000 00000', isActive: true }
+      [br]: { id: br, restaurantId: rd, name: 'Demo Flagship Branch', address: 'Banjara Hills, Hyderabad', phone: '+91 98490 00001', isActive: true }
     },
     categories: {
-      cat_demo_starters: { id: 'cat_demo_starters', restaurantId: rd, branchId: br, name: 'Starters & Chaats', order: 1, isActive: true, station: 'hot_kitchen' },
-      cat_demo_tandoor: { id: 'cat_demo_tandoor', restaurantId: rd, branchId: br, name: 'Tandoor Kebabs', order: 2, isActive: true, station: 'tandoor' },
-      cat_demo_mains: { id: 'cat_demo_mains', restaurantId: rd, branchId: br, name: 'Biryanis & Curries', order: 3, isActive: true, station: 'hot_kitchen' },
-      cat_demo_breads: { id: 'cat_demo_breads', restaurantId: rd, branchId: br, name: 'Breads & Rotis', order: 4, isActive: true, station: 'tandoor' },
-      cat_demo_beverages: { id: 'cat_demo_beverages', restaurantId: rd, branchId: br, name: 'Chai, Lassi & Desserts', order: 5, isActive: true, station: 'beverages' }
+      cat_demo_biryani: { id: 'cat_demo_biryani', restaurantId: rd, branchId: br, name: 'Biryani', order: 1, isActive: true, station: 'hot_kitchen' },
+      cat_demo_starters: { id: 'cat_demo_starters', restaurantId: rd, branchId: br, name: 'Starters', order: 2, isActive: true, station: 'hot_kitchen' },
+      cat_demo_meals: { id: 'cat_demo_meals', restaurantId: rd, branchId: br, name: 'Meals', order: 3, isActive: true, station: 'hot_kitchen' },
+      cat_demo_tandoori: { id: 'cat_demo_tandoori', restaurantId: rd, branchId: br, name: 'Tandoori', order: 4, isActive: true, station: 'tandoor' },
+      cat_demo_drinks: { id: 'cat_demo_drinks', restaurantId: rd, branchId: br, name: 'Drinks', order: 5, isActive: true, station: 'beverages' },
+      cat_demo_desserts: { id: 'cat_demo_desserts', restaurantId: rd, branchId: br, name: 'Desserts', order: 6, isActive: true, station: 'beverages' }
     },
     menuItems,
     tables,
     orders,
+    takeawayOrders,
     users: {
       demo_rest_manager: { uid: 'demo_rest_manager', role: 'manager', restaurantId: rd, branchId: '*', name: 'Demo Manager', email: 'demo@demo.com', passwordHash: '2e97c993d1fad09a4f6950050a829fefd42f967cd05b499a80162f6054a50cfd', phone: '9000000000', pin: '0000', isActive: true },
       demo_rest_kitchen: { uid: 'demo_rest_kitchen', role: 'kitchen', restaurantId: rd, branchId: br, name: 'Demo Kitchen Chef', email: 'kitchen@demo.com', phone: '9000000001', pin: '1111', isActive: true },
@@ -677,38 +761,33 @@ export function buildDemoRestaurantSeed() {
     },
     settings: {
       [`payments_${rd}`]: {
-        restaurantId: rd, razorpayKeyId: '', razorpayKeySecret: '', upiId: 'demobistro@okicici',
-        upiName: 'Demo Bistro & Kitchen', paymentMode: 'dynamic', showUPIQRonBill: true,
-        merchantName: 'Demo Bistro & Kitchen', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5, testMode: true
+        restaurantId: rd, razorpayKeyId: '', razorpayKeySecret: '', upiId: 'demo@okhdfcbank',
+        upiName: 'Shree Annapurna Demo', paymentMode: 'dynamic', showUPIQRonBill: true,
+        merchantName: 'Shree Annapurna Demo', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5, testMode: true
       },
       [`hours_${rd}`]: {
         restaurantId: rd, openTime: '09:00', closeTime: '23:30', happyHoursEnabled: true, happyHours: '15:00-17:00', happyHourDiscountPct: 15
+      },
+      demo_meta: {
+        lastResetAt: now,
+        intervalMs: DEMO_AUTO_RESET_INTERVAL_MS
       }
     },
     coupons: {
-      demo_cpn_1: {
-        id: 'demo_cpn_1', restaurantId: rd, code: 'DEMO20', title: '20% Off Demo Orders',
-        discountType: 'percentage', discountValue: 20, minOrderAmount: 200, maxDiscount: 120,
+      demo_cpn_welcome10: {
+        id: 'demo_cpn_welcome10', restaurantId: rd, code: 'WELCOME10', title: '10% Off on Orders ₹200+',
+        discountType: 'percentage', discountValue: 10, minOrderAmount: 200, maxDiscount: 100,
         validFrom: addDaysYYYYMMDD(today, -5), validTo: addDaysYYYYMMDD(today, 365),
-        usageLimit: 500, usedCount: 2, perCustomerLimit: 5,
-        applicableItems: { scope: 'all', categoryIds: [], itemIds: [] },
+        usageLimit: 500, usedCount: 1, perCustomerLimit: 5,
+        applicableItems: 'all',
         isActive: true, blockedBySuperAdmin: false, createdBy: 'demo_manager', createdAt: now
       },
-      demo_cpn_2: {
-        id: 'demo_cpn_2', restaurantId: rd, code: 'FREECHAI', title: 'Free Irani Cardamom Chai',
-        discountType: 'freeItem', discountValue: 45, freeItemId: 'demo_item_17', freeItemName: 'Irani Cardamom Chai',
-        minOrderAmount: 150, maxDiscount: 45,
+      demo_cpn_demo50: {
+        id: 'demo_cpn_demo50', restaurantId: rd, code: 'DEMO50', title: 'Flat ₹50 Off on Orders ₹300+',
+        discountType: 'flat', discountValue: 50, minOrderAmount: 300, maxDiscount: 50,
         validFrom: addDaysYYYYMMDD(today, -5), validTo: addDaysYYYYMMDD(today, 365),
-        usageLimit: 200, usedCount: 0, perCustomerLimit: 2,
-        applicableItems: { scope: 'all', categoryIds: [], itemIds: [] },
-        isActive: true, blockedBySuperAdmin: false, createdBy: 'demo_manager', createdAt: now
-      },
-      demo_cpn_3: {
-        id: 'demo_cpn_3', restaurantId: rd, code: 'BOGOST', title: 'Buy 1 Get 1 on Starters & Chaats',
-        discountType: 'bogo', discountValue: 100, minOrderAmount: 200, maxDiscount: 240,
-        validFrom: addDaysYYYYMMDD(today, -5), validTo: addDaysYYYYMMDD(today, 365),
-        usageLimit: 100, usedCount: 0, perCustomerLimit: 2,
-        applicableItems: { scope: 'category', categoryIds: ['cat_demo_starters'], itemIds: [] },
+        usageLimit: 500, usedCount: 1, perCustomerLimit: 5,
+        applicableItems: 'all',
         isActive: true, blockedBySuperAdmin: false, createdBy: 'demo_manager', createdAt: now
       }
     }
@@ -1428,38 +1507,77 @@ export function buildDefaultHandbookDoc(today = getTodayYYYYMMDD()) {
   };
 }
 
-function mergeDemoIntoDb(db, overwriteDemo = false) {
+function mergeDemoIntoDb(db, overwriteDemo = false, ordersOnly = false) {
   const demo = buildDemoRestaurantSeed();
   if (!db.restaurants) db.restaurants = {};
-  if (overwriteDemo || !db.restaurants[DEMO_RESTAURANT_ID]) {
-    db.restaurants[DEMO_RESTAURANT_ID] = demo.restaurant;
+  if (db.restaurants.demo_restaurant) {
+    delete db.restaurants.demo_restaurant;
   }
-  const cols = ['branches', 'categories', 'menuItems', 'tables', 'orders', 'users', 'settings', 'coupons'];
-  for (const col of cols) {
+
+  // Clean up any legacy 'demo_restaurant' docs from prior schema without touching real restaurants
+  const allDemoCols = ['branches', 'categories', 'menuItems', 'tables', 'orders', 'takeawayOrders', 'users', 'settings', 'coupons', 'reservations', 'reviews'];
+  for (const col of allDemoCols) {
     if (!db[col]) db[col] = {};
-    if (overwriteDemo) {
+    for (const [k, v] of Object.entries(db[col])) {
+      if (v?.restaurantId === 'demo_restaurant' || k.endsWith('_demo_restaurant')) {
+        delete db[col][k];
+      }
+    }
+  }
+  if (db.tableCarts) {
+    for (const k of Object.keys(db.tableCarts)) {
+      if (k.startsWith('demo_restaurant_') || (ordersOnly && k.startsWith(`${DEMO_RESTAURANT_ID}_`))) {
+        delete db.tableCarts[k];
+      }
+    }
+  }
+
+  if (!ordersOnly && (overwriteDemo || !db.restaurants[DEMO_RESTAURANT_ID])) {
+    db.restaurants[DEMO_RESTAURANT_ID] = demo.restaurant;
+  } else if (db.restaurants[DEMO_RESTAURANT_ID]) {
+    db.restaurants[DEMO_RESTAURANT_ID].demoLastResetAt = Date.now();
+    db.restaurants[DEMO_RESTAURANT_ID].billCounter = 108;
+  }
+
+  const targetCols = ordersOnly
+    ? ['orders', 'takeawayOrders', 'tables']
+    : ['branches', 'categories', 'menuItems', 'tables', 'orders', 'takeawayOrders', 'users', 'settings', 'coupons'];
+
+  for (const col of targetCols) {
+    if (!db[col]) db[col] = {};
+    if (ordersOnly && col === 'tables') {
+      // Preserve custom demo tables if any, only update T1-T5 statuses & add if missing
+      for (const [k, v] of Object.entries(demo.tables)) {
+        db.tables[k] = db.tables[k]
+          ? { ...db.tables[k], status: v.status, currentOrderId: v.currentOrderId }
+          : v;
+      }
+      continue;
+    }
+    if (overwriteDemo || (ordersOnly && (col === 'orders' || col === 'takeawayOrders'))) {
       for (const [k, v] of Object.entries(db[col])) {
         if (v?.restaurantId === DEMO_RESTAURANT_ID || k.endsWith(`_${DEMO_RESTAURANT_ID}`)) {
           delete db[col][k];
         }
       }
     }
-    for (const [k, v] of Object.entries(demo[col])) {
-      if (overwriteDemo || !db[col][k]) db[col][k] = v;
+    for (const [k, v] of Object.entries(demo[col] || {})) {
+      if (overwriteDemo || (ordersOnly && (col === 'orders' || col === 'takeawayOrders')) || !db[col][k]) {
+        db[col][k] = v;
+      }
     }
   }
-  if (overwriteDemo) {
-    for (const extraCol of ['takeawayOrders', 'reservations', 'reviews']) {
+
+  if (overwriteDemo || ordersOnly) {
+    for (const extraCol of ['reservations', 'reviews']) {
       if (!db[extraCol]) db[extraCol] = {};
       for (const [k, v] of Object.entries(db[extraCol])) {
         if (v?.restaurantId === DEMO_RESTAURANT_ID) delete db[extraCol][k];
       }
     }
-    if (db.tableCarts) {
-      for (const k of Object.keys(db.tableCarts)) {
-        if (k.startsWith(`${DEMO_RESTAURANT_ID}_`)) delete db.tableCarts[k];
-      }
-    }
+    if (!db.settings) db.settings = {};
+    db.settings.demo_meta = { lastResetAt: Date.now(), intervalMs: DEMO_AUTO_RESET_INTERVAL_MS };
+    try { localStorage.setItem(LS_KEYS.DEMO_LAST_RESET, String(Date.now())); } catch (_) {}
   }
   return db;
 }
@@ -1483,8 +1601,10 @@ function getLocalDb() {
         parsed.branches = seed.branches;
         dirty = true;
       }
-      if (!parsed.restaurants || !parsed.restaurants[DEMO_RESTAURANT_ID]) {
-        mergeDemoIntoDb(parsed, false);
+      const hasDemoMenu = Object.values(parsed.menuItems || {}).some(m => m?.restaurantId === DEMO_RESTAURANT_ID);
+      const hasOldDemo = !!parsed.restaurants?.demo_restaurant;
+      if (!parsed.restaurants || !parsed.restaurants[DEMO_RESTAURANT_ID] || !hasDemoMenu || hasOldDemo) {
+        mergeDemoIntoDb(parsed, hasOldDemo || !parsed.restaurants?.[DEMO_RESTAURANT_ID]);
         dirty = true;
       }
       if (parsed.restaurants) {
@@ -1515,7 +1635,7 @@ function getLocalDb() {
             dirty = true;
           }
           if (r.billCounter === undefined) {
-            r.billCounter = r.id === 'rest_annapurna_hyd' ? 1006 : r.id === DEMO_RESTAURANT_ID ? 1015 : 1000;
+            r.billCounter = r.id === 'rest_annapurna_hyd' ? 1006 : r.id === DEMO_RESTAURANT_ID ? 108 : 1000;
             dirty = true;
           }
           if (r.billFormat === undefined) {
@@ -1780,7 +1900,7 @@ export async function addDocument(colName, data) {
 
 export async function updateDocument(colName, docId, partial) {
   if (colName === 'restaurants' && docId === DEMO_RESTAURANT_ID) {
-    const safePartial = { ...partial, status: 'active', plan: 'Demo', expiryDate: 'never', pricePerMonth: 0 };
+    const safePartial = { ...partial, status: 'active', isDemo: true, isActive: true, plan: 'Demo', expiryDate: 'never', pricePerMonth: 0 };
     return setDocument(colName, docId, safePartial, true);
   }
   return setDocument(colName, docId, partial, true);
@@ -1804,31 +1924,152 @@ export async function deleteDocument(colName, docId) {
   }
 }
 
-export async function resetDemoRestaurant() {
-  const demo = buildDemoRestaurantSeed();
+let _demoResetInFlight = null;
+export async function resetDemoRestaurant({ ordersOnly = false } = {}) {
+  if (_demoResetInFlight) return _demoResetInFlight;
+  _demoResetInFlight = (async () => {
+    const demo = buildDemoRestaurantSeed();
+    if (!fb) {
+      const localDb = getLocalDb();
+      mergeDemoIntoDb(localDb, !ordersOnly, ordersOnly);
+      saveLocalDb(localDb);
+      notifyLocalListeners();
+      return {
+        ok: true,
+        categories: Object.keys(demo.categories).length,
+        items: Object.keys(demo.menuItems).length,
+        tables: Object.keys(demo.tables).length,
+        orders: Object.keys(demo.orders).length + Object.keys(demo.takeawayOrders).length
+      };
+    }
+
+    const { db, fs } = fb;
+    // Always delete ONLY demo orders & takeawayOrders (never touch real restaurants!)
+    for (const col of ['orders', 'takeawayOrders']) {
+      for (const targetId of [DEMO_RESTAURANT_ID, 'demo_restaurant']) {
+        const q = fs.query(fs.collection(db, col), fs.where('restaurantId', '==', targetId));
+        const snap = await fs.getDocs(q);
+        for (const d of snap.docs) {
+          await fs.deleteDoc(fs.doc(db, col, d.id));
+        }
+      }
+    }
+
+    if (ordersOnly) {
+      // Preserve Demo Menu, Tables, Categories — only restore T1-T5 statuses & re-seed the 8 orders
+      for (const [docId, val] of Object.entries(demo.tables)) {
+        await setDocument('tables', docId, { status: val.status, currentOrderId: val.currentOrderId }, true);
+      }
+      for (const col of ['orders', 'takeawayOrders']) {
+        for (const [docId, val] of Object.entries(demo[col])) {
+          await setDocument(col, docId, val, false);
+        }
+      }
+      await setDocument('restaurants', DEMO_RESTAURANT_ID, { billCounter: 108, demoLastResetAt: Date.now() }, true);
+      await setDocument('settings', 'demo_meta', { lastResetAt: Date.now(), intervalMs: DEMO_AUTO_RESET_INTERVAL_MS }, true);
+      try { localStorage.setItem(LS_KEYS.DEMO_LAST_RESET, String(Date.now())); } catch (_) {}
+      return {
+        ok: true,
+        categories: Object.keys(demo.categories).length,
+        items: Object.keys(demo.menuItems).length,
+        tables: Object.keys(demo.tables).length,
+        orders: Object.keys(demo.orders).length + Object.keys(demo.takeawayOrders).length
+      };
+    }
+
+    // Full Demo Reset: wipe ONLY demo-restaurant docs, preserve nothing stale from demo, never touch real restaurants
+    const scopedCols = ['reservations', 'reviews', 'menuItems', 'categories', 'tables', 'branches', 'users', 'coupons'];
+    for (const col of scopedCols) {
+      for (const targetId of [DEMO_RESTAURANT_ID, 'demo_restaurant']) {
+        const q = fs.query(fs.collection(db, col), fs.where('restaurantId', '==', targetId));
+        const snap = await fs.getDocs(q);
+        for (const d of snap.docs) {
+          await fs.deleteDoc(fs.doc(db, col, d.id));
+        }
+      }
+    }
+    await setDocument('restaurants', DEMO_RESTAURANT_ID, demo.restaurant, false);
+    for (const col of ['branches', 'categories', 'menuItems', 'tables', 'orders', 'takeawayOrders', 'users', 'settings', 'coupons']) {
+      for (const [docId, val] of Object.entries(demo[col])) {
+        await setDocument(col, docId, val, false);
+      }
+    }
+    try { localStorage.setItem(LS_KEYS.DEMO_LAST_RESET, String(Date.now())); } catch (_) {}
+    return {
+      ok: true,
+      categories: Object.keys(demo.categories).length,
+      items: Object.keys(demo.menuItems).length,
+      tables: Object.keys(demo.tables).length,
+      orders: Object.keys(demo.orders).length + Object.keys(demo.takeawayOrders).length
+    };
+  })();
+  try {
+    return await _demoResetInFlight;
+  } finally {
+    _demoResetInFlight = null;
+  }
+}
+
+export async function ensureDemoSeeded() {
   if (!fb) {
-    const localDb = getLocalDb();
-    mergeDemoIntoDb(localDb, true);
-    saveLocalDb(localDb);
-    notifyLocalListeners();
-    return { ok: true, items: Object.keys(demo.menuItems).length, orders: Object.keys(demo.orders).length };
-  }
-  const { db, fs } = fb;
-  const scopedCols = ['orders', 'takeawayOrders', 'reservations', 'reviews', 'menuItems', 'categories', 'tables', 'branches', 'users', 'coupons'];
-  for (const col of scopedCols) {
-    const q = fs.query(fs.collection(db, col), fs.where('restaurantId', '==', DEMO_RESTAURANT_ID));
-    const snap = await fs.getDocs(q);
-    for (const d of snap.docs) {
-      await fs.deleteDoc(fs.doc(db, col, d.id));
+    const db = getLocalDb();
+    const hasMenu = Object.values(db.menuItems || {}).some(m => m?.restaurantId === DEMO_RESTAURANT_ID);
+    const hasCats = Object.values(db.categories || {}).some(c => c?.restaurantId === DEMO_RESTAURANT_ID);
+    const hasTables = Object.values(db.tables || {}).some(t => t?.restaurantId === DEMO_RESTAURANT_ID);
+    const hasOrders = Object.values(db.orders || {}).some(o => o?.restaurantId === DEMO_RESTAURANT_ID);
+    if (!db.restaurants?.[DEMO_RESTAURANT_ID] || !hasMenu || !hasCats || !hasTables || !hasOrders) {
+      mergeDemoIntoDb(db, !db.restaurants?.[DEMO_RESTAURANT_ID]);
+      saveLocalDb(db);
+      notifyLocalListeners();
+      return { seeded: true };
     }
+    return { seeded: false };
   }
-  await setDocument('restaurants', DEMO_RESTAURANT_ID, demo.restaurant, false);
-  for (const col of ['branches', 'categories', 'menuItems', 'tables', 'orders', 'users', 'settings', 'coupons']) {
-    for (const [docId, val] of Object.entries(demo[col])) {
-      await setDocument(col, docId, val, false);
+  try {
+    const { db, fs } = fb;
+    const [restSnap, menuSnap] = await Promise.all([
+      fs.getDoc(fs.doc(db, 'restaurants', DEMO_RESTAURANT_ID)),
+      fs.getDocs(fs.query(fs.collection(db, 'menuItems'), fs.where('restaurantId', '==', DEMO_RESTAURANT_ID)))
+    ]);
+    trackSparkOp('read', 2);
+    if (!restSnap.exists() || menuSnap.empty) {
+      await resetDemoRestaurant({ ordersOnly: false });
+      return { seeded: true };
     }
+    return { seeded: false };
+  } catch (err) {
+    console.warn('ensureDemoSeeded error:', err);
+    return { seeded: false };
   }
-  return { ok: true, items: Object.keys(demo.menuItems).length, orders: Object.keys(demo.orders).length };
+}
+
+export async function checkAndAutoResetDemoOrders() {
+  try {
+    await ensureDemoSeeded();
+    let lastReset = Number(localStorage.getItem(LS_KEYS.DEMO_LAST_RESET) || 0);
+    if (!fb) {
+      const db = getLocalDb();
+      const metaTs = Number(db.settings?.demo_meta?.lastResetAt || db.restaurants?.[DEMO_RESTAURANT_ID]?.demoLastResetAt || 0);
+      lastReset = Math.max(lastReset, metaTs);
+    } else {
+      try {
+        const metaSnap = await fb.fs.getDoc(fb.fs.doc(fb.db, 'settings', 'demo_meta'));
+        trackSparkOp('read', 1);
+        if (metaSnap.exists()) {
+          lastReset = Math.max(lastReset, Number(metaSnap.data()?.lastResetAt || 0));
+        }
+      } catch (_) {}
+    }
+
+    if (!lastReset || (Date.now() - lastReset) >= DEMO_AUTO_RESET_INTERVAL_MS) {
+      await resetDemoRestaurant({ ordersOnly: true });
+      return { reset: true, at: Date.now() };
+    }
+    return { reset: false, lastReset };
+  } catch (err) {
+    console.warn('checkAndAutoResetDemoOrders error:', err);
+    return { reset: false };
+  }
 }
 
 // Create a complete Multi-Tenant Restaurant with Slug, Custom Domain, default Branch, 10 Tables (T1-T10), Categories, Manager User & Settings
@@ -1989,22 +2230,25 @@ export function getNextKotNo(existingOrders = []) {
   return maxKot + 1;
 }
 
-// Per-restaurant auto-increment Bill No (e.g. INV-1001)
+// Per-restaurant auto-increment Bill No (e.g. INV-1001 or DEMO-109 for Demo)
 export async function reserveNextBillNo(restaurantId, fallbackOrders = []) {
+  const isDemo = isDemoRestaurant(restaurantId);
+  const prefix = isDemo ? 'DEMO' : 'INV';
+  const defaultCur = isDemo ? 108 : 1000;
   if (fb && restaurantId) {
     try {
       const { db, fs } = fb;
       const ref = fs.doc(db, 'restaurants', restaurantId);
-      let nextSeq = 1001;
+      let nextSeq = defaultCur + 1;
       await fs.runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
-        const cur = snap.exists() ? (Number(snap.data().billCounter) || 1000) : 1000;
+        const cur = snap.exists() ? (Number(snap.data().billCounter) || defaultCur) : defaultCur;
         nextSeq = cur + 1;
         tx.update(ref, { billCounter: nextSeq });
       });
       trackSparkOp('read', 1);
       trackSparkOp('write', 1);
-      return `INV-${nextSeq}`;
+      return `${prefix}-${nextSeq}`;
     } catch (err) {
       console.warn('Bill counter transaction fallback:', err);
     }
@@ -2012,17 +2256,17 @@ export async function reserveNextBillNo(restaurantId, fallbackOrders = []) {
   const localDb = getLocalDb();
   const rest = localDb.restaurants?.[restaurantId];
   if (rest) {
-    const nextSeq = (Number(rest.billCounter) || 1000) + 1;
+    const nextSeq = (Number(rest.billCounter) || defaultCur) + 1;
     rest.billCounter = nextSeq;
     saveLocalDb(localDb);
     notifyLocalListeners();
-    return `INV-${nextSeq}`;
+    return `${prefix}-${nextSeq}`;
   }
   const nums = (fallbackOrders || [])
     .map(o => Number(String(o.billNo || '').replace(/\D/g, '')) || 0)
-    .filter(n => n >= 1000);
-  const next = (nums.length ? Math.max(...nums) : 1000) + 1;
-  return `INV-${next}`;
+    .filter(n => n >= (isDemo ? 100 : 1000));
+  const next = (nums.length ? Math.max(...nums) : defaultCur) + 1;
+  return `${prefix}-${next}`;
 }
 
 // Image Compression + Firebase Storage Upload

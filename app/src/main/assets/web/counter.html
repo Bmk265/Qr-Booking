@@ -143,7 +143,8 @@
     import {
       initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId,
       subscribeCollection, subscribeDoc, setDocument, updateDocument, onAuthStateChangedListener, getNextKotNo,
-      isSuperAdminRole, isSubscriptionBlocked, DEMO_RESTAURANT_ID, resolveTenantContext, reserveNextBillNo
+      isSuperAdminRole, isSubscriptionBlocked, DEMO_RESTAURANT_ID, resolveTenantContext, reserveNextBillNo,
+      isDemoRestaurant, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
     import { applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, formatINR, showToast, mountBranchSelector, playKitchenBeep, notifyBrowser } from '/app.js';
     import { initPwaFeatures } from '/pwa.js';
@@ -277,7 +278,10 @@
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('counter-app').classList.remove('hidden');
       document.getElementById('counter-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
-      renderDemoBanner(restId);
+      if (isDemoRestaurant(restId)) {
+        ensureDemoSeeded().then(() => checkAndAutoResetDemoOrders());
+      }
+      renderDemoBanner(restId, { isSuperAdmin: superMode });
 
       subscribeDoc('restaurants', restId, (d) => {
         if (!d) return;
@@ -289,7 +293,7 @@
           renderSubscriptionBlocked(blk, d, { isCustomer: false, onLogout: () => handleLogout() });
           return;
         }
-        renderDemoBanner(d);
+        renderDemoBanner(d, { isSuperAdmin: superMode });
         state.restaurant = d;
         initPwaFeatures({ restaurant: d, mode: 'manager', showSplash: false });
         refreshCounterBranchUI();

@@ -84,6 +84,25 @@
 
       <!-- TAB 1: COMBINED HOME & REPORTS -->
       <section id="panel-reports" class="mgr-panel space-y-5 no-print">
+        <!-- 3 Overall Today KPI Cards (Orders, Revenue, Pending Kitchen) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase text-muted-warm">📊 Today Orders</div>
+            <div id="stat-orders-today" class="font-serif-display text-3xl font-extrabold text-brand-green mt-1">0</div>
+            <div class="text-xs font-semibold text-muted-warm mt-1">Dine-In + Takeaway combined</div>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase text-muted-warm">💰 Today Revenue</div>
+            <div id="stat-revenue-today" class="font-serif-display text-3xl font-extrabold text-brand-terracotta mt-1">₹0</div>
+            <div class="text-xs font-semibold text-muted-warm mt-1">Excludes cancelled orders</div>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase text-muted-warm">⏳ Pending Orders</div>
+            <div id="stat-pending-today" class="font-serif-display text-3xl font-extrabold text-amber-600 mt-1">0</div>
+            <div class="text-xs font-semibold text-muted-warm mt-1">Received / Preparing / Ready</div>
+          </div>
+        </div>
+
         <!-- 3 Combined Today Cards (Module C) -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="bg-card border border-warm rounded-2xl p-5 shadow-sm">
@@ -727,7 +746,7 @@
       setDocument, addDocument, updateDocument, deleteDocument, uploadImageAsset, onAuthStateChangedListener,
       startImpersonatingRestaurant, stopImpersonatingRestaurant, isSuperAdminRole, isSubscriptionBlocked,
       getTodayYYYYMMDD, addDaysYYYYMMDD, SAAS_MAIN_DOMAIN, sanitizeDomain, getRestaurantPublicBaseUrl, DEMO_RESTAURANT_ID, isDemoRestaurant,
-      resolveTenantContext, clearRestaurantSwitchCache
+      resolveTenantContext, clearRestaurantSwitchCache, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, getDaysUntilExpiry, handleLogout, formatINR, showToast,
@@ -1005,15 +1024,23 @@
       document.getElementById('spark-meter-wrap').innerHTML = getSparkLimitWarningHtml();
       document.getElementById('qr-base-url').value = `https://${initialSlug}.${SAAS_MAIN_DOMAIN}`;
       document.getElementById('res-filter-date').value = getTodayYYYYMMDD();
-      renderDemoBanner(restId);
+      if (isDemoRestaurant(restId)) {
+        ensureDemoSeeded().then(() => checkAndAutoResetDemoOrders());
+      }
+      renderDemoBanner(restId, { isSuperAdmin: superMode, superAdminPhone: state.saasPayments?.whatsapp });
 
       subscribeDoc('settings', 'saasPayments', (pg) => {
-        if (pg) { state.saasPayments = pg; updateSubscriptionBanners(); syncPosterFormDefaults(false); }
+        if (pg) {
+          state.saasPayments = pg;
+          updateSubscriptionBanners();
+          syncPosterFormDefaults(false);
+          renderDemoBanner(state.restaurant?.id ? state.restaurant : restId, { isSuperAdmin: superMode, superAdminPhone: pg.whatsapp });
+        }
       });
       subscribeDoc('restaurants', restId, (d) => {
         if (d) {
           state.restaurant = d;
-          renderDemoBanner(d);
+          renderDemoBanner(d, { isSuperAdmin: superMode, superAdminPhone: state.saasPayments?.whatsapp });
           const slugOrId = d.slug || restId;
           document.getElementById('mgr-link-menu').href = `/r/${encodeURIComponent(slugOrId)}`;
           const domainBase = d.customDomain ? `https://${sanitizeDomain(d.customDomain)}` : `https://${slugOrId}.${SAAS_MAIN_DOMAIN}`;
@@ -1054,6 +1081,16 @@
       const dineToday = state.orders.filter(o => isToday(o.createdAt) && o.status !== 'cancelled');
       const tkToday = state.takeawayOrders.filter(o => isToday(o.createdAt) && o.status !== 'cancelled');
       const bkToday = state.reservations.filter(r => r.date === today && r.status !== 'cancelled');
+
+      const allToday = [...dineToday, ...tkToday];
+      const todayRev = allToday.reduce((s, o) => s + (Number(o.total) || 0), 0);
+      const pendingToday = allToday.filter(o => ['received', 'preparing', 'ready'].includes(o.status)).length;
+      const totOrdEl = document.getElementById('stat-orders-today');
+      const totRevEl = document.getElementById('stat-revenue-today');
+      const totPendEl = document.getElementById('stat-pending-today');
+      if (totOrdEl) totOrdEl.textContent = allToday.length;
+      if (totRevEl) totRevEl.textContent = formatINR(todayRev);
+      if (totPendEl) totPendEl.textContent = pendingToday;
 
       document.getElementById('stat-dinein-today').textContent = dineToday.length;
       document.getElementById('stat-dinein-rev').textContent = `${formatINR(dineToday.reduce((s, o) => s + (o.total || 0), 0))} revenue`;
@@ -2061,7 +2098,7 @@
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-1 rounded-full bg-muted-warm font-bold">${esc((o.status || '').toUpperCase())}</span>
             ${isPendingPay ? `<button data-mgr-confirm="${esc(o.id)}" data-col="${esc(o._col)}" class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-white font-extrabold">✓ Confirm Pay</button>` : ''}
-            <button data-mgr-detail="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-brand-green text-white font-bold">🔍 Detail / UPI QR</button>
+            <button data-mgr-detail="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-brand-green text-white font-bold">🧾 View Bill</button>
             <button data-mgr-pdf="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-gray-900 text-white font-bold">📄 PDF</button>
             <button data-mgr-p80="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">80mm</button>
             <button data-mgr-p58="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">58mm</button>

@@ -712,7 +712,7 @@
       createRestaurantTenant, startImpersonatingRestaurant, getActiveRestaurantId, isSuperAdminRole,
       getEffectiveRestaurantStatus, getTodayYYYYMMDD, addDaysYYYYMMDD, hashSecret,
       SAAS_MAIN_DOMAIN, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant,
-      PLAN_FEATURE_OPTIONS, ensureDefaultPlansSeeded
+      PLAN_FEATURE_OPTIONS, ensureDefaultPlansSeeded, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, handleLogout, showToast, downloadFile, toCsv, getSparkLimitWarningHtml, formatINR
@@ -770,9 +770,9 @@
 
     document.getElementById('btn-logout').onclick = () => handleLogout();
     document.getElementById('btn-reset-demo').onclick = async () => {
-      if (!confirm('Reset Demo Restaurant? This deletes all demo orders and re-seeds 20 menu items, T1–T10, 4 demo staff users, and 15 past orders.')) return;
+      if (!confirm('Reset Demo Restaurant (Shree Annapurna - Demo)? This restores 6 categories, 18 bilingual dishes, T1–T5, WELCOME10 & DEMO50 coupons, and 8 orders (#D101–#D108) without touching real restaurants.')) return;
       const res = await resetDemoRestaurant();
-      showToast(`Demo Restaurant reset! (${res.items} dishes, ${res.orders} report orders)`, 'success');
+      showToast(`Demo Restaurant reset! (${res.categories} categories, ${res.items} dishes, ${res.tables} tables, ${res.orders} orders)`, 'success');
     };
 
     // Tab switching
@@ -805,6 +805,8 @@
 
       renderPlanFeatureCheckboxes([]);
       await ensureDefaultPlansSeeded();
+      await ensureDemoSeeded();
+      await checkAndAutoResetDemoOrders();
       subscribeCollection('plans', (l) => {
         state.plans = [...l].sort((a, b) => (Number(a.sortOrder) || 99) - (Number(b.sortOrder) || 99));
         renderPlansTable();

@@ -420,6 +420,7 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
     ? 'bg-gray-400 text-gray-800 cursor-not-allowed'
     : 'bg-brand-terracotta text-white shadow active:scale-95';
   const nameEsc = esc(item.name);
+  const telEsc = item.teluguName ? esc(item.teluguName) : '';
   const descEsc = esc(item.description || '');
   const spiceEsc = esc(item.spiceLevel || 'Medium');
 
@@ -442,6 +443,7 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
         <div class="p-3.5 flex-1 flex flex-col justify-between">
           <div>
             <h3 class="font-extrabold text-base leading-snug" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
+            ${telEsc ? `<div class="text-xs font-bold text-brand-terracotta/90 mt-0.5">${telEsc}</div>` : ''}
             <p class="text-xs text-muted-warm line-clamp-2 mt-1">${descEsc}</p>
           </div>
           <div class="flex items-center justify-between mt-3 pt-2 border-t border-warm">
@@ -475,6 +477,7 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
         <div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
           <div>
             <h3 class="font-bold text-xs sm:text-sm leading-snug line-clamp-2" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
+            ${telEsc ? `<div class="text-[11px] font-semibold text-brand-terracotta/90 truncate mt-0.5">${telEsc}</div>` : ''}
             <p class="text-[11px] text-muted-warm line-clamp-1 mt-0.5">${descEsc}</p>
           </div>
           <div class="flex items-center justify-between gap-1 mt-2.5">
@@ -519,6 +522,7 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
             ${item.prepTime ? `<span class="text-[10px] text-muted-warm">⏱ ${Number(item.prepTime)}m</span>` : ''}
           </div>
           <h3 class="font-bold text-sm sm:text-base mt-1 leading-snug" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
+          ${telEsc ? `<div class="text-xs font-semibold ${tpl.isDark ? 'text-amber-300/90' : 'text-brand-terracotta'} mt-0.5">${telEsc}</div>` : ''}
           <p class="text-xs text-muted-warm line-clamp-2 mt-0.5">${descEsc}</p>
         </div>
         <div class="flex items-center justify-between mt-2.5">

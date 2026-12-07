@@ -60,10 +60,33 @@ class LocalAssetHttpServer(private val assets: AssetManager) {
       val cleanPath = if (rawPath.isEmpty()) "index.html" else rawPath
       if (cleanPath.contains("..")) return
 
+      val trimmed = cleanPath.trimEnd('/')
+      val resolvedPath =
+        when {
+          trimmed == "r" || trimmed.startsWith("r/") -> {
+            if (trimmed.endsWith("/book")) "book.html" else "index.html"
+          }
+          !cleanPath.contains(".") -> {
+            val routeMap = mapOf(
+              "super-admin/handbook" to "handbook.html",
+              "handbook" to "handbook.html",
+              "super-admin" to "super-admin.html",
+              "admin" to "super-admin.html",
+              "manager" to "manager.html",
+              "kitchen" to "kitchen.html",
+              "counter" to "counter.html",
+              "book" to "book.html",
+              "demo" to "demo.html"
+            )
+            routeMap[trimmed] ?: "$trimmed.html"
+          }
+          else -> cleanPath
+        }
+
       val out = sock.getOutputStream()
       try {
-        val bytes = assets.open("web/$cleanPath").use { it.readBytes() }
-        val mime = guessMime(cleanPath)
+        val bytes = assets.open("web/$resolvedPath").use { it.readBytes() }
+        val mime = guessMime(resolvedPath)
         val headers =
           "HTTP/1.1 200 OK\r\n" +
             "Content-Type: $mime\r\n" +

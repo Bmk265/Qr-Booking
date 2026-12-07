@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Demo Bistro" />
+  <title>Live Interactive Demo — MyQROrder SaaS</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen">
+  <!-- Mandatory Demo Banner -->
+  <div class="bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-50">
+    🎭 You are viewing DEMO - Data resets daily
+  </div>
+
+  <header class="bg-brand-green text-white px-4 py-6 rounded-b-3xl shadow-lg">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="px-2.5 py-0.5 rounded-full bg-brand-terracotta text-[11px] font-extrabold uppercase">Public Sandbox</span>
+        <h1 class="font-serif-display text-2xl sm:text-3xl font-bold mt-1">Demo Bistro &amp; Kitchen</h1>
+        <p class="text-xs text-emerald-100 mt-1">20 Demo Dishes • 10 Tables (T1–T10) • 15 Sample Orders • Real notifications disabled</p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs">
+        <a href="/super-admin" class="px-3.5 py-2 rounded-xl bg-white/15 font-bold hover:bg-white/25">Super Admin</a>
+        <button id="theme-toggle" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- 1. Customer Menu Card -->
+      <div class="bg-card border border-warm rounded-3xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-2">
+          <div class="inline-flex w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 items-center justify-center text-2xl">📱</div>
+          <h2 class="font-serif-display text-xl font-bold">Customer QR Menu</h2>
+          <p class="text-xs text-muted-warm">Browse 20 demo dishes, place dine-in or takeaway orders, and test shared table carts without logging in.</p>
+          <div class="pt-1">
+            <label class="text-[11px] font-bold text-muted-warm block mb-1">Choose Table</label>
+            <select id="demo-table-sel" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-bold"></select>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <a id="btn-open-cust" href="/r/demo?table=T4" class="block w-full text-center py-3 rounded-xl bg-brand-terracotta text-white font-extrabold text-xs shadow">Open Customer Menu →</a>
+          <a href="/r/demo/book" class="block w-full text-center py-2.5 rounded-xl bg-muted-warm text-main font-bold text-xs">📅 Open Table Booking</a>
+        </div>
+      </div>
+
+      <!-- 2. Manager Login Card -->
+      <div class="bg-card border border-warm rounded-3xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-2">
+          <div class="inline-flex w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 items-center justify-center text-2xl">📊</div>
+          <h2 class="font-serif-display text-xl font-bold">Manager Dashboard</h2>
+          <p class="text-xs text-muted-warm">View 15 seeded report orders, manage the 20 menu items, generate table QRs, and configure payment settings.</p>
+          <div class="p-3 rounded-2xl bg-muted-warm border border-warm text-xs space-y-1 font-mono">
+            <div>Email: <strong>demo@demo.com</strong></div>
+            <div>Password: <strong>demo123</strong></div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <button id="btn-quick-mgr" class="w-full py-3 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">1-Click Manager Login →</button>
+          <a href="/manager.html?restaurant=demo" class="block w-full text-center py-2.5 rounded-xl bg-muted-warm text-main font-bold text-xs">Open Manager Login Screen</a>
+        </div>
+      </div>
+
+      <!-- 3. KDS & Staff PIN Card -->
+      <div class="bg-card border border-warm rounded-3xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-2">
+          <div class="inline-flex w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-800 items-center justify-center text-2xl">👨‍🍳</div>
+          <h2 class="font-serif-display text-xl font-bold">KDS &amp; Staff Terminals</h2>
+          <p class="text-xs text-muted-warm">Live Kitchen Display System (KDS), Counter billing, and Waiter floor service scoped to Demo Bistro.</p>
+          <div class="p-3 rounded-2xl bg-muted-warm border border-warm text-xs space-y-1 font-mono">
+            <div>Kitchen PIN: <strong>1111</strong></div>
+            <div>Counter PIN: <strong>2222</strong></div>
+            <div>Waiter PIN: <strong>3333</strong></div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <button id="btn-quick-kds" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow">1-Click Open KDS (PIN 1111) →</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-quick-counter" class="py-2.5 rounded-xl bg-muted-warm text-main font-bold text-xs">Counter (2222)</button>
+            <button id="btn-quick-waiter" class="py-2.5 rounded-xl bg-muted-warm text-main font-bold text-xs">Waiter (3333)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-card border border-warm rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div>
+        <div class="font-bold text-sm">Routing Formats Supported for Demo</div>
+        <div class="text-muted-warm mt-0.5">
+          Subdomain: <code>demo.myqrorder.com</code> • Path: <code>/r/demo</code> • Query: <code>?restaurant=demo</code> • Public Hub: <code>/demo</code>
+        </div>
+      </div>
+      <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold">Notifications Disabled in Demo</span>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      initBackend, DEMO_RESTAURANT_ID, setActiveRestaurantId, setActiveBranchId,
+      loginWithEmail, loginStaffWithPin
+    } from '/firebase-config.js';
+    import { applyThemeFromStorage, toggleDarkMode, showToast } from '/app.js';
+    import { initPwaFeatures } from '/pwa.js';
+
+    applyThemeFromStorage();
+    document.getElementById('theme-toggle').onclick = () => toggleDarkMode();
+
+    await initBackend();
+    setActiveRestaurantId(DEMO_RESTAURANT_ID);
+    setActiveBranchId('br_demo_main');
+    initPwaFeatures({
+      restaurant: { id: DEMO_RESTAURANT_ID, slug: 'demo', name: 'Demo Bistro & Kitchen', themeColor: '#0F3D2E' },
+      mode: 'customer',
+      showSplash: false
+    });
+
+    const tSel = document.getElementById('demo-table-sel');
+    for (let i = 1; i <= 10; i++) {
+      const opt = document.createElement('option');
+      opt.value = `T${i}`;
+      opt.textContent = `Table T${i}`;
+      if (i === 4) opt.selected = true;
+      tSel.appendChild(opt);
+    }
+    tSel.onchange = () => {
+      document.getElementById('btn-open-cust').href = `/r/demo?table=${tSel.value}`;
+    };
+
+    document.getElementById('btn-quick-mgr').onclick = async () => {
+      try {
+        await loginWithEmail('demo@demo.com', 'demo123');
+      } catch (_) {}
+      setActiveRestaurantId(DEMO_RESTAURANT_ID);
+      location.href = '/manager.html?restaurant=demo';
+    };
+
+    document.getElementById('btn-quick-kds').onclick = async () => {
+      try {
+        await loginStaffWithPin(DEMO_RESTAURANT_ID, 'br_demo_main', '1111', ['kitchen']);
+      } catch (e) { showToast(e.message, 'error'); }
+      location.href = '/kitchen.html?restaurant=demo';
+    };
+
+    document.getElementById('btn-quick-counter').onclick = async () => {
+      try {
+        await loginStaffWithPin(DEMO_RESTAURANT_ID, 'br_demo_main', '2222', ['counter']);
+      } catch (e) { showToast(e.message, 'error'); }
+      location.href = '/counter.html?restaurant=demo';
+    };
+
+    document.getElementById('btn-quick-waiter').onclick = async () => {
+      try {
+        await loginStaffWithPin(DEMO_RESTAURANT_ID, 'br_demo_main', '3333', ['waiter']);
+      } catch (e) { showToast(e.message, 'error'); }
+      location.href = '/counter.html?restaurant=demo';
+    };
+  </script>
+</body>
+</html>

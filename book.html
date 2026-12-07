@@ -4,29 +4,34 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyQRorder" />
   <title>Book a Table — Shree Annapurna</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body class="bg-cream text-main min-h-screen pb-14">
+  <div id="sub-blocked-gate" class="hidden"></div>
 
-  <header class="bg-brand-green text-white px-4 py-4 rounded-b-3xl shadow-lg">
+  <header id="book-header" class="bg-brand-green text-white px-4 py-4 rounded-b-3xl shadow-lg">
     <div class="max-w-2xl mx-auto flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <a href="index.html" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center font-bold">←</a>
+        <a id="book-back-link" href="/index.html" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center font-bold">←</a>
         <div>
           <h1 id="rest-name" class="font-serif-display text-xl font-bold">Book a Table</h1>
-          <p class="text-xs text-emerald-100">Instant confirmation • Zero booking fee</p>
+          <p id="book-sub" class="text-xs text-emerald-100">Instant confirmation • Zero booking fee</p>
         </div>
       </div>
       <button id="theme-toggle" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">🌙</button>
     </div>
   </header>
 
-  <main class="max-w-2xl mx-auto px-4 mt-5 space-y-5">
+  <main id="book-main" class="max-w-2xl mx-auto px-4 mt-5 space-y-5">
     <form id="booking-form" class="bg-card border border-warm rounded-3xl p-5 shadow-sm space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -103,21 +108,28 @@
       <p class="text-xs text-muted-warm">Show this QR code at the reception desk upon arrival</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
         <a id="conf-wa-link" target="_blank" rel="noopener" href="#" class="py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">💬 Track on WhatsApp</a>
-        <a href="index.html" class="py-3 rounded-xl bg-brand-green text-white font-bold text-sm">🍽️ Browse Menu</a>
+        <a id="conf-menu-link" href="/index.html" class="py-3 rounded-xl bg-brand-green text-white font-bold text-sm">🍽️ Browse Menu</a>
       </div>
     </section>
   </main>
 
   <script type="module">
     import {
-      initBackend, getActiveRestaurantId, subscribeDoc, subscribeCollection, setDocument
-    } from './firebase-config.js';
-    import { applyThemeFromStorage, toggleDarkMode, formatINR, showToast } from './app.js';
+      initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId,
+      subscribeDoc, subscribeCollection, setDocument, isSubscriptionBlocked, resolveTenantContext, isDemoRestaurant
+    } from '/firebase-config.js';
+    import { applyThemeFromStorage, toggleDarkMode, formatINR, showToast, renderSubscriptionBlocked, renderRestaurantNotFound, renderDemoBanner } from '/app.js';
+    import { initPwaFeatures } from '/pwa.js';
 
     applyThemeFromStorage();
+    initPwaFeatures({ mode: 'customer', showSplash: false });
     document.getElementById('theme-toggle').onclick = () => toggleDarkMode();
 
-    const restId = getActiveRestaurantId();
+    const params = new URLSearchParams(location.search);
+    const branchParam = params.get('branch');
+    if (branchParam) setActiveBranchId(branchParam);
+    let restId = getActiveRestaurantId();
+    let branchId = branchParam || getActiveBranchId();
     const todayStr = new Date().toISOString().slice(0, 10);
     const dateInput = document.getElementById('bk-date');
     dateInput.min = todayStr;
@@ -137,10 +149,54 @@
 
     await initBackend();
 
+    const tenantRes = await resolveTenantContext({ allowDefaultOnPlatform: true });
+    if (!tenantRes.found || !tenantRes.restaurant) {
+      document.getElementById('book-header').classList.add('hidden');
+      document.getElementById('book-main').classList.add('hidden');
+      const blk = document.getElementById('sub-blocked-gate');
+      blk.classList.remove('hidden');
+      renderRestaurantNotFound(blk, {
+        reason: tenantRes.reason,
+        host: tenantRes.hint?.host,
+        slug: tenantRes.hint?.slug
+      });
+    } else {
+    restId = tenantRes.restaurant.id;
+    setActiveRestaurantId(restId);
+    renderDemoBanner(tenantRes.restaurant);
+
+    await new Promise((resolveBranch) => {
+      let unsubTmp = null;
+      unsubTmp = subscribeCollection('branches', (brList) => {
+        const activeBranches = brList.filter(b => b.isActive !== false);
+        const preferred = branchParam && activeBranches.find(b => b.id === branchParam);
+        const storedValid = activeBranches.find(b => b.id === branchId);
+        if (preferred) branchId = preferred.id;
+        else if (storedValid) branchId = storedValid.id;
+        else if (activeBranches.length) branchId = activeBranches[0].id;
+        setActiveBranchId(branchId);
+        const slugOrId = tenantRes.restaurant.slug || restId;
+        const menuUrl = `/r/${encodeURIComponent(slugOrId)}?branch=${encodeURIComponent(branchId)}`;
+        document.getElementById('book-back-link').href = menuUrl;
+        document.getElementById('conf-menu-link').href = menuUrl;
+        if (unsubTmp) unsubTmp();
+        resolveBranch();
+      }, restId);
+    });
+
     subscribeDoc('restaurants', restId, (doc) => {
       if (!doc) return;
       state.restaurant = doc;
+      if (isSubscriptionBlocked(doc).blocked) {
+        document.getElementById('book-header').classList.add('hidden');
+        document.getElementById('book-main').classList.add('hidden');
+        const blk = document.getElementById('sub-blocked-gate');
+        blk.classList.remove('hidden');
+        renderSubscriptionBlocked(blk, doc, { isCustomer: true });
+        return;
+      }
       document.getElementById('rest-name').textContent = `${doc.name} — Book Table`;
+      initPwaFeatures({ restaurant: doc, mode: 'customer', showSplash: false });
       const adv = Number(doc.reservationAdvance ?? 200);
       document.getElementById('bk-advance-label').textContent = adv > 0 ? formatINR(adv) : 'Free';
       document.getElementById('advance-box').classList.toggle('hidden', adv <= 0);
@@ -148,15 +204,18 @@
       renderFreeTables();
     });
 
-    subscribeDoc('settings', 'payments', (d) => { if (d) state.paymentSettings = d; });
+    subscribeDoc('branches', branchId, (br) => {
+      if (br?.name) document.getElementById('book-sub').textContent = `Branch: ${br.name} • Instant confirmation`;
+    });
+    subscribeDoc('settings', `payments_${restId}`, (d) => { if (d) state.paymentSettings = d; });
     subscribeCollection('tables', (list) => {
       state.tables = list.sort((a, b) => a.tableNo.localeCompare(b.tableNo, undefined, { numeric: true }));
       renderFreeTables();
-    }, restId);
+    }, restId, branchId);
     subscribeCollection('reservations', (list) => {
       state.reservations = list;
       renderFreeTables();
-    }, restId);
+    }, restId, branchId);
 
     dateInput.onchange = () => renderFreeTables();
     document.getElementById('bk-party').onchange = () => renderFreeTables();
@@ -226,6 +285,7 @@
         id: docId,
         bookingId,
         restaurantId: restId,
+        branchId,
         name,
         phone,
         date: selDate,
@@ -253,9 +313,18 @@
         new QRCode(qrWrap, { text: JSON.stringify({ bookingId, tableNo: tableDoc.tableNo, date: selDate, timeSlot: state.selectedSlot }), width: 150, height: 150 });
       }
 
-      const waPhone = (state.restaurant?.whatsapp || state.restaurant?.phone || '919849012345').replace(/\D/g, '');
-      const waMsg = `Hi ${state.restaurant?.name || 'Shree Annapurna'}! Confirming my Table Booking ${bookingId} for ${partySize} guests on ${selDate} at ${state.selectedSlot} (Table ${tableDoc.tableNo}, ${occasion}). Name: ${name}`;
-      document.getElementById('conf-wa-link').href = `https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}`;
+      const waEl = document.getElementById('conf-wa-link');
+      if (isDemoRestaurant(restId)) {
+        waEl.href = '#';
+        waEl.removeAttribute('target');
+        waEl.onclick = (e) => { e.preventDefault(); showToast('Demo mode: real WhatsApp notifications are disabled', 'info'); };
+      } else {
+        const waPhone = (state.restaurant?.whatsapp || state.restaurant?.phone || '919849012345').replace(/\D/g, '');
+        const waMsg = `Hi ${state.restaurant?.name || 'Shree Annapurna'}! Confirming my Table Booking ${bookingId} for ${partySize} guests on ${selDate} at ${state.selectedSlot} (Table ${tableDoc.tableNo}, ${occasion}). Name: ${name}`;
+        waEl.target = '_blank';
+        waEl.onclick = null;
+        waEl.href = `https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}`;
+      }
       showToast(`Table ${tableDoc.tableNo} booked (${bookingId})!`, 'success');
     }
 
@@ -284,6 +353,7 @@
         await finalizeBooking(false);
       }
     };
+    }
   </script>
 </body>
 </html>

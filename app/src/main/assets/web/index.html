@@ -2,22 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyQRorder" />
   <title>Shree Annapurna — QR Menu & Table Ordering</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body class="bg-cream text-main min-h-screen pb-28">
 
   <!-- Offline Queue Banner -->
   <div id="offline-banner" class="hidden bg-amber-500 text-black text-center text-xs font-bold py-2 px-4 sticky top-0 z-50 no-print"></div>
+  <div id="sub-blocked-gate" class="hidden"></div>
 
   <!-- Restaurant Header -->
-  <header class="bg-brand-green text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg no-print">
+  <header id="cust-header" class="bg-brand-green text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg no-print">
     <div class="max-w-3xl mx-auto">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -28,6 +33,7 @@
             </div>
             <div class="flex items-center gap-2 mt-1 flex-wrap text-xs">
               <span id="table-pill" class="px-2.5 py-0.5 rounded-full bg-brand-terracotta text-white font-bold">Table T4</span>
+              <span id="branch-pill" class="hidden px-2 py-0.5 rounded-full bg-white/15 text-white font-semibold"></span>
               <span id="open-pill" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 font-semibold">● Open Now</span>
               <span id="wifi-pill" class="px-2 py-0.5 rounded-full bg-white/15 text-white/90 cursor-pointer" title="Tap to copy WiFi password">📶 WiFi</span>
             </div>
@@ -43,13 +49,14 @@
         </div>
       </div>
 
-      <!-- Top Mode Selector: [Dine-In] [Takeaway] + [Book Table] -->
-      <div class="mt-3 flex items-center gap-2">
-        <div class="flex-1 grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/20">
+      <!-- Top Mode Selector: [Dine-In] [Takeaway] + [My Orders] + [Book Table] -->
+      <div class="mt-3 flex items-center gap-2 flex-wrap">
+        <div class="flex-1 min-w-[170px] grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/20">
           <button id="top-mode-dinein" class="py-2 rounded-xl text-xs font-extrabold bg-brand-terracotta text-white shadow transition">🍽️ Dine-In</button>
           <button id="top-mode-takeaway" class="py-2 rounded-xl text-xs font-extrabold text-white/85 hover:bg-white/10 transition">🛍️ Takeaway</button>
         </div>
-        <a href="book.html" class="px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0">📅 Book Table</a>
+        <button id="btn-my-orders" type="button" class="px-3 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0">🧾 My Orders</button>
+        <a id="nav-book-table" href="/book.html" class="px-3 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0">📅 Book Table</a>
       </div>
 
       <!-- Search Input -->
@@ -60,16 +67,22 @@
     </div>
   </header>
 
-  <main class="max-w-3xl mx-auto px-4 mt-4 space-y-6 no-print">
+  <main id="cust-main" class="max-w-3xl mx-auto px-4 mt-4 space-y-6 no-print">
+
+    <!-- Dynamic Homepage Theme Hero Banner -->
+    <section id="hero-banner-slot"></section>
 
     <!-- Active Order Tracking & Big Table Actions -->
     <section id="active-order-section" class="hidden bg-card border border-warm rounded-2xl p-4 shadow-md space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span class="text-xs uppercase tracking-wider font-bold text-brand-terracotta" id="lbl-order-status">Live Order Status</span>
           <h2 class="font-serif-display text-lg font-bold" id="active-order-title">KOT #101 • Table T4</h2>
         </div>
-        <span id="active-order-eta" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">ETA ~15 mins</span>
+        <div class="flex items-center gap-1.5">
+          <span id="active-order-pay-pill" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full border bg-red-100 text-red-800 border-red-300">UNPAID</span>
+          <span id="active-order-eta" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">ETA ~15 mins</span>
+        </div>
       </div>
 
       <!-- Progress Stepper -->
@@ -105,6 +118,15 @@
       <button data-diet="vegan" class="diet-pill px-4 py-2 rounded-full text-xs font-bold bg-card border border-warm shrink-0">🥗 Vegan</button>
     </section>
 
+    <!-- Available Offers & Coupons Carousel -->
+    <section id="offers-section" class="hidden space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="font-serif-display text-lg font-bold">🎟️ Available Offers</h2>
+        <span id="offers-hh-pill" class="hidden text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900"></span>
+      </div>
+      <div id="offers-carousel" class="flex gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+    </section>
+
     <!-- Today's Special Carousel -->
     <section id="specials-section">
       <div class="flex items-center justify-between mb-2.5">
@@ -132,10 +154,11 @@
     <footer class="pt-6 pb-8 text-center text-xs text-muted-warm border-t border-warm space-y-2">
       <p id="rest-address-footer"></p>
       <div class="flex flex-wrap justify-center gap-3 pt-1">
-        <a href="kitchen.html" class="underline hover:text-brand-terracotta">Kitchen Display</a>
-        <a href="counter.html" class="underline hover:text-brand-terracotta">Counter</a>
-        <a href="manager.html" class="underline hover:text-brand-terracotta">Manager</a>
-        <a href="admin.html" class="underline hover:text-brand-terracotta">Super Admin</a>
+        <button id="btn-cust-install-pwa" type="button" class="hidden underline text-brand-green font-bold">📲 Add To Home Screen</button>
+        <a href="/kitchen.html" class="underline hover:text-brand-terracotta">Kitchen Display</a>
+        <a href="/counter.html" class="underline hover:text-brand-terracotta">Counter</a>
+        <a href="/manager.html" class="underline hover:text-brand-terracotta">Manager</a>
+        <a href="/super-admin" class="underline hover:text-brand-terracotta">Super Admin</a>
       </div>
     </footer>
   </main>
@@ -187,9 +210,31 @@
 
         <div id="cart-items-list" class="space-y-3"></div>
 
-        <!-- Totals Breakdown -->
+        <!-- Happy Hours Auto-Discount Notice -->
+        <div id="cart-hh-banner" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold flex items-center justify-between gap-2">
+          <span id="cart-hh-text">⚡ Happy Hours Auto-Discount Active!</span>
+          <span id="cart-hh-badge" class="px-2 py-0.5 rounded-full bg-amber-400 text-black font-extrabold">AUTO</span>
+        </div>
+
+        <!-- Coupon Code Box -->
+        <div class="p-3.5 rounded-2xl bg-cream border border-warm space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="coupon-code-input" class="text-xs font-extrabold uppercase text-brand-green">🏷️ Apply Coupon Code</label>
+            <button id="btn-remove-coupon" type="button" class="hidden text-xs font-bold text-red-600 underline">Remove</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="coupon-code-input" type="text" placeholder="Enter Coupon Code (e.g. BIRYANI20)" class="flex-1 px-3 py-2 rounded-xl border border-warm bg-card text-xs font-mono uppercase font-bold" />
+            <button id="btn-apply-coupon" type="button" class="px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-extrabold shrink-0">Apply</button>
+          </div>
+          <p id="coupon-feedback" class="hidden text-xs font-bold"></p>
+          <div id="cart-quick-offers" class="flex gap-1.5 overflow-x-auto no-scrollbar pt-1"></div>
+        </div>
+
+        <!-- Totals Breakdown (Subtotal - Discount + GST = Total) -->
         <div class="bg-muted-warm rounded-2xl p-4 space-y-1.5 text-sm">
           <div class="flex justify-between"><span id="lbl-subtotal">Subtotal</span><span id="cart-subtotal">₹0</span></div>
+          <div id="coupon-disc-row" class="hidden flex justify-between text-emerald-700 font-bold"><span id="cart-coupon-lbl">Coupon Discount</span><span id="cart-coupon-amt">-₹0</span></div>
+          <div id="hh-disc-row" class="hidden flex justify-between text-amber-800 font-bold"><span id="cart-hh-lbl">Happy Hours Auto-Discount</span><span id="cart-hh-amt">-₹0</span></div>
           <div class="flex justify-between"><span id="lbl-gst">GST (5%)</span><span id="cart-gst">₹0</span></div>
           <div id="packing-row" class="hidden flex justify-between"><span id="lbl-packing">Packing Charge</span><span id="cart-packing-amt">₹20</span></div>
           <div class="flex justify-between font-extrabold text-base pt-2 border-t border-warm"><span id="lbl-total">Grand Total</span><span id="cart-grand-total">₹0</span></div>
@@ -242,7 +287,7 @@
     </div>
   </div>
 
-  <!-- View Bill & Pay at Table Modal (Also Printable PDF) -->
+  <!-- View Bill & Pay at Table Modal (Also Printable & Downloadable PDF) -->
   <div id="bill-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center">
     <div class="bg-card w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] overflow-y-auto p-5 space-y-4 animate-slide-up">
       <div class="flex items-center justify-between no-print">
@@ -250,41 +295,41 @@
         <button id="close-bill-btn" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
       </div>
 
-      <!-- Printable GST Bill Area -->
-      <div id="bill-print-area" class="bg-white text-black p-4 rounded-2xl border border-gray-200 space-y-3 text-sm">
-        <div class="text-center border-b border-dashed border-gray-300 pb-3">
-          <h4 id="bill-rest-name" class="font-serif-display text-lg font-bold">Shree Annapurna - Hyderabad</h4>
-          <p id="bill-rest-addr" class="text-xs text-gray-600"></p>
-          <p id="bill-gstin" class="text-xs font-semibold mt-0.5"></p>
-          <p id="bill-meta" class="text-xs text-gray-700 mt-1"></p>
-        </div>
-        <div id="bill-items-rows" class="space-y-1.5 text-xs"></div>
-        <div class="border-t border-dashed border-gray-300 pt-2 space-y-1 text-xs">
-          <div class="flex justify-between"><span>Subtotal</span><span id="bill-sub">₹0</span></div>
-          <div class="flex justify-between"><span>CGST (2.5%)</span><span id="bill-cgst">₹0</span></div>
-          <div class="flex justify-between"><span>SGST (2.5%)</span><span id="bill-sgst">₹0</span></div>
-          <div id="bill-pack-row" class="hidden flex justify-between"><span>Packing</span><span>₹20</span></div>
-          <div id="bill-disc-row" class="hidden flex justify-between text-emerald-700"><span>Discount</span><span id="bill-disc">-₹0</span></div>
-          <div class="flex justify-between font-extrabold text-base pt-1 border-t border-gray-300"><span>Grand Total</span><span id="bill-total">₹0</span></div>
-        </div>
-        <div id="bill-paid-stamp" class="hidden text-center py-1.5 bg-emerald-100 text-emerald-800 font-extrabold rounded-lg text-xs">✓ PAID — THANK YOU!</div>
+      <!-- Printable GST Bill Area (populated dynamically by billing.js with Dual UPI + Review QRs) -->
+      <div id="bill-print-area"></div>
+
+      <!-- Invoice Share / PDF / Print Quick Bar -->
+      <div id="bill-actions-bar" class="grid grid-cols-3 gap-2 no-print">
+        <button id="download-bill-pdf" type="button" class="py-2.5 px-2 rounded-xl bg-gray-900 text-white font-bold text-xs shadow">📄 Bill PDF</button>
+        <a id="share-bill-wa" target="_blank" rel="noopener" href="#" class="py-2.5 px-2 rounded-xl bg-emerald-600 text-white font-bold text-xs text-center shadow">💬 WhatsApp</a>
+        <button id="print-bill-btn" type="button" class="py-2.5 px-2 rounded-xl bg-muted-warm border border-warm text-main font-bold text-xs">🖨️ Print</button>
       </div>
+
+      <!-- Payment Pending Verification Stamp -->
+      <div id="bill-pending-stamp" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-center space-y-1 no-print">
+        <div class="text-xs font-extrabold uppercase tracking-wide">⏳ PAYMENT PENDING — Awaiting Verification</div>
+        <div class="text-[11px] text-amber-800">Counter & Kitchen have been alerted. Once verified via SMS, your bill updates to Paid automatically.</div>
+      </div>
+
+      <!-- Paid Stamp -->
+      <div id="bill-paid-stamp" class="hidden text-center py-2 bg-emerald-100 text-emerald-900 font-extrabold rounded-xl text-xs border border-emerald-300 no-print">✓ PAYMENT CONFIRMED — THANK YOU!</div>
 
       <!-- Payment Options -->
       <div id="payment-options-box" class="space-y-3 no-print">
-        <div id="upi-pay-section" class="bg-muted-warm rounded-2xl p-4 text-center space-y-2.5">
-          <p class="text-xs font-bold">Scan & Pay via Any UPI App (GPay / PhonePe / Paytm)</p>
-          <div id="upi-qr-box" class="inline-block bg-white p-2.5 rounded-xl"></div>
+        <div id="upi-pay-section" class="bg-muted-warm rounded-2xl p-4 text-center space-y-2.5 border border-warm">
+          <p class="text-xs font-bold">Pay Instant via UPI App (GPay / PhonePe / Paytm)</p>
+          <div id="upi-qr-box" class="inline-block bg-white p-2.5 rounded-xl border border-gray-200"></div>
           <p id="upi-id-label" class="text-xs font-mono font-bold"></p>
-          <a id="upi-intent-link" href="#" class="block w-full py-3 rounded-xl bg-brand-green text-white font-bold text-sm">📲 Pay via UPI App</a>
-          <button id="upi-confirm-paid" class="w-full py-2.5 rounded-xl border border-brand-green text-brand-green font-bold text-xs">I Have Completed UPI Payment ✓</button>
+          <p id="upi-mode-hint" class="text-[11px] text-muted-warm"></p>
+          <a id="upi-intent-link" href="#" class="block w-full py-3 rounded-xl bg-brand-green text-white font-bold text-sm shadow">📲 Open UPI App to Pay</a>
+          <button id="upi-confirm-paid" type="button" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow">✓ I Have Paid (Notify Counter)</button>
         </div>
 
-        <button id="btn-pay-razorpay" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow">💳 Pay Card / NetBanking (Razorpay)</button>
-        <button id="btn-pay-cash" class="w-full py-3.5 rounded-2xl bg-amber-500 text-white font-bold text-sm shadow">💵 Pay Cash at Counter</button>
+        <button id="btn-pay-razorpay" type="button" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow">💳 Pay Card / NetBanking (Razorpay)</button>
+        <button id="btn-pay-cash" type="button" class="w-full py-3.5 rounded-2xl bg-gray-800 text-white font-bold text-sm shadow">💵 Pay Cash at Counter</button>
       </div>
 
-      <!-- Post-Payment Thank You + Review + Print PDF -->
+      <!-- Post-Payment Thank You + Review -->
       <div id="thank-you-box" class="hidden space-y-3 no-print">
         <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
           <div class="text-3xl">🙏</div>
@@ -294,48 +339,91 @@
             <span data-star="1">☆</span><span data-star="2">☆</span><span data-star="3">☆</span><span data-star="4">☆</span><span data-star="5">☆</span>
           </div>
           <input id="review-comment" type="text" placeholder="Leave a quick compliment..." class="w-full px-3 py-2 rounded-xl border text-xs bg-white text-black" />
-          <button id="submit-review-btn" class="px-4 py-2 rounded-xl bg-brand-green text-white text-xs font-bold">Submit Feedback</button>
+          <button id="submit-review-btn" type="button" class="px-4 py-2 rounded-xl bg-brand-green text-white text-xs font-bold">Submit Feedback</button>
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <a id="google-review-link" target="_blank" rel="noopener" href="#" class="py-3 rounded-xl bg-brand-terracotta text-white font-bold text-xs text-center">⭐ Rate us on Google</a>
-          <button id="download-bill-pdf" class="py-3 rounded-xl bg-gray-900 text-white font-bold text-xs">📄 Download Bill PDF</button>
-        </div>
+        <a id="google-review-link" target="_blank" rel="noopener" href="#" class="block w-full py-3 rounded-xl bg-brand-terracotta text-white font-bold text-xs text-center shadow">⭐ Rate us on Google</a>
       </div>
+    </div>
+  </div>
+
+  <!-- Customer My Orders & Past Bills Drawer Modal -->
+  <div id="my-orders-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center no-print">
+    <div class="bg-card w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+      <div class="px-5 py-4 border-b border-warm flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-display text-xl font-bold">🧾 My Orders & Past Bills</h3>
+          <p class="text-xs text-muted-warm">View status & re-download tax invoices anytime</p>
+        </div>
+        <button id="close-my-orders-btn" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div class="px-5 pt-3">
+        <input id="my-orders-phone-filter" type="tel" placeholder="Filter by 10-digit phone number..." class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-xs" />
+      </div>
+      <div id="my-orders-list" class="p-5 overflow-y-auto space-y-3 flex-1"></div>
     </div>
   </div>
 
   <script type="module">
     import {
-      initBackend, getActiveRestaurantId, subscribeCollection, subscribeDoc,
-      setDocument, updateDocument, addDocument, queueOfflineOrder, getNextKotNo
-    } from './firebase-config.js';
+      initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId, subscribeCollection, subscribeDoc,
+      setDocument, updateDocument, addDocument, queueOfflineOrder, getNextKotNo, isSubscriptionBlocked,
+      sendPhoneOtp, verifyPhoneOtp, resolveTenantContext, isDemoRestaurant, incrementCouponUsage, reserveNextBillNo
+    } from '/firebase-config.js';
     import {
       t, getLang, setLang, formatINR, applyThemeFromStorage, toggleDarkMode,
-      isHappyHourNow, showToast, setupOfflineBanner, sendPhoneOtp, verifyPhoneOtp
-    } from './app.js';
+      isHappyHourNow, showToast, setupOfflineBanner, renderSubscriptionBlocked, renderRestaurantNotFound, renderDemoBanner
+    } from '/app.js';
+    import {
+      applyHomepageTheme, renderCustomerHeroBanner, getMenuGridClass, renderDishCardByTemplate, getHomepageTemplate
+    } from '/homepage-themes.js';
+    import { initPwaFeatures, hidePwaSplash, canInstallPwa, promptInstallPwa } from '/pwa.js';
+    import {
+      formatCouponBadge, validateAndCalculateCoupon, calculateOrderTotals, getHappyHourDiscount, getTodayStr, normalizeCouponCode
+    } from '/coupons.js';
+    import {
+      normalizePaymentStatus, getPaymentStatusMeta, getOrderBillNo, resolveUpiConfig, buildUpiUri,
+      renderBillPreviewHtml, mountBillQrCodes, downloadBillPdf, buildWhatsAppBillShareUrl, getGoogleReviewUrl
+    } from '/billing.js';
 
-    // Service Worker Registration for PWA
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    initPwaFeatures({ mode: 'customer', showSplash: true });
+    const custInstallBtn = document.getElementById('btn-cust-install-pwa');
+    const syncCustInstallBtn = () => {
+      if (custInstallBtn) custInstallBtn.classList.toggle('hidden', !canInstallPwa());
+    };
+    window.addEventListener('pwa-install-available', syncCustInstallBtn);
+    if (custInstallBtn) custInstallBtn.onclick = () => promptInstallPwa();
+    syncCustInstallBtn();
 
     const params = new URLSearchParams(location.search);
-    const tableNo = (params.get('table') || localStorage.getItem('annapurna_last_table') || 'T4').toUpperCase();
-    localStorage.setItem('annapurna_last_table', tableNo);
-    const restId = params.get('restaurantId') || getActiveRestaurantId();
+    const rawTableParam = (params.get('table') || '').toUpperCase();
+    const isTakeawayTableQr = rawTableParam === 'TAKEAWAY';
+    const tableNo = isTakeawayTableQr ? 'T4' : (rawTableParam || localStorage.getItem('annapurna_last_table') || 'T4');
+    if (!isTakeawayTableQr) localStorage.setItem('annapurna_last_table', tableNo);
+    let restId = getActiveRestaurantId();
+    const branchParam = params.get('branch');
+    if (branchParam) setActiveBranchId(branchParam);
+    let branchId = branchParam || getActiveBranchId();
+    const initialMode = (params.get('mode') === 'takeaway' || isTakeawayTableQr) ? 'takeaway' : 'dine_in';
 
     const state = {
       restaurant: null,
+      activeTemplate: getHomepageTemplate('classic_list'),
       categories: [],
       menuItems: [],
       tables: [],
       orders: [],
       takeawayOrders: [],
-      orderMode: params.get('mode') === 'takeaway' ? 'takeaway' : 'dine_in',
+      coupons: [],
+      appliedCouponCode: '',
+      couponFeedbackMsg: '',
+      couponFeedbackOk: false,
+      orderMode: initialMode,
       pickupType: 'asap',
       paymentSettings: { upiId: 'annapurnahyd@okicici', merchantName: 'Shree Annapurna', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5 },
-      hoursSettings: { openTime: '11:00', closeTime: '23:00', happyHours: '15:00-18:00' },
-      tableCart: { items: [], orderType: params.get('mode') === 'takeaway' ? 'takeaway' : 'dine_in' },
+      hoursSettings: { openTime: '11:00', closeTime: '23:00', happyHoursEnabled: true, happyHours: '15:00-17:00', happyHourDiscountPct: 15 },
+      tableCart: { items: [], orderType: initialMode },
       selectedCategory: 'all',
       dietFilter: 'all',
       search: '',
@@ -409,7 +497,13 @@
     }
     applyTranslations();
 
-    document.getElementById('theme-toggle').onclick = () => toggleDarkMode();
+    document.getElementById('theme-toggle').onclick = () => {
+      toggleDarkMode();
+      if (state.restaurant) {
+        state.activeTemplate = applyHomepageTheme(state.restaurant);
+        renderAll();
+      }
+    };
     document.getElementById('search-input').oninput = (e) => { state.search = e.target.value.toLowerCase(); renderMenu(); };
 
     document.querySelectorAll('.diet-pill').forEach(btn => {
@@ -426,9 +520,65 @@
 
     await initBackend();
 
+    const tenantRes = await resolveTenantContext({ allowDefaultOnPlatform: true });
+    if (!tenantRes.found || !tenantRes.restaurant) {
+      document.getElementById('cust-header').classList.add('hidden');
+      document.getElementById('cust-main').classList.add('hidden');
+      document.getElementById('sticky-cart-bar').classList.add('hidden');
+      const blk = document.getElementById('sub-blocked-gate');
+      blk.classList.remove('hidden');
+      renderRestaurantNotFound(blk, {
+        reason: tenantRes.reason,
+        host: tenantRes.hint?.host,
+        slug: tenantRes.hint?.slug
+      });
+    } else {
+    restId = tenantRes.restaurant.id;
+    setActiveRestaurantId(restId);
+    renderDemoBanner(tenantRes.restaurant);
+    initPwaFeatures({ restaurant: tenantRes.restaurant, mode: 'customer', showSplash: true });
+
+    // Ensure branchId actually belongs to the resolved restaurant
+    await new Promise((resolveBranch) => {
+      let unsubTmp = null;
+      unsubTmp = subscribeCollection('branches', (brList) => {
+        const activeBranches = brList.filter(b => b.isActive !== false);
+        const preferred = branchParam && activeBranches.find(b => b.id === branchParam);
+        const storedValid = activeBranches.find(b => b.id === branchId);
+        if (preferred) {
+          branchId = preferred.id;
+        } else if (storedValid) {
+          branchId = storedValid.id;
+        } else if (activeBranches.length) {
+          branchId = activeBranches[0].id;
+        }
+        setActiveBranchId(branchId);
+        const slugOrId = tenantRes.restaurant.slug || restId;
+        const bookLink = document.getElementById('nav-book-table');
+        if (bookLink) bookLink.href = `/book.html?restaurant=${encodeURIComponent(slugOrId)}&branch=${encodeURIComponent(branchId)}`;
+        if (unsubTmp) unsubTmp();
+        resolveBranch();
+      }, restId);
+    });
+
     subscribeDoc('restaurants', restId, (doc) => {
       if (!doc) return;
       state.restaurant = doc;
+      const subChk = isSubscriptionBlocked(doc);
+      if (subChk.blocked) {
+        document.getElementById('cust-header').classList.add('hidden');
+        document.getElementById('cust-main').classList.add('hidden');
+        document.getElementById('sticky-cart-bar').classList.add('hidden');
+        const blk = document.getElementById('sub-blocked-gate');
+        blk.classList.remove('hidden');
+        renderSubscriptionBlocked(blk, doc, { isCustomer: true });
+        return;
+      } else {
+        document.getElementById('sub-blocked-gate').classList.add('hidden');
+        document.getElementById('cust-header').classList.remove('hidden');
+        document.getElementById('cust-main').classList.remove('hidden');
+      }
+
       document.getElementById('rest-name').textContent = doc.name;
       if (doc.logo) document.getElementById('rest-logo').src = doc.logo;
       document.getElementById('rest-address-footer').textContent = `${doc.address || ''} • ${doc.phone || ''}`;
@@ -447,35 +597,53 @@
       };
       if (doc.googleReviewUrl) document.getElementById('google-review-link').href = doc.googleReviewUrl;
       document.getElementById('top-mode-takeaway').classList.toggle('hidden', doc.takeawayEnabled === false);
+      state.activeTemplate = applyHomepageTheme(doc);
+      renderCustomerHeroBanner(document.getElementById('hero-banner-slot'), doc, state.activeTemplate);
+      initPwaFeatures({ restaurant: doc, mode: 'customer', showSplash: false });
+      syncCustInstallBtn();
+      renderAll();
       renderCartModalItems();
+      hidePwaSplash();
     });
 
-    subscribeDoc('settings', 'payments', (d) => { if (d) state.paymentSettings = d; });
-    subscribeDoc('settings', 'hours', (d) => { if (d) { state.hoursSettings = d; renderAll(); } });
+    subscribeDoc('branches', branchId, (br) => {
+      const bp = document.getElementById('branch-pill');
+      if (br?.name) {
+        bp.textContent = `📍 ${br.name}`;
+        bp.classList.remove('hidden');
+      }
+    });
+    subscribeDoc('settings', `payments_${restId}`, (d) => { if (d) { state.paymentSettings = d; renderCartBar(); renderCartModalItems(); } });
+    subscribeDoc('settings', `hours_${restId}`, (d) => { if (d) { state.hoursSettings = d; renderAll(); renderCartBar(); renderCartModalItems(); } });
+    subscribeCollection('coupons', (list) => {
+      state.coupons = list;
+      renderOffersSection();
+      renderCartBar();
+      renderCartModalItems();
+    }, restId);
     subscribeCollection('categories', (list) => {
       state.categories = list.filter(c => c.isActive !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
       renderCategoryTabs();
       renderMenu();
-    }, restId);
+    }, restId, branchId);
 
     subscribeCollection('menuItems', (list) => {
       state.menuItems = list;
       renderAll();
-    }, restId);
+    }, restId, branchId);
 
-    subscribeCollection('tables', (list) => { state.tables = list; }, restId);
+    subscribeCollection('tables', (list) => { state.tables = list; }, restId, branchId);
     subscribeCollection('orders', (list) => {
       state.orders = list;
       renderActiveOrder();
-    }, restId);
+    }, restId, branchId);
     subscribeCollection('takeawayOrders', (list) => {
       state.takeawayOrders = list;
       renderActiveOrder();
-    }, restId);
+    }, restId, branchId);
 
     // Shared Table Cart merged by tableNo (or per-phone takeaway cart)
-    const cartDocKey = () => state.orderMode === 'takeaway' ? `${restId}_TK_${localStorage.getItem('annapurna_cust_phone') || 'guest'}` : `${restId}_${tableNo}`;
-    subscribeDoc('tableCarts', `${restId}_${tableNo}`, (cartDoc) => {
+    subscribeDoc('tableCarts', `${restId}_${branchId}_${tableNo}`, (cartDoc) => {
       if (state.orderMode === 'dine_in') {
         state.tableCart = cartDoc ? { items: cartDoc.items || [], orderType: cartDoc.orderType || 'dine_in' } : { items: [], orderType: 'dine_in' };
         renderCartBar();
@@ -487,7 +655,7 @@
       state.tableCart = nextCart;
       renderCartBar();
       renderCartModalItems();
-      await setDocument('tableCarts', `${restId}_${tableNo}`, { ...nextCart, updatedAt: Date.now() }, false);
+      await setDocument('tableCarts', `${restId}_${branchId}_${tableNo}`, { ...nextCart, restaurantId: restId, branchId, updatedAt: Date.now() }, false);
     }
 
     function getEffectivePrice(item) {
@@ -507,9 +675,113 @@
       return true;
     }
 
+    function getPublicOffers() {
+      const today = getTodayStr();
+      return (state.coupons || []).filter(c => {
+        if (!c || c.blockedBySuperAdmin || c.isActive === false) return false;
+        if (c.validFrom && today < c.validFrom) return false;
+        if (c.validTo && today > c.validTo) return false;
+        const limit = Number(c.usageLimit) || 0;
+        const used = Number(c.usedCount) || 0;
+        if (limit > 0 && used >= limit) return false;
+        return true;
+      });
+    }
+
+    function applyCouponSelection(rawCode, { openCartIfEmpty = false } = {}) {
+      const code = normalizeCouponCode(rawCode);
+      if (!code) {
+        state.appliedCouponCode = '';
+        state.couponFeedbackMsg = 'Please enter a coupon code.';
+        state.couponFeedbackOk = false;
+        renderOffersSection();
+        renderCartBar();
+        renderCartModalItems();
+        return;
+      }
+      state.appliedCouponCode = code;
+      const inp = document.getElementById('coupon-code-input');
+      if (inp) inp.value = code;
+
+      if (!state.tableCart.items.length) {
+        state.couponFeedbackMsg = `Coupon ${code} saved! Add items to your cart to apply.`;
+        state.couponFeedbackOk = true;
+        showToast(`Coupon ${code} selected — add items to cart!`, 'success');
+        renderOffersSection();
+        if (openCartIfEmpty) document.getElementById('cart-modal').classList.remove('hidden');
+        return;
+      }
+
+      const phone = document.getElementById('cust-phone')?.value || localStorage.getItem('annapurna_cust_phone') || '';
+      const res = validateAndCalculateCoupon({
+        code,
+        coupons: state.coupons,
+        cartItems: state.tableCart.items,
+        menuItems: state.menuItems,
+        pastOrders: [...state.orders, ...state.takeawayOrders],
+        customerPhone: phone
+      });
+      if (res.valid) {
+        state.couponFeedbackMsg = `✓ ${res.coupon.code} applied! Saving ${formatINR(res.discountAmount)}${res.freeItemNote ? ` • ${res.freeItemNote}` : ''}`;
+        state.couponFeedbackOk = true;
+        showToast(`Coupon ${res.coupon.code} applied! Saved ${formatINR(res.discountAmount)}`, 'success');
+      } else {
+        state.couponFeedbackMsg = res.error;
+        state.couponFeedbackOk = false;
+        showToast(res.error, 'error');
+      }
+      renderOffersSection();
+      renderCartBar();
+      renderCartModalItems();
+    }
+
+    function renderOffersSection() {
+      const sec = document.getElementById('offers-section');
+      const wrap = document.getElementById('offers-carousel');
+      const hhPill = document.getElementById('offers-hh-pill');
+      if (!sec || !wrap) return;
+
+      const offers = getPublicOffers();
+      const hh = getHappyHourDiscount(100, state.hoursSettings);
+      if (hhPill) {
+        if (hh.active && hh.pct > 0) {
+          hhPill.textContent = `⚡ Happy Hours (${hh.range}): ${hh.pct}% Auto-Discount`;
+          hhPill.classList.remove('hidden');
+        } else {
+          hhPill.classList.add('hidden');
+        }
+      }
+
+      sec.classList.toggle('hidden', offers.length === 0 && !(hh.active && hh.pct > 0));
+      wrap.innerHTML = offers.map(c => {
+        const applied = normalizeCouponCode(state.appliedCouponCode) === normalizeCouponCode(c.code);
+        return `
+          <div class="min-w-[235px] max-w-[250px] bg-card border-2 ${applied ? 'border-emerald-600 bg-emerald-50/40' : 'border-dashed border-brand-terracotta/50'} rounded-2xl p-3 shadow-sm shrink-0 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="px-2 py-0.5 rounded-lg bg-brand-green text-white font-mono text-[11px] font-extrabold">${esc(c.code)}</span>
+                ${!c.restaurantId ? '<span class="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">GLOBAL</span>' : ''}
+              </div>
+              <div class="font-extrabold text-sm text-brand-terracotta mt-1.5">${esc(formatCouponBadge(c))}</div>
+              <div class="text-xs font-bold truncate">${esc(c.title || '')}</div>
+              <div class="text-[11px] text-muted-warm mt-0.5">${Number(c.minOrderAmount) > 0 ? `Min order ${formatINR(c.minOrderAmount)}` : 'No min order'}</div>
+            </div>
+            <button type="button" data-offer-code="${esc(c.code)}" class="w-full py-1.5 rounded-xl text-xs font-extrabold ${applied ? 'bg-emerald-600 text-white' : 'bg-brand-terracotta text-white'}">
+              ${applied ? '✓ Applied (Tap to View)' : 'Tap to Apply'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('[data-offer-code]').forEach(btn => {
+        btn.onclick = () => applyCouponSelection(btn.dataset.offerCode, { openCartIfEmpty: false });
+      });
+    }
+
     function renderAll() {
-      const hh = isHappyHourNow(state.hoursSettings?.happyHours);
+      const hh = isHappyHourNow(state.hoursSettings?.happyHours) || getHappyHourDiscount(100, state.hoursSettings).active;
       document.getElementById('happy-hour-badge').classList.toggle('hidden', !hh);
+      renderOffersSection();
       renderCategoryTabs();
       renderSpecials();
       renderPopular();
@@ -537,35 +809,15 @@
       const soldOut = item.isAvailable === false;
       const effPrice = getEffectivePrice(item);
       const mrp = Number(item.mrp) || 0;
-      return `
-        <div class="bg-card border border-warm rounded-2xl p-3 flex gap-3 shadow-sm ${soldOut ? 'opacity-55 grayscale' : ''}">
-          <div class="flex-1 min-w-0 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted-warm text-muted-warm">${item.spiceLevel || 'Medium'}</span>
-                ${item.isJain ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Jain</span>' : ''}
-                ${item.prepTime ? `<span class="text-[10px] text-muted-warm">⏱ ${item.prepTime}m</span>` : ''}
-              </div>
-              <h3 class="font-bold text-sm sm:text-base mt-1 leading-snug">${item.name}</h3>
-              <p class="text-xs text-muted-warm line-clamp-2 mt-0.5">${item.description || ''}</p>
-            </div>
-            <div class="flex items-center justify-between mt-2.5">
-              <div class="flex items-baseline gap-1.5">
-                <span class="font-extrabold text-sm text-brand-green">${formatINR(effPrice)}</span>
-                ${mrp > effPrice ? `<span class="text-xs line-through text-muted-warm">${formatINR(mrp)}</span>` : ''}
-              </div>
-              <button data-add-id="${item.id}" ${soldOut ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl text-xs font-extrabold ${soldOut ? 'bg-gray-300 text-gray-600 cursor-not-allowed' : 'bg-brand-terracotta text-white shadow active:scale-95'}">
-                ${soldOut ? t('soldOut') : `+ ${t('add')}`}
-              </button>
-            </div>
-          </div>
-          <div class="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-muted-warm relative">
-            <img loading="lazy" src="${item.image || 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=400&q=75'}" alt="${item.name}" class="w-full h-full object-cover" />
-            ${item.isTodaySpecial ? '<span class="absolute top-1 left-1 bg-brand-terracotta text-white text-[9px] font-bold px-1.5 py-0.5 rounded">SPECIAL</span>' : ''}
-          </div>
-        </div>
-      `;
+      const tpl = state.activeTemplate || getHomepageTemplate(state.restaurant?.homepageTemplate || 'classic_list');
+      return renderDishCardByTemplate(item, tpl, {
+        effPrice,
+        mrp,
+        formatINR,
+        soldOut,
+        addLabel: t('add'),
+        soldOutLabel: t('soldOut')
+      });
     }
 
     function bindAddButtons(container) {
@@ -578,6 +830,7 @@
       const specials = state.menuItems.filter(i => i.isTodaySpecial && filterItem(i));
       const sec = document.getElementById('specials-section');
       const wrap = document.getElementById('specials-carousel');
+      const tpl = state.activeTemplate || getHomepageTemplate(state.restaurant?.homepageTemplate || 'classic_list');
       sec.classList.toggle('hidden', specials.length === 0);
       wrap.innerHTML = specials.map(item => `
         <div class="min-w-[230px] max-w-[230px] bg-card border border-warm rounded-2xl overflow-hidden shadow-sm shrink-0 ${item.isAvailable === false ? 'opacity-55 grayscale' : ''}">
@@ -588,10 +841,10 @@
           <div class="p-3">
             <div class="flex items-center gap-1.5">
               <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
-              <h4 class="font-bold text-sm truncate">${item.name}</h4>
+              <h4 class="font-bold text-sm truncate" style="font-family:${tpl.displayFont}">${item.name}</h4>
             </div>
             <div class="flex items-center justify-between mt-2">
-              <span class="font-extrabold text-sm text-brand-green">${formatINR(getEffectivePrice(item))}</span>
+              <span class="font-extrabold text-sm ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${formatINR(getEffectivePrice(item))}</span>
               <button data-add-id="${item.id}" ${item.isAvailable === false ? 'disabled' : ''} class="px-3 py-1 rounded-lg text-xs font-bold ${item.isAvailable === false ? 'bg-gray-300 text-gray-600' : 'bg-brand-terracotta text-white'}">
                 ${item.isAvailable === false ? t('soldOut') : t('add')}
               </button>
@@ -605,12 +858,16 @@
     function renderPopular() {
       const popular = [...state.menuItems].filter(filterItem).sort((a, b) => (b.orderCount || 0) - (a.orderCount || 0)).slice(0, 4);
       const wrap = document.getElementById('popular-grid');
+      const tpl = state.activeTemplate || getHomepageTemplate(state.restaurant?.homepageTemplate || 'classic_list');
+      wrap.className = getMenuGridClass(tpl.id);
       wrap.innerHTML = popular.map(dishCardHtml).join('');
       bindAddButtons(wrap);
     }
 
     function renderMenu() {
       const wrap = document.getElementById('menu-list');
+      const tpl = state.activeTemplate || getHomepageTemplate(state.restaurant?.homepageTemplate || 'classic_list');
+      const gridCls = getMenuGridClass(tpl.id);
       const catsToShow = state.selectedCategory === 'all'
         ? state.categories
         : state.categories.filter(c => c.id === state.selectedCategory);
@@ -622,10 +879,10 @@
         html += `
           <div>
             <div class="flex items-center justify-between mb-2.5">
-              <h3 class="font-serif-display text-lg font-bold">${cat.name}</h3>
+              <h3 class="font-serif-display text-lg font-bold" style="font-family:${tpl.displayFont}">${cat.name}</h3>
               <span class="text-xs text-muted-warm">${items.length} dishes</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="${gridCls}">
               ${items.map(dishCardHtml).join('')}
             </div>
           </div>
@@ -709,22 +966,45 @@
       showToast(`Added ${state.modalItem.name} to Table ${tableNo} cart`, 'success');
     };
 
-    // Cart Drawer Calculations
+    // Cart Drawer Calculations (Subtotal - Coupon & Happy Hours Discount + GST = Total)
     function calcCartTotals() {
-      const subtotal = state.tableCart.items.reduce((s, i) => s + (i.price * i.qty), 0);
-      const gstPct = Number(state.paymentSettings?.gstPercent ?? 5);
-      const gstAmount = Math.round(subtotal * (gstPct / 100));
-      const cfgPack = Number(state.restaurant?.packingCharge ?? 20);
-      const packingCharge = state.tableCart.orderType === 'takeaway' && subtotal > 0 ? cfgPack : 0;
-      return { subtotal, gstPct, gstAmount, packingCharge, total: subtotal + gstAmount + packingCharge };
+      const phone = document.getElementById('cust-phone')?.value || localStorage.getItem('annapurna_cust_phone') || '';
+      const couponResult = state.appliedCouponCode
+        ? validateAndCalculateCoupon({
+            code: state.appliedCouponCode,
+            coupons: state.coupons,
+            cartItems: state.tableCart.items,
+            menuItems: state.menuItems,
+            pastOrders: [...state.orders, ...state.takeawayOrders],
+            customerPhone: phone
+          })
+        : null;
+
+      const totals = calculateOrderTotals({
+        items: state.tableCart.items,
+        orderType: state.tableCart.orderType,
+        gstPct: Number(state.paymentSettings?.gstPercent ?? 5),
+        packingChargeCfg: Number(state.restaurant?.packingCharge ?? 20),
+        couponResult,
+        hoursSettings: state.hoursSettings
+      });
+
+      return {
+        ...totals,
+        couponResult,
+        appliedCouponId: couponResult?.valid ? couponResult.coupon.id : '',
+        couponCode: couponResult?.valid ? couponResult.coupon.code : '',
+        couponTitle: couponResult?.valid ? (couponResult.coupon.title || '') : '',
+        freeItemNote: couponResult?.valid ? (couponResult.freeItemNote || '') : ''
+      };
     }
 
     function renderCartBar() {
       const bar = document.getElementById('sticky-cart-bar');
       const count = state.tableCart.items.reduce((s, i) => s + i.qty, 0);
       bar.classList.toggle('hidden', count === 0);
-      const { total } = calcCartTotals();
-      document.getElementById('cart-bar-count').textContent = `${count} ${t('items')} in ${state.tableCart.orderType === 'takeaway' ? 'Takeaway' : 'Table'} Cart`;
+      const { total, discount } = calcCartTotals();
+      document.getElementById('cart-bar-count').textContent = `${count} ${t('items')} in ${state.tableCart.orderType === 'takeaway' ? 'Takeaway' : 'Table'} Cart${discount > 0 ? ` • Saved ${formatINR(discount)}` : ''}`;
       document.getElementById('cart-bar-total').textContent = formatINR(total);
     }
 
@@ -738,8 +1018,8 @@
           <div class="p-3 rounded-2xl border border-warm bg-cream space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="font-bold text-sm">${it.name}</div>
-                ${it.addon ? `<div class="text-[11px] text-brand-terracotta font-semibold">${it.addon}</div>` : ''}
+                <div class="font-bold text-sm">${esc(it.name)}</div>
+                ${it.addon ? `<div class="text-[11px] text-brand-terracotta font-semibold">${esc(it.addon)}</div>` : ''}
               </div>
               <div class="flex items-center gap-2">
                 <button data-cminus="${idx}" class="w-7 h-7 rounded-lg bg-muted-warm font-bold">−</button>
@@ -748,7 +1028,7 @@
                 <span class="font-bold text-sm w-14 text-right">${formatINR(it.price * it.qty)}</span>
               </div>
             </div>
-            <input data-cnote="${idx}" type="text" value="${it.note || ''}" placeholder="Add cooking note (e.g. Less spicy)" class="w-full px-2.5 py-1.5 rounded-lg border border-warm bg-card text-xs" />
+            <input data-cnote="${idx}" type="text" value="${esc(it.note || '')}" placeholder="Add cooking note (e.g. Less spicy)" class="w-full px-2.5 py-1.5 rounded-lg border border-warm bg-card text-xs" />
           </div>
         `).join('');
 
@@ -772,9 +1052,68 @@
         });
       }
 
-      const { subtotal, gstPct, gstAmount, packingCharge, total } = calcCartTotals();
+      const totals = calcCartTotals();
+      const {
+        subtotal, couponDiscount, happyHourDiscount, happyHourPct, happyHourActive,
+        gstPct, gstAmount, packingCharge, total, couponResult, couponCode, freeItemNote
+      } = totals;
+
+      // Happy Hours Banner inside cart
+      const hhBanner = document.getElementById('cart-hh-banner');
+      if (hhBanner) {
+        if (happyHourActive && happyHourPct > 0) {
+          hhBanner.classList.remove('hidden');
+          document.getElementById('cart-hh-text').textContent = `⚡ Happy Hours (${state.hoursSettings?.happyHours || ''}): ${happyHourPct}% Auto-Discount Applied!`;
+        } else {
+          hhBanner.classList.add('hidden');
+        }
+      }
+
+      // Coupon UI sync
+      const cpInput = document.getElementById('coupon-code-input');
+      const cpRemove = document.getElementById('btn-remove-coupon');
+      const cpFeedback = document.getElementById('coupon-feedback');
+      if (cpInput && state.appliedCouponCode && !cpInput.value) cpInput.value = state.appliedCouponCode;
+      if (cpRemove) cpRemove.classList.toggle('hidden', !state.appliedCouponCode);
+      if (cpFeedback) {
+        if (state.appliedCouponCode && items.length > 0) {
+          cpFeedback.classList.remove('hidden');
+          if (couponResult?.valid) {
+            cpFeedback.className = 'text-xs font-bold text-emerald-700';
+            cpFeedback.textContent = `✓ ${couponCode} applied • Saving ${formatINR(couponDiscount)}${freeItemNote ? ` (${freeItemNote})` : ''}`;
+          } else {
+            cpFeedback.className = 'text-xs font-bold text-red-600';
+            cpFeedback.textContent = couponResult?.error || state.couponFeedbackMsg || 'Coupon not applicable.';
+          }
+        } else if (state.couponFeedbackMsg) {
+          cpFeedback.classList.remove('hidden');
+          cpFeedback.className = `text-xs font-bold ${state.couponFeedbackOk ? 'text-emerald-700' : 'text-red-600'}`;
+          cpFeedback.textContent = state.couponFeedbackMsg;
+        } else {
+          cpFeedback.classList.add('hidden');
+        }
+      }
+
+      const quickWrap = document.getElementById('cart-quick-offers');
+      if (quickWrap) {
+        const pub = getPublicOffers().slice(0, 5);
+        quickWrap.innerHTML = pub.map(c => {
+          const isSel = normalizeCouponCode(state.appliedCouponCode) === normalizeCouponCode(c.code);
+          return `<button type="button" data-qcp="${esc(c.code)}" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold shrink-0 ${isSel ? 'bg-brand-green text-white border-brand-green' : 'bg-muted-warm border-warm'}">${esc(c.code)} • ${esc(formatCouponBadge(c))}</button>`;
+        }).join('');
+        quickWrap.querySelectorAll('[data-qcp]').forEach(b => {
+          b.onclick = () => applyCouponSelection(b.dataset.qcp);
+        });
+      }
+
       document.getElementById('lbl-gst').textContent = `${t('gst')} (${gstPct}%)`;
       document.getElementById('cart-subtotal').textContent = formatINR(subtotal);
+      document.getElementById('coupon-disc-row').classList.toggle('hidden', couponDiscount <= 0);
+      document.getElementById('cart-coupon-lbl').textContent = couponCode ? `Coupon (${couponCode})` : 'Coupon Discount';
+      document.getElementById('cart-coupon-amt').textContent = `-${formatINR(couponDiscount)}`;
+      document.getElementById('hh-disc-row').classList.toggle('hidden', happyHourDiscount <= 0);
+      document.getElementById('cart-hh-lbl').textContent = `Happy Hours (${happyHourPct}% Auto)`;
+      document.getElementById('cart-hh-amt').textContent = `-${formatINR(happyHourDiscount)}`;
       document.getElementById('cart-gst').textContent = formatINR(gstAmount);
       document.getElementById('packing-row').classList.toggle('hidden', packingCharge === 0);
       document.getElementById('cart-packing-amt').textContent = formatINR(packingCharge);
@@ -788,6 +1127,21 @@
       document.getElementById('takeaway-min-note').textContent = minOrd ? `Min order ${formatINR(minOrd)}` : '';
       document.getElementById('mode-takeaway').textContent = `🛍️ Takeaway (+${formatINR(state.restaurant?.packingCharge ?? 20)})`;
     }
+
+    document.getElementById('btn-apply-coupon').onclick = () => {
+      applyCouponSelection(document.getElementById('coupon-code-input').value);
+    };
+    document.getElementById('btn-remove-coupon').onclick = () => {
+      state.appliedCouponCode = '';
+      state.couponFeedbackMsg = '';
+      document.getElementById('coupon-code-input').value = '';
+      renderOffersSection();
+      renderCartBar();
+      renderCartModalItems();
+    };
+    document.getElementById('cust-phone').oninput = () => {
+      if (state.appliedCouponCode) { renderCartBar(); renderCartModalItems(); }
+    };
 
     document.getElementById('mode-dinein').onclick = () => { state.orderMode = 'dine_in'; syncTopModeUI(); saveTableCart({ ...state.tableCart, orderType: 'dine_in' }); };
     document.getElementById('mode-takeaway').onclick = () => { state.orderMode = 'takeaway'; syncTopModeUI(); saveTableCart({ ...state.tableCart, orderType: 'takeaway' }); };
@@ -841,7 +1195,15 @@
       if (!name || !/^\d{10}$/.test(phone)) return showToast('Please enter Name and 10-digit Phone', 'error');
 
       const isTakeaway = state.tableCart.orderType === 'takeaway';
-      const { subtotal, gstAmount, packingCharge, total } = calcCartTotals();
+      const totals = calcCartTotals();
+      if (state.appliedCouponCode && totals.couponResult && !totals.couponResult.valid) {
+        renderCartModalItems();
+        return showToast(totals.couponResult.error, 'error');
+      }
+      const {
+        subtotal, couponDiscount, happyHourDiscount, happyHourPct, discount,
+        gstAmount, packingCharge, total, appliedCouponId, couponCode, couponTitle, freeItemNote
+      } = totals;
 
       if (isTakeaway) {
         const minOrd = Number(state.restaurant?.takeawayMinOrder || 0);
@@ -860,14 +1222,32 @@
       localStorage.setItem('annapurna_cust_name', name);
       localStorage.setItem('annapurna_cust_phone', phone);
 
+      const discountFields = {
+        couponId: appliedCouponId,
+        couponCode,
+        couponTitle,
+        couponDiscount,
+        happyHourDiscount,
+        happyHourPct,
+        freeItemNote,
+        discount
+      };
+
+      const gstPctVal = Number(state.paymentSettings?.gstPercent ?? 5);
+
       if (isTakeaway) {
         const kotNo = getNextKotNo([...state.orders, ...state.takeawayOrders]);
+        const billNo = navigator.onLine
+          ? await reserveNextBillNo(restId, [...state.orders, ...state.takeawayOrders])
+          : `INV-${kotNo}`;
         const tkCode = `TK-${kotNo}`;
         const tkId = `tk_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
         const tkPayload = {
           id: tkId,
           orderId: tkCode,
+          billNo,
           restaurantId: restId,
+          branchId,
           kotNo,
           customerName: name,
           phone,
@@ -875,47 +1255,64 @@
           pickupTime: state.pickupType,
           pickupDateTime: state.pickupType === 'scheduled' ? document.getElementById('pickup-datetime').value : '',
           subtotal,
+          ...discountFields,
+          gstPercent: gstPctVal,
           gstAmount,
           packingCharge,
           total,
           status: 'received',
+          orderType: 'takeaway',
           paymentMethod: 'upi',
-          paymentStatus: 'pending',
+          paymentStatus: 'unpaid',
           createdAt: Date.now()
         };
         localStorage.setItem('annapurna_last_tk_id', tkId);
         if (!navigator.onLine) {
           queueOfflineOrder({ ...tkPayload, _collection: 'takeawayOrders' });
+          state.appliedCouponCode = '';
+          state.couponFeedbackMsg = '';
+          if (document.getElementById('coupon-code-input')) document.getElementById('coupon-code-input').value = '';
           await saveTableCart({ items: [], orderType: state.orderMode });
           document.getElementById('cart-modal').classList.add('hidden');
           return showToast('Offline — Takeaway order queued & will sync!', 'info');
         }
         await setDocument('takeawayOrders', tkId, tkPayload, false);
+        if (appliedCouponId) await incrementCouponUsage(appliedCouponId);
+        state.appliedCouponCode = '';
+        state.couponFeedbackMsg = '';
+        if (document.getElementById('coupon-code-input')) document.getElementById('coupon-code-input').value = '';
         await saveTableCart({ items: [], orderType: state.orderMode });
         document.getElementById('cart-modal').classList.add('hidden');
-        showToast(`Takeaway Order ${tkCode} sent to kitchen!`, 'success');
+        showToast(`Takeaway Order ${tkCode} (${billNo}) sent to kitchen!`, 'success');
+        renderOffersSection();
         renderActiveOrder();
         return;
       }
 
       const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const kotNo = getNextKotNo([...state.orders, ...state.takeawayOrders]);
+      const billNo = navigator.onLine
+        ? await reserveNextBillNo(restId, [...state.orders, ...state.takeawayOrders])
+        : `INV-${kotNo}`;
       const orderPayload = {
         id: orderId,
+        billNo,
         restaurantId: restId,
+        branchId,
         tableNo,
         tableId: tableDoc ? tableDoc.id : tableNo,
         kotNo,
         items: state.tableCart.items,
         subtotal,
+        ...discountFields,
+        gstPercent: gstPctVal,
         gstAmount,
-        discount: 0,
         packingCharge: 0,
         total,
         status: 'received',
         orderType: 'dine_in',
         paymentMethod: 'upi',
-        paymentStatus: 'pending',
+        paymentStatus: 'unpaid',
         customerName: name,
         customerPhone: phone,
         createdAt: Date.now()
@@ -923,6 +1320,9 @@
 
       if (!navigator.onLine) {
         queueOfflineOrder({ ...orderPayload, _collection: 'orders' });
+        state.appliedCouponCode = '';
+        state.couponFeedbackMsg = '';
+        if (document.getElementById('coupon-code-input')) document.getElementById('coupon-code-input').value = '';
         await saveTableCart({ items: [], orderType: 'dine_in' });
         document.getElementById('cart-modal').classList.add('hidden');
         showToast('Offline — Order queued & will sync automatically!', 'info');
@@ -930,12 +1330,17 @@
       }
 
       await setDocument('orders', orderId, orderPayload, false);
+      if (appliedCouponId) await incrementCouponUsage(appliedCouponId);
       if (tableDoc) {
         await updateDocument('tables', tableDoc.id, { status: 'occupied', currentOrderId: orderId });
       }
+      state.appliedCouponCode = '';
+      state.couponFeedbackMsg = '';
+      if (document.getElementById('coupon-code-input')) document.getElementById('coupon-code-input').value = '';
       await saveTableCart({ items: [], orderType: 'dine_in' });
       document.getElementById('cart-modal').classList.add('hidden');
-      showToast(`Order KOT #${kotNo} sent to kitchen!`, 'success');
+      renderOffersSection();
+      showToast(`Order KOT #${kotNo} (${billNo}) sent to kitchen!`, 'success');
     };
 
     // Active Order Tracking for Dine-In Table OR Takeaway
@@ -948,14 +1353,14 @@
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
       }
       return state.orders
-        .filter(o => o.tableNo === tableNo && o.paymentStatus !== 'paid' && o.status !== 'cancelled')
+        .filter(o => o.tableNo === tableNo && normalizePaymentStatus(o.paymentStatus) !== 'paid' && o.status !== 'cancelled')
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
     }
 
     function buildWhatsAppTrackUrl(ord) {
       const waPhone = (state.restaurant?.whatsapp || state.restaurant?.phone || '919849012345').replace(/\D/g, '');
       const label = ord.orderId ? `Takeaway ${ord.orderId}` : `Table ${ord.tableNo} (KOT #${ord.kotNo})`;
-      const msg = `Hi ${state.restaurant?.name || 'Shree Annapurna'}! Tracking my order ${label} • Total ${formatINR(ord.total)} • Status: ${(ord.status || '').toUpperCase()}. Name: ${ord.customerName || ''}`;
+      const msg = `Hi ${state.restaurant?.name || 'Shree Annapurna'}! Tracking my order ${label} • Bill ${getOrderBillNo(ord)} • Total ${formatINR(ord.total)} • Status: ${(ord.status || '').toUpperCase()}. Name: ${ord.customerName || ''}`;
       return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
     }
 
@@ -965,12 +1370,24 @@
       const quickBar = document.getElementById('quick-waiter-bar');
       sec.classList.toggle('hidden', !ord);
       quickBar.classList.toggle('hidden', !!ord || state.orderMode === 'takeaway');
-      if (!ord) return;
+      if (!ord) {
+        if (currentBillOrder && !document.getElementById('bill-modal').classList.contains('hidden')) {
+          const fresh = [...state.orders, ...state.takeawayOrders].find(x => x.id === currentBillOrder.id);
+          if (fresh && fresh.paymentStatus !== currentBillOrder.paymentStatus) openBillModal(fresh);
+        }
+        return;
+      }
 
       const isTk = !!ord.orderId;
       document.getElementById('active-order-title').textContent = isTk
-        ? `${ord.orderId} • Takeaway (${formatINR(ord.total)})`
-        : `KOT #${ord.kotNo} • ${ord.tableNo} (${formatINR(ord.total)})`;
+        ? `${ord.orderId} • ${getOrderBillNo(ord)} (${formatINR(ord.total)})`
+        : `KOT #${ord.kotNo} • ${ord.tableNo} • ${getOrderBillNo(ord)} (${formatINR(ord.total)})`;
+      const payMeta = getPaymentStatusMeta(ord.paymentStatus);
+      const payPill = document.getElementById('active-order-pay-pill');
+      if (payPill) {
+        payPill.textContent = payMeta.upper;
+        payPill.className = `text-[10px] font-extrabold px-2.5 py-1 rounded-full border ${payMeta.badgeClass}`;
+      }
       const maxPrep = Math.max(10, ...((ord.items || []).map(i => Number(i.prepTime) || 12)));
       document.getElementById('active-order-eta').textContent = ord.status === 'pickedup' || ord.status === 'served'
         ? (isTk ? 'Picked Up' : 'Served')
@@ -986,10 +1403,23 @@
           ? 'p-2 rounded-xl bg-brand-green text-white font-bold shadow-sm'
           : 'p-2 rounded-xl bg-muted-warm text-muted-warm';
       });
+      if (currentBillOrder && !document.getElementById('bill-modal').classList.contains('hidden')) {
+        const fresh = [...state.orders, ...state.takeawayOrders].find(x => x.id === currentBillOrder.id);
+        if (fresh && fresh.paymentStatus !== currentBillOrder.paymentStatus) openBillModal(fresh);
+      }
 
       document.getElementById('btn-call-waiter').classList.toggle('hidden', isTk);
       document.getElementById('btn-ask-bill').classList.toggle('hidden', isTk);
-      document.getElementById('btn-track-wa').href = buildWhatsAppTrackUrl(ord);
+      const waEl = document.getElementById('btn-track-wa');
+      if (isDemoRestaurant(restId)) {
+        waEl.href = '#';
+        waEl.removeAttribute('target');
+        waEl.onclick = (e) => { e.preventDefault(); showToast('Demo mode: real WhatsApp notifications are disabled', 'info'); };
+      } else {
+        waEl.target = '_blank';
+        waEl.onclick = null;
+        waEl.href = buildWhatsAppTrackUrl(ord);
+      }
     }
 
     async function callWaiterAction() {
@@ -1011,9 +1441,9 @@
 
     // Bill & Payment Flow
     let currentBillOrder = null;
-    function openBillModal() {
+    function openBillModal(explicitOrder = null) {
       const lastTk = localStorage.getItem('annapurna_last_tk_id');
-      const ord = getActiveTableOrder() || (state.orderMode === 'takeaway'
+      const ord = explicitOrder || getActiveTableOrder() || (state.orderMode === 'takeaway'
         ? state.takeawayOrders.find(o => o.id === lastTk)
         : state.orders.filter(o => o.tableNo === tableNo).sort((a, b) => b.createdAt - a.createdAt)[0]);
       if (!ord) return showToast('No order placed yet', 'error');
@@ -1021,48 +1451,68 @@
 
       const r = state.restaurant || {};
       const ps = state.paymentSettings || {};
-      document.getElementById('bill-rest-name').textContent = r.name || 'Shree Annapurna';
-      document.getElementById('bill-rest-addr').textContent = `${r.address || ''} • ${r.phone || ''}`;
-      document.getElementById('bill-gstin').textContent = `GSTIN: ${r.gstin || '36AABCS1429B1ZS'}`;
-      document.getElementById('bill-meta').textContent = ord.orderId
-        ? `${ord.orderId} • Takeaway (${ord.customerName}) • ${new Date(ord.createdAt).toLocaleString('en-IN')}`
-        : `KOT #${ord.kotNo} • Table ${ord.tableNo} • ${new Date(ord.createdAt).toLocaleString('en-IN')}`;
+      const rendered = renderBillPreviewHtml({
+        order: ord,
+        restaurant: r,
+        paymentSettings: ps,
+        format: r.billFormat || 'a4',
+        qrUidPrefix: 'custbill'
+      });
+      document.getElementById('bill-print-area').innerHTML = rendered.html;
+      mountBillQrCodes(rendered);
 
-      document.getElementById('bill-items-rows').innerHTML = (ord.items || []).map(it => `
-        <div class="flex justify-between">
-          <span>${it.qty} × ${it.name}${it.addon ? ` (${it.addon})` : ''}</span>
-          <span class="font-semibold">${formatINR(it.price * it.qty)}</span>
-        </div>
-      `).join('');
-
-      const halfGst = (Number(ord.gstAmount) || 0) / 2;
-      document.getElementById('bill-sub').textContent = formatINR(ord.subtotal);
-      document.getElementById('bill-cgst').textContent = `₹${halfGst.toFixed(2)}`;
-      document.getElementById('bill-sgst').textContent = `₹${halfGst.toFixed(2)}`;
-      document.getElementById('bill-pack-row').classList.toggle('hidden', !ord.packingCharge);
-      document.getElementById('bill-disc-row').classList.toggle('hidden', !ord.discount);
-      document.getElementById('bill-disc').textContent = `-${formatINR(ord.discount || 0)}`;
-      document.getElementById('bill-total').textContent = formatINR(ord.total);
-
-      const isPaid = ord.paymentStatus === 'paid';
+      const pStatus = normalizePaymentStatus(ord.paymentStatus);
+      const isPaid = pStatus === 'paid';
+      const isPending = pStatus === 'payment_pending';
       document.getElementById('bill-paid-stamp').classList.toggle('hidden', !isPaid);
-      document.getElementById('payment-options-box').classList.toggle('hidden', isPaid);
+      document.getElementById('bill-pending-stamp').classList.toggle('hidden', !isPending);
+      document.getElementById('payment-options-box').classList.toggle('hidden', isPaid || isPending);
       document.getElementById('thank-you-box').classList.toggle('hidden', !isPaid);
 
-      // Payment Settings from settings/payments
-      document.getElementById('upi-pay-section').classList.toggle('hidden', ps.enableUPI === false);
+      // Google Review link
+      const revLinkEl = document.getElementById('google-review-link');
+      const revUrl = getGoogleReviewUrl(r);
+      if (revLinkEl) {
+        revLinkEl.href = revUrl || '#';
+        revLinkEl.classList.toggle('hidden', !revUrl);
+      }
+
+      // Share Bill via WhatsApp (respect Demo Mode no-real-WhatsApp guard)
+      const shareWaBtn = document.getElementById('share-bill-wa');
+      if (shareWaBtn) {
+        if (isDemoRestaurant(restId)) {
+          shareWaBtn.href = '#';
+          shareWaBtn.removeAttribute('target');
+          shareWaBtn.onclick = (e) => { e.preventDefault(); showToast('Demo mode: real WhatsApp notifications are disabled', 'info'); };
+        } else {
+          shareWaBtn.target = '_blank';
+          shareWaBtn.onclick = null;
+          shareWaBtn.href = buildWhatsAppBillShareUrl(ord, r, ps);
+        }
+      }
+
+      // Interactive Payment Box (when unpaid)
+      const upiCfg = resolveUpiConfig(r, ps);
+      document.getElementById('upi-pay-section').classList.toggle('hidden', ps.enableUPI === false || !upiCfg.upiId);
       document.getElementById('btn-pay-razorpay').classList.toggle('hidden', ps.enableCard === false);
       document.getElementById('btn-pay-cash').classList.toggle('hidden', ps.enableCash === false);
 
-      const upiId = ps.upiId || r.upiId || 'annapurnahyd@okicici';
-      const merch = encodeURIComponent(ps.merchantName || r.name || 'Shree Annapurna');
-      const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${merch}&am=${ord.total}&cu=INR&tn=${encodeURIComponent(`Table ${ord.tableNo} KOT ${ord.kotNo}`)}`;
-      document.getElementById('upi-id-label').textContent = `UPI ID: ${upiId}`;
-      document.getElementById('upi-intent-link').href = upiUri;
+      const payUri = buildUpiUri({
+        upiId: upiCfg.upiId,
+        upiName: upiCfg.upiName,
+        paymentMode: upiCfg.paymentMode,
+        total: ord.total,
+        billNo: getOrderBillNo(ord)
+      });
+      document.getElementById('upi-id-label').textContent = `UPI ID: ${upiCfg.upiId}`;
+      document.getElementById('upi-mode-hint').textContent = upiCfg.paymentMode === 'static'
+        ? `Static UPI QR — Please enter ₹${Number(ord.total || 0).toFixed(0)} manually in your UPI app`
+        : `Dynamic UPI QR — Pre-filled ₹${Number(ord.total || 0).toFixed(2)} for Bill ${getOrderBillNo(ord)}`;
+      document.getElementById('upi-intent-link').href = payUri || '#';
       const qrBox = document.getElementById('upi-qr-box');
       qrBox.innerHTML = '';
-      if (window.QRCode) {
-        new QRCode(qrBox, { text: upiUri, width: 140, height: 140 });
+      if (window.QRCode && payUri) {
+        new QRCode(qrBox, { text: payUri, width: 140, height: 140 });
       }
 
       document.getElementById('bill-modal').classList.remove('hidden');
@@ -1083,15 +1533,34 @@
         if (tableDoc) await updateDocument('tables', tableDoc.id, { status: 'free', currentOrderId: '' });
       }
       currentBillOrder.paymentStatus = 'paid';
-      openBillModal();
-      showToast('Payment recorded! Thank you!', 'success');
+      openBillModal(currentBillOrder);
+      showToast('Payment confirmed! Thank you!', 'success');
     }
 
-    document.getElementById('upi-confirm-paid').onclick = () => markOrderPaid('upi');
+    // "I Have Paid" -> sets paymentStatus = 'payment_pending', notifies Counter & KDS for SMS verification
+    document.getElementById('upi-confirm-paid').onclick = async () => {
+      if (!currentBillOrder) return;
+      const targetCol = currentBillOrder.orderId ? 'takeawayOrders' : 'orders';
+      await updateDocument(targetCol, currentBillOrder.id, {
+        paymentMethod: 'upi',
+        paymentStatus: 'payment_pending',
+        paymentSubmittedAt: Date.now()
+      });
+      if (!currentBillOrder.orderId) {
+        const tableDoc = state.tables.find(tb => tb.tableNo === currentBillOrder.tableNo);
+        if (tableDoc) await updateDocument('tables', tableDoc.id, { status: 'bill_requested' });
+      }
+      currentBillOrder.paymentMethod = 'upi';
+      currentBillOrder.paymentStatus = 'payment_pending';
+      openBillModal(currentBillOrder);
+      renderActiveOrder();
+      showToast('⏳ Payment Pending — Counter/Kitchen alerted to confirm via SMS!', 'info');
+    };
+
     document.getElementById('btn-pay-cash').onclick = async () => {
       if (!currentBillOrder) return;
       const targetCol = currentBillOrder.orderId ? 'takeawayOrders' : 'orders';
-      await updateDocument(targetCol, currentBillOrder.id, { paymentMethod: 'cash' });
+      await updateDocument(targetCol, currentBillOrder.id, { paymentMethod: 'cash', paymentStatus: 'unpaid' });
       if (!currentBillOrder.orderId) {
         const tableDoc = state.tables.find(tb => tb.tableNo === currentBillOrder.tableNo);
         if (tableDoc) await updateDocument('tables', tableDoc.id, { status: 'bill_requested' });
@@ -1113,7 +1582,7 @@
         amount: Math.round(currentBillOrder.total * 100),
         currency: 'INR',
         name: ps.merchantName || state.restaurant?.name || 'Shree Annapurna',
-        description: `Table ${currentBillOrder.tableNo} • KOT #${currentBillOrder.kotNo}`,
+        description: `Bill ${getOrderBillNo(currentBillOrder)} • Table ${currentBillOrder.tableNo || 'Takeaway'}`,
         prefill: { name: currentBillOrder.customerName, contact: currentBillOrder.customerPhone },
         theme: { color: state.restaurant?.themeColor || '#0F3D2E' },
         handler: () => markOrderPaid('card')
@@ -1121,7 +1590,7 @@
       rzp.open();
     };
 
-    // Reviews & PDF Download
+    // Reviews, Bill PDF Download & Print Bill
     document.querySelectorAll('#star-rating span').forEach(sp => {
       sp.onclick = () => {
         state.selectedRating = Number(sp.dataset.star);
@@ -1136,8 +1605,9 @@
       if (!currentBillOrder) return;
       await addDocument('reviews', {
         restaurantId: restId,
+        branchId,
         orderId: currentBillOrder.id,
-        tableNo: currentBillOrder.tableNo,
+        tableNo: currentBillOrder.tableNo || 'TAKEAWAY',
         rating: state.selectedRating,
         comment: document.getElementById('review-comment').value.trim(),
         createdAt: Date.now()
@@ -1147,10 +1617,109 @@
     };
 
     document.getElementById('download-bill-pdf').onclick = () => {
-      document.body.classList.add('printing-bill');
-      window.print();
-      setTimeout(() => document.body.classList.remove('printing-bill'), 500);
+      if (!currentBillOrder) return;
+      const ok = downloadBillPdf({
+        order: currentBillOrder,
+        restaurant: state.restaurant || {},
+        paymentSettings: state.paymentSettings || {},
+        format: state.restaurant?.billFormat || 'a4'
+      });
+      if (!ok) return showToast('PDF engine still loading — try Print Bill', 'error');
+      showToast(`Downloaded Bill ${getOrderBillNo(currentBillOrder)} PDF!`, 'success');
     };
+
+    document.getElementById('print-bill-btn').onclick = () => {
+      if (!currentBillOrder) return;
+      const fmt = state.restaurant?.billFormat || 'a4';
+      const fmtClass = fmt === 'thermal_58' ? 'printing-thermal-58' : fmt === 'thermal_80' ? 'printing-thermal-80' : 'printing-a4';
+      document.body.classList.add('printing-bill', fmtClass);
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-bill', 'printing-thermal-58', 'printing-thermal-80', 'printing-a4'), 600);
+    };
+
+    // Customer "My Orders" Drawer (view & re-download past bills)
+    function renderMyOrdersList() {
+      const listEl = document.getElementById('my-orders-list');
+      if (!listEl) return;
+      const filterPhone = (document.getElementById('my-orders-phone-filter')?.value || '').trim();
+      const savedPhone = localStorage.getItem('annapurna_cust_phone') || '';
+      const lastTk = localStorage.getItem('annapurna_last_tk_id') || '';
+      const targetPhone = filterPhone || savedPhone;
+
+      const combined = [...state.orders, ...state.takeawayOrders]
+        .filter((o) => {
+          if (filterPhone) return (o.customerPhone || o.phone || '').includes(filterPhone);
+          return (targetPhone && (o.customerPhone === targetPhone || o.phone === targetPhone)) ||
+            o.id === lastTk ||
+            (!o.orderId && o.tableNo === tableNo);
+        })
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      if (!combined.length) {
+        listEl.innerHTML = `<div class="p-6 text-center text-sm text-muted-warm bg-muted-warm rounded-2xl">No past orders found for this table/phone yet. Enter your phone above to search.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = combined.map((o) => {
+        const billNo = getOrderBillNo(o);
+        const payMeta = getPaymentStatusMeta(o.paymentStatus);
+        const isTk = !!o.orderId || o.orderType === 'takeaway';
+        const ref = isTk ? `🛍️ ${o.orderId || 'Takeaway'}` : `🍽️ Table ${o.tableNo || '-'}`;
+        const itemsPreview = (o.items || []).map(i => `${i.qty}× ${i.name}`).join(', ');
+        return `
+          <div class="bg-muted-warm border border-warm rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-sm">${esc(billNo)} • ${esc(ref)}</div>
+                <div class="text-[11px] text-muted-warm">${o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN') : ''}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${payMeta.badgeClass}">${esc(payMeta.upper)}</span>
+            </div>
+            <div class="text-xs text-main truncate">${esc(itemsPreview)}</div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="font-extrabold text-brand-green text-sm">${formatINR(o.total)}</span>
+              <div class="flex gap-2">
+                <button type="button" data-mo-view="${esc(o.id)}" class="px-3 py-1.5 rounded-xl bg-brand-green text-white text-xs font-bold">🧾 View Bill</button>
+                <button type="button" data-mo-pdf="${esc(o.id)}" class="px-3 py-1.5 rounded-xl bg-gray-900 text-white text-xs font-bold">📄 PDF</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-mo-view]').forEach((btn) => {
+        btn.onclick = () => {
+          const found = [...state.orders, ...state.takeawayOrders].find(x => x.id === btn.dataset.moView);
+          if (found) {
+            document.getElementById('my-orders-modal').classList.add('hidden');
+            openBillModal(found);
+          }
+        };
+      });
+      listEl.querySelectorAll('[data-mo-pdf]').forEach((btn) => {
+        btn.onclick = () => {
+          const found = [...state.orders, ...state.takeawayOrders].find(x => x.id === btn.dataset.moPdf);
+          if (found) {
+            downloadBillPdf({
+              order: found,
+              restaurant: state.restaurant || {},
+              paymentSettings: state.paymentSettings || {},
+              format: state.restaurant?.billFormat || 'a4'
+            });
+          }
+        };
+      });
+    }
+
+    document.getElementById('btn-my-orders').onclick = () => {
+      const pf = document.getElementById('my-orders-phone-filter');
+      if (pf && !pf.value) pf.value = localStorage.getItem('annapurna_cust_phone') || '';
+      renderMyOrdersList();
+      document.getElementById('my-orders-modal').classList.remove('hidden');
+    };
+    document.getElementById('close-my-orders-btn').onclick = () => document.getElementById('my-orders-modal').classList.add('hidden');
+    document.getElementById('my-orders-phone-filter').oninput = () => renderMyOrdersList();
+    }
   </script>
 </body>
 </html>

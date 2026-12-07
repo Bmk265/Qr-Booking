@@ -4,22 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyQRorder Kitchen" />
   <title>Kitchen Display (KDS) — Shree Annapurna</title>
+  <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body class="bg-cream text-main min-h-screen">
   <div id="auth-gate"></div>
+  <div id="sub-blocked-gate" class="hidden"></div>
 
   <div id="kds-app" class="hidden min-h-screen flex flex-col">
     <header class="bg-brand-green text-white px-4 py-3 shadow-md">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <span class="text-2xl">👨‍🍳</span>
           <div>
-            <h1 class="font-serif-display text-lg sm:text-xl font-bold">Kitchen Display System (KDS)</h1>
+            <h1 id="kds-title" class="font-serif-display text-lg sm:text-xl font-bold">Shree Annapurna - Kitchen Display (Branch: Banjara Hills)</h1>
             <p id="kds-user-label" class="text-xs text-emerald-100">Live Firestore Sync</p>
           </div>
+          <select id="branch-selector" aria-label="Select Branch" class="bg-white/15 text-white text-xs font-bold rounded-xl px-3 py-2 border border-white/25 outline-none cursor-pointer"></select>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -32,7 +39,7 @@
           </div>
           <button id="btn-soldout-modal" class="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">🚫 Sold Out Items</button>
           <button id="btn-enable-notif" class="px-3 py-2 rounded-xl bg-white/15 text-xs font-bold">🔔 Sound/Alerts</button>
-          <a href="counter.html" class="px-3 py-2 rounded-xl bg-white/15 text-xs font-bold">Counter →</a>
+          <a href="/counter.html" class="px-3 py-2 rounded-xl bg-white/15 text-xs font-bold">Counter →</a>
           <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 text-xs font-bold">Logout</button>
         </div>
       </div>
@@ -81,49 +88,136 @@
 
   <script type="module">
     import {
-      initBackend, getActiveRestaurantId, subscribeCollection, updateDocument, onAuthStateChangedListener
-    } from './firebase-config.js';
+      initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId,
+      subscribeCollection, subscribeDoc, updateDocument, onAuthStateChangedListener,
+      isSuperAdminRole, isSubscriptionBlocked, DEMO_RESTAURANT_ID, resolveTenantContext
+    } from '/firebase-config.js';
     import {
-      applyThemeFromStorage, renderStaffAuthGate, handleLogout, playKitchenBeep, notifyBrowser, getMinutesElapsed, showToast
-    } from './app.js';
+      applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, playKitchenBeep, notifyBrowser, getMinutesElapsed, showToast, mountBranchSelector
+    } from '/app.js';
+    import { initPwaFeatures } from '/pwa.js';
+    import { normalizePaymentStatus, getPaymentStatusMeta, getOrderBillNo } from '/billing.js';
 
     applyThemeFromStorage();
-    const restId = getActiveRestaurantId();
-    const allowed = ['kitchen', 'manager', 'admin'];
+    initPwaFeatures({ mode: 'manager', showSplash: false });
+    const urlRestParam = new URLSearchParams(location.search).get('restaurant');
+    if (urlRestParam === 'demo' || urlRestParam === DEMO_RESTAURANT_ID) setActiveRestaurantId(DEMO_RESTAURANT_ID);
+    let restId = getActiveRestaurantId();
+    const allowed = ['kitchen', 'manager', 'super_admin', 'superAdmin', 'admin'];
 
     const state = {
+      user: null,
+      restaurantName: 'Restaurant',
+      branches: [],
+      branchUnsubs: [],
       categories: [],
       menuItems: [],
       dineOrders: [],
       takeawayOrders: [],
       station: 'all',
       knownOrderIds: new Set(),
-      firstLoad: true
+      knownPendingPayIds: new Set(),
+      firstLoad: true,
+      timerStarted: false
     };
 
     await initBackend();
+    const resolvedTenant = await resolveTenantContext({ allowDefaultOnPlatform: false });
+    if (resolvedTenant.found && resolvedTenant.restaurant) {
+      restId = resolvedTenant.restaurant.id;
+    }
 
     onAuthStateChangedListener((user) => {
       if (!user || !user.isActive || !allowed.includes(user.role)) {
         document.getElementById('kds-app').classList.add('hidden');
+        document.getElementById('sub-blocked-gate').classList.add('hidden');
         document.getElementById('auth-gate').classList.remove('hidden');
-        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Kitchen Display Login', startKds);
+        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Kitchen Display Login (PIN)', startKds, { mode: 'pin' });
       } else {
         startKds(user);
       }
     });
 
+    function refreshKdsBranchUI() {
+      const sel = document.getElementById('branch-selector');
+      const isBranchLocked = state.user?.role === 'kitchen' && state.user?.branchId && state.user.branchId !== '*';
+      mountBranchSelector({
+        selectEl: sel,
+        headerTitleEl: document.getElementById('kds-title'),
+        roleLabel: 'Kitchen Display',
+        branches: state.branches,
+        restaurantName: state.restaurantName,
+        onBranchChange: (nextBranchId) => {
+          subscribeBranchData(nextBranchId);
+        }
+      });
+      if (sel) sel.disabled = !!isBranchLocked;
+    }
+
+    function subscribeBranchData(branchId) {
+      state.branchUnsubs.forEach(u => { try { u(); } catch (_) {} });
+      state.branchUnsubs = [];
+      state.knownOrderIds = new Set();
+      state.knownPendingPayIds = new Set();
+      state.firstLoad = true;
+      state.categories = [];
+      state.menuItems = [];
+      state.dineOrders = [];
+      state.takeawayOrders = [];
+
+      state.branchUnsubs.push(
+        subscribeCollection('categories', (list) => { state.categories = list; renderColumns(); }, restId, branchId),
+        subscribeCollection('menuItems', (list) => { state.menuItems = list; renderSoldOutList(); }, restId, branchId),
+        subscribeCollection('orders', (list) => { handleIncomingOrders(list, 'dine'); }, restId, branchId),
+        subscribeCollection('takeawayOrders', (list) => { handleIncomingOrders(list, 'takeaway'); }, restId, branchId)
+      );
+    }
+
     function startKds(user) {
+      state.user = user;
+      const superMode = isSuperAdminRole(user.role);
+      if (!superMode && user.restaurantId && user.restaurantId !== '*') {
+        restId = user.restaurantId;
+        setActiveRestaurantId(restId);
+      } else {
+        restId = getActiveRestaurantId();
+      }
+      if (user.role === 'kitchen' && user.branchId && user.branchId !== '*') {
+        setActiveBranchId(user.branchId);
+      }
+
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('kds-app').classList.remove('hidden');
       document.getElementById('kds-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
+      renderDemoBanner(restId);
 
-      subscribeCollection('categories', (list) => { state.categories = list; renderColumns(); }, restId);
-      subscribeCollection('menuItems', (list) => { state.menuItems = list; renderSoldOutList(); }, restId);
-      subscribeCollection('orders', (list) => { handleIncomingOrders(list, 'dine'); }, restId);
-      subscribeCollection('takeawayOrders', (list) => { handleIncomingOrders(list, 'takeaway'); }, restId);
+      subscribeDoc('restaurants', restId, (doc) => {
+        if (!doc) return;
+        const subChk = isSubscriptionBlocked(doc);
+        if (subChk.blocked && !superMode) {
+          document.getElementById('kds-app').classList.add('hidden');
+          const blk = document.getElementById('sub-blocked-gate');
+          blk.classList.remove('hidden');
+          renderSubscriptionBlocked(blk, doc, { isCustomer: false, onLogout: () => handleLogout() });
+          return;
+        }
+        renderDemoBanner(doc);
+        state.restaurantName = doc.name || state.restaurantName;
+        initPwaFeatures({ restaurant: doc, mode: 'manager', showSplash: false });
+        refreshKdsBranchUI();
+      });
+      subscribeCollection('branches', (list) => {
+        state.branches = list;
+        refreshKdsBranchUI();
+      }, restId);
 
-      setInterval(renderColumns, 15000);
+      refreshKdsBranchUI();
+      subscribeBranchData(getActiveBranchId());
+
+      if (!state.timerStarted) {
+        state.timerStarted = true;
+        setInterval(renderColumns, 15000);
+      }
     }
 
     function handleIncomingOrders(list, src) {
@@ -131,15 +225,24 @@
       else state.takeawayOrders = list;
 
       const allNew = list.filter(o => o.status === 'received');
+      const newPendingPay = list.filter(o => normalizePaymentStatus(o.paymentStatus) === 'payment_pending' && !state.knownPendingPayIds.has(o.id));
       if (!state.firstLoad) {
         const brandNew = allNew.filter(o => !state.knownOrderIds.has(o.id));
         if (brandNew.length) {
           playKitchenBeep();
-          brandNew.forEach(o => notifyBrowser('New Kitchen Order!', `${o.orderId || `Table ${o.tableNo}`} • KOT #${o.kotNo}`));
+          brandNew.forEach(o => notifyBrowser('New Kitchen Order!', `${o.orderId || `Table ${o.tableNo}`} • KOT #${o.kotNo}`, restId));
           showToast(`🔔 ${brandNew.length} New Order(s) received!`, 'success');
         }
+        if (newPendingPay.length) {
+          playKitchenBeep();
+          newPendingPay.forEach(o => notifyBrowser('UPI Payment Pending Verification', `${getOrderBillNo(o)} (${o.orderId || `Table ${o.tableNo}`}) • ₹${o.total}`, restId));
+          showToast(`⏳ ${newPendingPay.length} UPI payment(s) pending SMS verification!`, 'info');
+        }
       }
-      list.forEach(o => state.knownOrderIds.add(o.id));
+      list.forEach(o => {
+        state.knownOrderIds.add(o.id);
+        if (normalizePaymentStatus(o.paymentStatus) === 'payment_pending') state.knownPendingPayIds.add(o.id);
+      });
       state.firstLoad = false;
       renderColumns();
     }
@@ -192,52 +295,89 @@
 
       document.querySelectorAll('[data-kds-act]').forEach(btn => {
         btn.onclick = async () => {
-          const { id, col, next, tableid } = btn.dataset;
+          const { id, col, next, tableid, payst } = btn.dataset;
           await updateDocument(col, id, { status: next });
           if (col === 'orders' && tableid) {
-            const tbStatus = next === 'preparing' ? 'preparing' : next === 'ready' ? 'occupied' : 'occupied';
-            await updateDocument('tables', tableid, { status: tbStatus });
+            if (next === 'served' && payst === 'paid') {
+              await updateDocument('tables', tableid, { status: 'free', currentOrderId: '' });
+            } else {
+              const tbStatus = next === 'preparing' ? 'preparing' : 'occupied';
+              await updateDocument('tables', tableid, { status: tbStatus });
+            }
           }
           showToast(`Order moved to ${next.toUpperCase()}`, 'success');
+        };
+      });
+
+      document.querySelectorAll('[data-kds-confirm-pay]').forEach(btn => {
+        btn.onclick = async () => {
+          const { id, col, tableid, ordstatus } = btn.dataset;
+          await updateDocument(col, id, { paymentStatus: 'paid' });
+          if (col === 'orders' && tableid && ordstatus === 'served') {
+            await updateDocument('tables', tableid, { status: 'free', currentOrderId: '' });
+          }
+          showToast('Payment confirmed via SMS verification!', 'success');
         };
       });
     }
 
     function orderCardHtml(ord) {
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const mins = getMinutesElapsed(ord.createdAt);
       const timerColor = mins < 10 ? 'bg-emerald-100 text-emerald-800' : mins <= 15 ? 'bg-amber-100 text-amber-900' : 'bg-red-600 text-white';
       const isTk = ord._col === 'takeawayOrders';
-      const headerLabel = isTk ? `🛍️ ${ord.orderId}` : `🪑 Table ${ord.tableNo}`;
+      const headerLabel = isTk ? `🛍️ ${esc(ord.orderId)}` : `🪑 Table ${esc(ord.tableNo)}`;
+      const payMeta = getPaymentStatusMeta(ord.paymentStatus);
 
       let actionBtn = '';
       if (ord.status === 'received') {
-        actionBtn = `<button data-kds-act="1" data-id="${ord.id}" data-col="${ord._col}" data-tableid="${ord.tableId || ''}" data-next="preparing" class="w-full py-3 rounded-xl bg-amber-500 text-white font-extrabold text-sm shadow">Accept → Preparing</button>`;
+        actionBtn = `<button data-kds-act="1" data-id="${esc(ord.id)}" data-col="${esc(ord._col)}" data-tableid="${esc(ord.tableId || '')}" data-payst="${esc(payMeta.key)}" data-next="preparing" class="w-full py-3 rounded-xl bg-amber-500 text-white font-extrabold text-sm shadow">Accept → Preparing</button>`;
       } else if (ord.status === 'preparing') {
-        actionBtn = `<button data-kds-act="1" data-id="${ord.id}" data-col="${ord._col}" data-tableid="${ord.tableId || ''}" data-next="ready" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-sm shadow">Mark Ready ✓</button>`;
+        actionBtn = `<button data-kds-act="1" data-id="${esc(ord.id)}" data-col="${esc(ord._col)}" data-tableid="${esc(ord.tableId || '')}" data-payst="${esc(payMeta.key)}" data-next="ready" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-sm shadow">Mark Ready ✓</button>`;
       } else if (ord.status === 'ready') {
         const nextSt = isTk ? 'pickedup' : 'served';
-        actionBtn = `<button data-kds-act="1" data-id="${ord.id}" data-col="${ord._col}" data-tableid="${ord.tableId || ''}" data-next="${nextSt}" class="w-full py-3 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">${isTk ? 'Mark Picked Up' : 'Mark Served & Clear'}</button>`;
+        actionBtn = `<button data-kds-act="1" data-id="${esc(ord.id)}" data-col="${esc(ord._col)}" data-tableid="${esc(ord.tableId || '')}" data-payst="${esc(payMeta.key)}" data-next="${nextSt}" class="w-full py-3 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">${isTk ? 'Mark Picked Up' : 'Mark Served & Clear'}</button>`;
       }
 
+      const confirmPayBtn = payMeta.key === 'payment_pending' ? `
+        <button data-kds-confirm-pay="1" data-id="${esc(ord.id)}" data-col="${esc(ord._col)}" data-tableid="${esc(ord.tableId || '')}" data-ordstatus="${esc(ord.status)}" class="w-full py-2.5 rounded-xl bg-amber-600 text-white font-extrabold text-xs shadow pulse-alert">
+          ✓ Confirm UPI Payment (₹${Number(ord.total || 0).toFixed(0)})
+        </button>
+      ` : '';
+
+      const discLine = (ord.discount > 0 || ord.couponCode || ord.freeItemNote) ? `
+        <div class="flex flex-wrap gap-1.5 text-[11px] font-extrabold">
+          ${ord.couponCode ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900">🏷️ ${esc(ord.couponCode)} (-₹${Number(ord.couponDiscount ?? ord.discount) || 0})</span>` : ''}
+          ${ord.happyHourDiscount > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900">⚡ Happy Hour (-₹${Number(ord.happyHourDiscount) || 0})</span>` : ''}
+          ${!ord.couponCode && !ord.happyHourDiscount && ord.discount > 0 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900">Discount -₹${Number(ord.discount) || 0}</span>` : ''}
+          ${ord.freeItemNote ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-900">🎁 ${esc(ord.freeItemNote)}</span>` : ''}
+        </div>
+      ` : '';
+
       return `
-        <div class="rounded-2xl border-2 border-warm bg-cream p-3.5 space-y-3 shadow-sm">
+        <div class="rounded-2xl border-2 ${payMeta.key === 'payment_pending' ? 'border-amber-500' : 'border-warm'} bg-cream p-3.5 space-y-3 shadow-sm">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="text-xs font-extrabold uppercase text-brand-terracotta">KOT #${ord.kotNo}</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-extrabold uppercase text-brand-terracotta">KOT #${esc(ord.kotNo)} • ${esc(getOrderBillNo(ord))}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${payMeta.badgeClass}">${esc(payMeta.upper)}</span>
+              </div>
               <h3 class="text-lg font-extrabold">${headerLabel}</h3>
             </div>
             <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${timerColor}">⏱ ${mins}m</span>
           </div>
-          ${isTk && ord.pickupTime === 'scheduled' ? `<div class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">🕒 Pickup: ${ord.pickupDateTime}</div>` : ''}
+          ${isTk && ord.pickupTime === 'scheduled' ? `<div class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">🕒 Pickup: ${esc(ord.pickupDateTime)}</div>` : ''}
+          ${discLine}
           <div class="space-y-2">
             ${ord.filteredItems.map(it => `
               <div class="bg-card p-2.5 rounded-xl border border-warm">
-                <div class="text-base font-extrabold"><span class="text-brand-terracotta">${it.qty}×</span> ${it.name}</div>
-                ${it.addon ? `<div class="text-xs font-semibold text-brand-green">+ ${it.addon}</div>` : ''}
-                ${it.note ? `<div class="mt-1 text-xs font-bold bg-amber-100 text-amber-950 px-2 py-1 rounded">📝 ${it.note}</div>` : ''}
+                <div class="text-base font-extrabold"><span class="text-brand-terracotta">${it.qty}×</span> ${esc(it.name)}</div>
+                ${it.addon ? `<div class="text-xs font-semibold text-brand-green">+ ${esc(it.addon)}</div>` : ''}
+                ${it.note ? `<div class="mt-1 text-xs font-bold bg-amber-100 text-amber-950 px-2 py-1 rounded">📝 ${esc(it.note)}</div>` : ''}
               </div>
             `).join('')}
           </div>
+          ${confirmPayBtn}
           ${actionBtn}
         </div>
       `;

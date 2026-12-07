@@ -7,12 +7,22 @@ import {
   getOfflineQueueCount,
   flushOfflineOrders,
   loginWithEmail,
+  loginStaffWithPin,
   loginWithGoogle,
   sendPhoneOtp,
   verifyPhoneOtp,
   loginDemoRole,
-  logoutUser
-} from './firebase-config.js';
+  logoutUser,
+  getActiveRestaurantId,
+  setActiveRestaurantId,
+  getActiveBranchId,
+  setActiveBranchId,
+  subscribeCollection,
+  getTodayYYYYMMDD,
+  isDemoRestaurant,
+  isSuperAdminRole,
+  DEMO_RESTAURANT_ID
+} from '/firebase-config.js';
 
 export const I18N = {
   en: {
@@ -255,11 +265,29 @@ export function playKitchenBeep() {
   } catch (_) {}
 }
 
-export function notifyBrowser(title, body) {
+export function notifyBrowser(title, body, restId = null) {
+  if (isDemoRestaurant(restId || getActiveRestaurantId())) return;
   if (!('Notification' in window)) return;
   if (Notification.permission === 'granted') {
     try { new Notification(title, { body }); } catch (_) {}
   }
+}
+
+export function renderDemoBanner(restOrId) {
+  const existing = document.getElementById('demo-global-banner');
+  if (!isDemoRestaurant(restOrId)) {
+    if (existing) existing.remove();
+    return;
+  }
+  if (existing) return;
+  const bar = document.createElement('div');
+  bar.id = 'demo-global-banner';
+  bar.className = 'bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-[60] no-print flex flex-wrap items-center justify-center gap-3';
+  bar.innerHTML = `
+    <span>🎭 You are viewing DEMO - Data resets daily</span>
+    <a href="/demo" class="px-2.5 py-0.5 rounded-full bg-black text-white text-[11px] font-bold hover:opacity-90">Demo Hub →</a>
+  `;
+  document.body.prepend(bar);
 }
 
 export function getMinutesElapsed(createdAt) {
@@ -280,28 +308,109 @@ export function getSparkLimitWarningHtml() {
   `;
 }
 
-// Reusable Staff Auth Gate UI (Email + Google + Phone OTP + Instant Demo Role Switch when Firebase unconfigured)
-export function renderStaffAuthGate(containerEl, allowedRoles, title, onAuthenticated) {
+export function getDaysUntilExpiry(expiryDate) {
+  if (!expiryDate || String(expiryDate).toLowerCase() === 'never') return 99999;
+  const today = new Date(`${getTodayYYYYMMDD()}T00:00:00`);
+  const exp = new Date(`${expiryDate}T00:00:00`);
+  return Math.ceil((exp.getTime() - today.getTime()) / 86400000);
+}
+
+export function renderRestaurantNotFound(containerEl, { reason = '', host = '', slug = '' } = {}) {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  containerEl.innerHTML = `
+    <div class="min-h-screen flex items-center justify-center p-5 bg-cream">
+      <div class="max-w-md w-full bg-card border-2 border-amber-300 rounded-3xl shadow-xl p-6 text-center space-y-4">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 text-3xl">🔍</div>
+        <h1 class="font-serif-display text-2xl font-bold text-main">Restaurant Not Found</h1>
+        <p class="text-xs text-muted-warm">
+          ${esc(reason || 'We could not find a restaurant matching this URL, subdomain, or custom domain.')}
+          ${host ? `<br/><span class="inline-block mt-1 font-mono bg-muted-warm px-2 py-0.5 rounded">${esc(host)}${slug ? ` / ${esc(slug)}` : ''}</span>` : ''}
+        </p>
+        <div class="flex flex-wrap gap-2 justify-center pt-2">
+          <a href="/r/annapurna?table=T4" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Open Demo Menu</a>
+          <a href="/super-admin" class="px-4 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">Super Admin</a>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderSubscriptionBlocked(containerEl, restaurant, { isCustomer = false, onLogout = null } = {}) {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const restName = esc(restaurant?.name || 'This Restaurant');
+  const statusLbl = esc((restaurant?.status || 'expired').toUpperCase());
+  const expLbl = restaurant?.expiryDate ? `Expiry: ${esc(restaurant.expiryDate)}` : '';
+  containerEl.innerHTML = `
+    <div class="min-h-screen flex items-center justify-center p-5 bg-cream">
+      <div class="max-w-md w-full bg-card border-2 border-red-300 rounded-3xl shadow-xl p-6 text-center space-y-4">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-100 text-red-700 text-3xl">⛔</div>
+        <h1 class="font-serif-display text-2xl font-bold text-red-700">Subscription Expired - Contact Super Admin</h1>
+        <p class="text-sm text-main font-semibold">${restName}</p>
+        <p class="text-xs text-muted-warm">
+          Status: <strong>${statusLbl}</strong> ${expLbl ? `• ${expLbl}` : ''}.<br/>
+          ${isCustomer
+            ? 'Online QR menu and table ordering are temporarily unavailable for this restaurant.'
+            : 'Manager & staff portal access is locked until the subscription is renewed or resumed by the Super Admin.'}
+        </p>
+        <div class="flex flex-wrap gap-2 justify-center pt-2">
+          ${onLogout ? `<button id="sub-blocked-logout" class="px-5 py-2.5 rounded-xl bg-gray-900 text-white text-xs font-bold">Logout / Switch Account</button>` : ''}
+          <a href="/super-admin" class="px-5 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">Super Admin Portal</a>
+        </div>
+      </div>
+    </div>
+  `;
+  const btn = containerEl.querySelector('#sub-blocked-logout');
+  if (btn && typeof onLogout === 'function') btn.onclick = onLogout;
+}
+
+// Reusable Multi-Tenant Staff Auth Gate (Super Admin, Manager Email+Password, Staff PIN + Branch/Restaurant scoping)
+export function renderStaffAuthGate(containerEl, allowedRoles, title, onAuthenticated, options = {}) {
   const firebaseOn = isFirebaseActive();
+  const mode = options.mode || (allowedRoles.includes('kitchen') || allowedRoles.includes('counter') || allowedRoles.includes('waiter') ? 'pin' : 'email');
+  const allowPin = mode === 'pin';
+  const demoRole = allowedRoles.some(r => isSuperAdminRole(r)) ? 'superAdmin' : allowedRoles[0];
+
   containerEl.innerHTML = `
     <div class="min-h-screen flex items-center justify-center p-4 bg-cream">
-      <div class="max-w-md w-full bg-card border border-warm rounded-2xl shadow-xl p-6 space-y-5">
+      <div class="max-w-md w-full bg-card border border-warm rounded-2xl shadow-xl p-6 space-y-4">
         <div class="text-center">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-green text-white text-2xl mb-3">🍽️</div>
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-green text-white text-2xl mb-2">🍽️</div>
           <h1 class="font-serif-display text-2xl font-bold text-main">${title}</h1>
-          <p class="text-sm text-muted-warm mt-1">Allowed roles: ${allowedRoles.join(', ').toUpperCase()}</p>
+          <p class="text-xs text-muted-warm mt-1">Allowed roles: ${allowedRoles.join(', ').toUpperCase()}</p>
           <span class="inline-block mt-2 text-xs px-2.5 py-0.5 rounded-full ${firebaseOn ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-            ${firebaseOn ? 'Firebase Auth Active' : 'Local Sync Mode (Configure Firebase in Admin)'}
+            ${firebaseOn ? 'Firebase Auth Active' : 'SaaS Local Sync Mode'}
           </span>
         </div>
 
-        <form id="auth-email-form" class="space-y-3">
-          <input id="auth-email" type="email" required placeholder="Staff Email" class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-sm" />
+        ${allowPin ? `
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-muted-warm text-xs font-bold">
+            <button type="button" id="gate-tab-pin" class="py-2 rounded-lg bg-brand-green text-white">🔢 Staff PIN Login</button>
+            <button type="button" id="gate-tab-email" class="py-2 rounded-lg text-main">📧 Manager / Admin</button>
+          </div>
+          <form id="auth-pin-form" class="space-y-3">
+            <div>
+              <label class="text-[11px] font-bold text-muted-warm">Restaurant</label>
+              <select id="pin-rest" required class="w-full mt-1 px-3 py-2.5 rounded-xl border border-warm bg-cream text-sm"></select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-muted-warm">Branch</label>
+              <select id="pin-branch" required class="w-full mt-1 px-3 py-2.5 rounded-xl border border-warm bg-cream text-sm"></select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-muted-warm">Staff PIN (4–6 digits)</label>
+              <input id="pin-code" type="password" inputmode="numeric" maxlength="6" required placeholder="e.g. 1234 (Kitchen) / 5678 (Counter)" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-base tracking-widest text-center font-bold" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-brand-terracotta text-white font-bold shadow">Unlock Terminal</button>
+          </form>
+        ` : ''}
+
+        <form id="auth-email-form" class="${allowPin ? 'hidden' : ''} space-y-3">
+          <input id="auth-email" type="email" required placeholder="Email (e.g. ${demoRole === 'superAdmin' ? 'superadmin@annapurna.in' : 'manager@annapurna.in'})" class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-sm" />
           <input id="auth-password" type="password" required placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-sm" />
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-green text-white font-semibold hover:opacity-95">Sign In with Email</button>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-green text-white font-semibold hover:opacity-95">Sign In with Email & Password</button>
         </form>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div id="auth-extra-methods" class="${allowPin ? 'hidden' : ''} grid grid-cols-2 gap-2">
           <button id="auth-google-btn" type="button" class="py-2.5 px-3 rounded-xl border border-warm bg-card text-sm font-semibold hover:bg-muted-warm">Google Sign-In</button>
           <button id="auth-otp-toggle" type="button" class="py-2.5 px-3 rounded-xl border border-warm bg-card text-sm font-semibold hover:bg-muted-warm">Phone OTP</button>
         </div>
@@ -321,15 +430,17 @@ export function renderStaffAuthGate(containerEl, allowedRoles, title, onAuthenti
         ${!firebaseOn ? `
           <div class="pt-3 border-t border-warm space-y-2">
             <p class="text-xs text-muted-warm text-center">Quick Demo Access (Local Sync Mode)</p>
-            <button id="auth-demo-btn" type="button" class="w-full py-3 rounded-xl bg-brand-terracotta text-white font-bold shadow">
-              Enter as Demo ${allowedRoles[0].toUpperCase()}
+            <button id="auth-demo-btn" type="button" class="w-full py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-sm shadow">
+              Enter as Demo ${demoRole.toUpperCase()}
             </button>
           </div>
         ` : ''}
 
         <div id="auth-error" class="hidden text-xs text-red-600 text-center font-medium"></div>
-        <div class="text-center pt-1">
-          <a href="index.html" class="text-xs text-brand-terracotta underline">← Back to Customer QR Menu</a>
+        <div class="flex justify-center gap-4 text-xs pt-1">
+          <a href="/index.html" class="text-brand-terracotta underline">← Customer Menu</a>
+          <a href="/demo" class="text-amber-700 font-bold underline">Demo Hub</a>
+          <a href="/super-admin" class="text-brand-green underline">Super Admin</a>
         </div>
       </div>
     </div>
@@ -338,10 +449,77 @@ export function renderStaffAuthGate(containerEl, allowedRoles, title, onAuthenti
   const errEl = containerEl.querySelector('#auth-error');
   const showErr = (m) => { errEl.textContent = m; errEl.classList.remove('hidden'); };
 
+  if (allowPin) {
+    const tabPin = containerEl.querySelector('#gate-tab-pin');
+    const tabEmail = containerEl.querySelector('#gate-tab-email');
+    const pinForm = containerEl.querySelector('#auth-pin-form');
+    const emailForm = containerEl.querySelector('#auth-email-form');
+    const extraBox = containerEl.querySelector('#auth-extra-methods');
+
+    tabPin.onclick = () => {
+      tabPin.className = 'py-2 rounded-lg bg-brand-green text-white';
+      tabEmail.className = 'py-2 rounded-lg text-main';
+      pinForm.classList.remove('hidden');
+      emailForm.classList.add('hidden');
+      extraBox.classList.add('hidden');
+    };
+    tabEmail.onclick = () => {
+      tabEmail.className = 'py-2 rounded-lg bg-brand-green text-white';
+      tabPin.className = 'py-2 rounded-lg text-main';
+      emailForm.classList.remove('hidden');
+      extraBox.classList.remove('hidden');
+      pinForm.classList.add('hidden');
+    };
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const restSel = containerEl.querySelector('#pin-rest');
+    const branchSel = containerEl.querySelector('#pin-branch');
+    let unsubB = null;
+    const subscribeBranchesForRest = (rId) => {
+      if (unsubB) { try { unsubB(); } catch (_) {} unsubB = null; }
+      if (!rId) {
+        branchSel.innerHTML = `<option value="br_banjara">Main Branch</option>`;
+        return;
+      }
+      unsubB = subscribeCollection('branches', (list) => {
+        const active = list.filter(b => b.isActive !== false);
+        const curBr = getActiveBranchId();
+        branchSel.innerHTML = active.length
+          ? active.map(b => `<option value="${esc(b.id)}" ${b.id === curBr ? 'selected' : ''}>📍 ${esc(b.name)}</option>`).join('')
+          : `<option value="br_banjara">Main Branch</option>`;
+      }, rId);
+    };
+
+    const urlRest = new URLSearchParams(location.search).get('restaurant');
+    const preferredRestId = (urlRest === 'demo' || urlRest === DEMO_RESTAURANT_ID) ? DEMO_RESTAURANT_ID : null;
+
+    const unsubR = subscribeCollection('restaurants', (list) => {
+      const curR = preferredRestId || getActiveRestaurantId();
+      restSel.innerHTML = list.map(r => `<option value="${esc(r.id)}" ${r.id === curR ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      subscribeBranchesForRest(restSel.value || curR);
+    });
+    restSel.onchange = () => subscribeBranchesForRest(restSel.value);
+
+    pinForm.onsubmit = async (e) => {
+      e.preventDefault();
+      errEl.classList.add('hidden');
+      try {
+        const user = await loginStaffWithPin(restSel.value, branchSel.value, containerEl.querySelector('#pin-code').value, allowedRoles);
+        unsubR();
+        if (unsubB) unsubB();
+        onAuthenticated(user);
+      } catch (err) { showErr(err.message); }
+    };
+  }
+
   containerEl.querySelector('#auth-email-form').onsubmit = async (e) => {
     e.preventDefault();
+    errEl.classList.add('hidden');
     try {
-      await loginWithEmail(containerEl.querySelector('#auth-email').value.trim(), containerEl.querySelector('#auth-password').value);
+      const res = await loginWithEmail(containerEl.querySelector('#auth-email').value.trim(), containerEl.querySelector('#auth-password').value);
+      if (res && !res.user) {
+        onAuthenticated(res);
+      }
     } catch (err) { showErr(err.message); }
   };
 
@@ -369,7 +547,7 @@ export function renderStaffAuthGate(containerEl, allowedRoles, title, onAuthenti
   const demoBtn = containerEl.querySelector('#auth-demo-btn');
   if (demoBtn) {
     demoBtn.onclick = () => {
-      const user = loginDemoRole(allowedRoles[0]);
+      const user = loginDemoRole(demoRole);
       onAuthenticated(user);
     };
   }
@@ -401,3 +579,40 @@ export function toCsv(rows) {
   };
   return [headers.join(','), ...rows.map(r => headers.map(h => esc(r[h])).join(','))].join('\n');
 }
+
+/**
+ * Populates & binds the Branch Selector dropdown and updates the header title:
+ * "<Restaurant Name> - <Role Label> (Branch: <Active Branch Name>)"
+ */
+export function mountBranchSelector({ selectEl, headerTitleEl, roleLabel, branches, restaurantName, onBranchChange }) {
+  if (!selectEl) return;
+  const activeList = (branches || []).filter(b => b.isActive !== false);
+  let activeId = getActiveBranchId();
+  if (activeList.length && !activeList.some(b => b.id === activeId)) {
+    activeId = activeList[0].id;
+    setActiveBranchId(activeId);
+  }
+  const activeBranch = activeList.find(b => b.id === activeId) || { id: activeId, name: 'Main Branch' };
+
+  selectEl.innerHTML = activeList.length
+    ? activeList.map(b => `<option value="${b.id}" class="text-black" ${b.id === activeId ? 'selected' : ''}>📍 ${b.name}</option>`).join('')
+    : `<option value="${activeId}" class="text-black">📍 Main Branch</option>`;
+
+  if (headerTitleEl) {
+    const rName = restaurantName || 'Shree Annapurna';
+    headerTitleEl.textContent = `${rName} - ${roleLabel} (Branch: ${activeBranch.name})`;
+  }
+
+  selectEl.onchange = () => {
+    const nextId = selectEl.value;
+    setActiveBranchId(nextId);
+    const nextBranch = activeList.find(b => b.id === nextId) || { id: nextId, name: nextId };
+    if (headerTitleEl) {
+      const rName = restaurantName || 'Shree Annapurna';
+      headerTitleEl.textContent = `${rName} - ${roleLabel} (Branch: ${nextBranch.name})`;
+    }
+    showToast(`Switched to Branch: ${nextBranch.name}`, 'success');
+    if (typeof onBranchChange === 'function') onBranchChange(nextId, nextBranch);
+  };
+}
+

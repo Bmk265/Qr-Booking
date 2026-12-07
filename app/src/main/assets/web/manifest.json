@@ -1,22 +1,25 @@
 {
-  "name": "Shree Annapurna QR Menu",
-  "short_name": "Annapurna QR",
-  "description": "Scan QR to order Dine-In, Takeaway, or Book Tables at Shree Annapurna - Hyderabad.",
-  "start_url": "./index.html?table=T4",
+  "name": "MyQRorder Restaurant App",
+  "short_name": "MyQRorder",
+  "description": "Scan QR to order Dine-In, Takeaway, or Book Tables.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#FFF8F0",
+  "background_color": "#FFFFFF",
   "theme_color": "#0F3D2E",
   "orientation": "portrait-primary",
   "icons": [
     {
       "src": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=192&q=80",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/jpeg",
+      "purpose": "any"
     },
     {
       "src": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=512&q=80",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }

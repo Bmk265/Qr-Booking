@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyQRorder Admin" />
+  <title>MyQRorder Admin — Super Admin SaaS Console</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+</head>
+<body class="bg-cream text-main min-h-screen">
+  <div id="auth-gate"></div>
+
+  <div id="sa-app" class="hidden min-h-screen flex flex-col">
+    <header class="bg-brand-green text-white px-4 py-3 shadow-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="font-serif-display text-lg sm:text-xl font-bold">🛡️ Super Admin SaaS Dashboard</h1>
+          <p id="sa-user-label" class="text-xs text-emerald-100">myqrorder.com/super-admin</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div id="spark-meter-wrap"></div>
+          <button id="btn-sa-install-pwa" type="button" class="hidden px-3 py-2 rounded-xl bg-white text-brand-green font-extrabold">📲 Install App</button>
+          <a href="/super-admin/handbook" class="px-3 py-2 rounded-xl bg-emerald-500 text-white font-extrabold">📖 Live Handbook</a>
+          <a href="/manager" class="px-3 py-2 rounded-xl bg-brand-terracotta font-bold">Open Active Manager →</a>
+          <a href="/demo" class="px-3 py-2 rounded-xl bg-amber-400 text-black font-extrabold">🎭 Public /demo</a>
+          <button id="btn-reset-demo" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-extrabold">🔄 Reset Demo Restaurant</button>
+          <a href="/r/annapurna?table=T4" class="px-3 py-2 rounded-xl bg-white/15 font-bold">Customer QR</a>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 font-bold">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sub-Navigation Tabs -->
+    <nav class="bg-card border-b border-warm px-4 py-2 overflow-x-auto no-scrollbar">
+      <div id="sa-tabs" class="max-w-7xl mx-auto flex gap-2 text-xs font-bold">
+        <button data-tab="tenants" class="px-4 py-2 rounded-xl bg-brand-green text-white shrink-0">🏢 Restaurants (Tenants)</button>
+        <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Subscription Payments</button>
+        <button data-tab="coupons" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🎟️ Coupons (Global &amp; All)</button>
+        <button data-tab="gateway" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Settings &amp; Payment Gateway</button>
+        <button data-tab="firebase" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🔥 Firebase, Users &amp; Backup</button>
+      </div>
+    </nav>
+
+    <main class="max-w-7xl w-full mx-auto p-4 space-y-5">
+
+      <!-- TOP STAT CARDS (Visible across dashboard) -->
+      <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase text-muted-warm">Total Restaurants</div>
+          <div id="kpi-total" class="font-serif-display text-3xl font-extrabold text-main mt-1">0</div>
+          <div class="text-[11px] text-muted-warm mt-0.5">Multi-Tenant SaaS</div>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase text-emerald-700">Active</div>
+          <div id="kpi-active" class="font-serif-display text-3xl font-extrabold text-emerald-700 mt-1">0</div>
+          <div class="text-[11px] text-muted-warm mt-0.5">Paid Subscriptions</div>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase text-indigo-700">Trial</div>
+          <div id="kpi-trial" class="font-serif-display text-3xl font-extrabold text-indigo-700 mt-1">0</div>
+          <div class="text-[11px] text-muted-warm mt-0.5">Onboarding</div>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase text-red-700">Expired / Paused</div>
+          <div id="kpi-expired" class="font-serif-display text-3xl font-extrabold text-red-600 mt-1">0</div>
+          <div class="text-[11px] text-muted-warm mt-0.5">Access Blocked</div>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-card border border-warm rounded-2xl p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase text-brand-terracotta">Monthly Revenue</div>
+          <div id="kpi-mrr" class="font-serif-display text-2xl sm:text-3xl font-extrabold text-brand-green mt-1">₹0</div>
+          <div class="text-[11px] text-muted-warm mt-0.5">Sum of Active Plans</div>
+        </div>
+      </section>
+
+      <!-- TAB 1: RESTAURANTS TABLE & FILTERS -->
+      <section id="panel-tenants" class="sa-panel space-y-4">
+        <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-center gap-2.5 shadow-sm">
+          <input id="f-search" type="search" placeholder="Search name, owner, phone, city..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-warm bg-cream text-xs" />
+          <select id="f-plan" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
+            <option value="all">All Plans</option>
+            <option value="Trial">Trial</option>
+            <option value="Basic">Basic</option>
+            <option value="Pro">Pro</option>
+            <option value="Demo">Demo</option>
+          </select>
+          <select id="f-status" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="trial">Trial</option>
+            <option value="paused">Paused</option>
+            <option value="expired">Expired</option>
+          </select>
+          <select id="f-city" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
+            <option value="all">All Cities</option>
+          </select>
+          <button id="btn-open-create" class="px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-extrabold shadow">+ Create Restaurant</button>
+        </div>
+
+        <div class="bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-warm bg-muted-warm text-[11px] uppercase text-muted-warm">
+                <th class="p-3.5">Restaurant &amp; City</th>
+                <th class="p-3.5">Owner &amp; Phone</th>
+                <th class="p-3.5">Plan &amp; Price</th>
+                <th class="p-3.5">Start / Expiry</th>
+                <th class="p-3.5">Status</th>
+                <th class="p-3.5 text-center">Today Orders</th>
+                <th class="p-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="restaurants-tbody" class="divide-y divide-warm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: SUBSCRIPTION PAYMENTS HISTORY -->
+      <section id="panel-payments" class="sa-panel hidden space-y-4">
+        <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-serif-display text-lg font-bold">💳 Subscription Payment Ledger</h2>
+            <p class="text-xs text-muted-warm">All Razorpay and manual UPI/Cash/Card subscription payments across tenants.</p>
+          </div>
+          <select id="pay-filter-rest" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
+            <option value="all">All Restaurants</option>
+          </select>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-warm bg-muted-warm text-[11px] uppercase text-muted-warm">
+                <th class="p-3.5">Date</th>
+                <th class="p-3.5">Restaurant</th>
+                <th class="p-3.5">Amount</th>
+                <th class="p-3.5">Method</th>
+                <th class="p-3.5">Extended</th>
+                <th class="p-3.5">Status</th>
+                <th class="p-3.5">Note</th>
+              </tr>
+            </thead>
+            <tbody id="sub-payments-tbody" class="divide-y divide-warm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2B: GLOBAL & ALL RESTAURANT COUPONS -->
+      <section id="panel-coupons" class="sa-panel hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Create / Edit Global Coupon -->
+          <form id="sa-coupon-form" class="lg:col-span-4 bg-card border border-warm rounded-2xl p-5 space-y-3 shadow-sm text-xs">
+            <div class="flex items-center justify-between">
+              <h2 id="sac-form-title" class="font-serif-display text-lg font-bold">🌐 Create Global Coupon</h2>
+              <button type="button" id="sac-reset" class="text-brand-terracotta font-bold underline">Clear</button>
+            </div>
+            <p class="text-[11px] text-muted-warm">Global coupons (<code>restaurantId: null</code>) automatically apply across all active restaurants.</p>
+            <input id="sac-id" type="hidden" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-bold">Coupon Code</label>
+                <input id="sac-code" type="text" required placeholder="e.g. MYQR50" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-mono uppercase font-bold" />
+              </div>
+              <div>
+                <label class="font-bold">Discount Type</label>
+                <select id="sac-type" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-semibold">
+                  <option value="flat">Flat ₹ Off</option>
+                  <option value="percentage">Percentage (%)</option>
+                  <option value="freeItem">Free Item</option>
+                  <option value="bogo">Buy 1 Get 1</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="font-bold">Offer Title</label>
+              <input id="sac-title" type="text" required placeholder="e.g. ₹50 Off Platform Welcome Offer" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="font-bold">Value (₹ / %)</label>
+                <input id="sac-val" type="number" min="0" value="50" required class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold">Min Order (₹)</label>
+                <input id="sac-min" type="number" min="0" value="250" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold">Max Disc (₹)</label>
+                <input id="sac-max" type="number" min="0" value="100" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-bold">Valid From</label>
+                <input id="sac-from" type="date" required class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold">Valid To</label>
+                <input id="sac-to" type="date" required class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-bold">Usage Limit</label>
+                <input id="sac-limit" type="number" min="0" value="1000" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold">Per-Customer Limit</label>
+                <input id="sac-per-cust" type="number" min="0" value="1" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 font-bold pt-1">
+              <input id="sac-active" type="checkbox" checked /> Global Coupon Active
+            </label>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">Save Global Coupon</button>
+          </form>
+
+          <!-- All Restaurant + Global Coupons Table -->
+          <div class="lg:col-span-8 space-y-3">
+            <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-center gap-2.5 shadow-sm text-xs">
+              <input id="sac-search" type="search" placeholder="Search code, title, restaurant..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-warm bg-cream" />
+              <select id="sac-filter-rest" class="px-3 py-2 rounded-xl border border-warm bg-cream font-semibold">
+                <option value="all">All Scopes (Global + Restaurants)</option>
+                <option value="global">🌐 Global Only</option>
+              </select>
+            </div>
+            <div class="bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
+                    <th class="p-3">Code &amp; Title</th>
+                    <th class="p-3">Scope / Restaurant</th>
+                    <th class="p-3">Offer &amp; Min</th>
+                    <th class="p-3 text-center">Usage</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="sa-coupons-tbody" class="divide-y divide-warm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SETTINGS > PAYMENT GATEWAY -->
+      <section id="panel-gateway" class="sa-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <form id="saas-pg-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+          <div>
+            <h2 class="font-serif-display text-xl font-bold">💳 Settings &gt; Payment Gateway (SaaS Billing)</h2>
+            <p class="text-xs text-muted-warm mt-0.5">Stored in <code>settings/saasPayments</code>. Used when Restaurant Managers pay to renew subscriptions.</p>
+          </div>
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="font-bold block mb-1">Razorpay Key ID (Leave empty to hide Pay Now &amp; show Manual UPI only)</label>
+              <input id="spg-rzp-id" type="text" placeholder="rzp_live_... or rzp_test_..." class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+            </div>
+            <div>
+              <label class="font-bold block mb-1">Razorpay Key Secret</label>
+              <input id="spg-rzp-secret" type="password" placeholder="Optional server reference" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+            </div>
+            <div>
+              <label class="font-bold block mb-1">Super Admin UPI ID (Manual Payment)</label>
+              <input id="spg-upi" type="text" required placeholder="yourname@okicici" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="font-bold block mb-1">Merchant Display Name</label>
+                <input id="spg-merch" type="text" value="Annapurna SaaS Billing" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold block mb-1">Super Admin WhatsApp (91...)</label>
+                <input id="spg-wa" type="text" placeholder="919849000001" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-xs shadow">Save SaaS Payment Gateway</button>
+        </form>
+
+        <form id="global-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+          <h2 class="font-serif-display text-xl font-bold">🌐 Platform Defaults &amp; Backup</h2>
+          <div class="grid grid-cols-3 gap-2.5 items-end text-xs">
+            <div><label class="font-bold">Currency</label><input id="gl-curr" type="text" value="INR" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
+            <div><label class="font-bold">Default GST %</label><input id="gl-gst" type="number" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
+            <div><label class="font-bold">Theme Color</label><input id="gl-color" type="color" value="#0F3D2E" class="w-full h-9 mt-1 rounded" /></div>
+          </div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Save Platform Defaults</button>
+
+          <div class="pt-3 border-t border-warm space-y-2 text-xs">
+            <p class="font-bold text-muted-warm">SaaS Data Export (CSV / JSON)</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button type="button" data-exp="restaurants" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Restaurants CSV</button>
+              <button type="button" data-exp="subscriptionPayments" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Payments CSV</button>
+              <button type="button" data-exp="orders" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Orders CSV</button>
+              <button type="button" id="btn-export-json" class="col-span-2 sm:col-span-3 py-2 px-3 rounded-xl bg-brand-green text-white font-bold">⬇ Download Full Multi-Tenant JSON</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 4: FIREBASE CONFIG & USER ROLES -->
+      <section id="panel-firebase" class="sa-panel hidden space-y-5">
+        <div class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-serif-display text-xl font-bold">🔥 Firebase Config Setup (Zero-Code Connect)</h2>
+              <p class="text-xs text-muted-warm mt-0.5">console.firebase.google.com &gt; Create Project &gt; Build &gt; Firestore &gt; Web App &gt; Copy Config</p>
+            </div>
+            <span id="fb-status-pill" class="px-3 py-1 rounded-full text-xs font-extrabold"></span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-muted-warm">Option A: Paste Entire Firebase Config Snippet</label>
+              <textarea id="fb-snippet" rows="5" placeholder='const firebaseConfig = { apiKey: "...", ... };' class="w-full p-3 rounded-xl border border-warm bg-cream font-mono text-xs"></textarea>
+              <button id="btn-parse-snippet" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Auto-Fill Fields ↓</button>
+            </div>
+            <form id="fb-config-form" class="grid grid-cols-2 gap-2.5">
+              <input id="fc-apiKey" type="text" required placeholder="apiKey" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="fc-authDomain" type="text" required placeholder="authDomain" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="fc-projectId" type="text" required placeholder="projectId" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="fc-storageBucket" type="text" required placeholder="storageBucket" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="fc-messagingSenderId" type="text" required placeholder="messagingSenderId" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="fc-appId" type="text" required placeholder="appId" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
+              <div class="col-span-2 flex flex-wrap gap-2 pt-1">
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">Save &amp; Connect Firebase</button>
+                <button id="btn-seed-firestore" type="button" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">🌱 Seed Multi-Tenant Sample Data</button>
+                <button id="btn-clear-fb" type="button" class="px-4 py-2.5 rounded-xl bg-red-100 text-red-700 text-xs font-bold">Reset to Local Mode</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+          <h2 class="font-serif-display text-lg font-bold">🔐 Global SaaS User Roles</h2>
+          <form id="role-form" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end text-xs">
+            <select id="ur-rest" class="px-3 py-2 rounded-xl border border-warm bg-cream"><option value="*">All (* Super Admin)</option></select>
+            <input id="ur-name" type="text" required placeholder="Full Name" class="px-3 py-2 rounded-xl border border-warm bg-cream" />
+            <input id="ur-email" type="email" required placeholder="Email" class="px-3 py-2 rounded-xl border border-warm bg-cream" />
+            <input id="ur-pin" type="text" placeholder="PIN (4-6 digits)" class="px-3 py-2 rounded-xl border border-warm bg-cream" />
+            <select id="ur-role" class="px-3 py-2 rounded-xl border border-warm bg-cream">
+              <option value="super_admin">Super Admin (super_admin)</option>
+              <option value="superAdmin">Super Admin (superAdmin)</option>
+              <option value="manager">Manager</option>
+              <option value="kitchen">Kitchen</option>
+              <option value="counter">Counter</option>
+              <option value="waiter">Waiter</option>
+            </select>
+            <button type="submit" class="py-2 px-4 rounded-xl bg-brand-green text-white font-bold">Save User</button>
+          </form>
+          <div id="users-role-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <div class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-serif-display text-lg font-bold">🌐 Single Firebase Hosting &amp; Custom Domains (Auto SSL)</h2>
+              <p class="text-xs text-muted-warm mt-0.5">
+                <strong>One Firebase Project</strong> • One Firestore Database • One Auth • One Firebase Hosting site with automatic SSL certificates for all custom domains.
+              </p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Auto SSL Enabled</span>
+          </div>
+          <div class="bg-muted-warm border border-warm rounded-xl p-3 text-xs space-y-1">
+            <div class="font-bold text-main">Resolution Order on App Load: 1) Custom Domain match → 2) Subdomain (<code>{slug}.myqrorder.com</code>) → 3) Path fallback (<code>/r/{slug}</code>)</div>
+            <div class="text-muted-warm">Connect any restaurant custom domain under <strong>Firebase Console &gt; Hosting &gt; Add custom domain</strong> (auto SSL via Let's Encrypt), then save its domain below.</div>
+          </div>
+          <div class="border border-warm rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
+                  <th class="p-3">Restaurant</th>
+                  <th class="p-3">Subdomain &amp; /r/ Fallback</th>
+                  <th class="p-3">Custom Domain</th>
+                  <th class="p-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="domains-tbody" class="divide-y divide-warm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT RESTAURANT -->
+  <div id="rest-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-lg w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="rm-title" class="font-serif-display text-xl font-bold">Create New Restaurant</h3>
+        <button id="rm-close" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <form id="rest-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <input id="rf-id" type="hidden" />
+        <div class="sm:col-span-2">
+          <label class="font-bold">Restaurant Name</label>
+          <input id="rf-name" type="text" required placeholder="e.g. Spice Route Hyderabad" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Subdomain Slug ({slug}.myqrorder.com)</label>
+          <input id="rf-slug" type="text" required placeholder="e.g. spiceroute" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-mono" />
+          <div id="rf-slug-preview" class="text-[10px] text-muted-warm mt-0.5 truncate">https://slug.myqrorder.com • /r/slug</div>
+        </div>
+        <div>
+          <label class="font-bold">Custom Domain (Firebase Hosting + Auto SSL)</label>
+          <input id="rf-domain" type="text" placeholder="e.g. menu.spiceroute.in (optional)" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-mono" />
+        </div>
+        <div>
+          <label class="font-bold">City</label>
+          <input id="rf-city" type="text" required placeholder="e.g. Hyderabad" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Owner Name</label>
+          <input id="rf-owner" type="text" required placeholder="Owner Full Name" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Phone</label>
+          <input id="rf-phone" type="tel" required placeholder="+91 98490..." class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Owner / Manager Email</label>
+          <input id="rf-email" type="email" required placeholder="owner@restaurant.in" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div id="rf-pass-wrap">
+          <label class="font-bold">Manager Initial Password</label>
+          <input id="rf-pass" type="text" value="123456" placeholder="Min 4 chars" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Plan</label>
+          <select id="rf-plan" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream">
+            <option value="Trial">Trial</option>
+            <option value="Basic">Basic (₹1,499/mo)</option>
+            <option value="Pro">Pro (₹2,999/mo)</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold">Price / Month (₹)</label>
+          <input id="rf-price" type="number" value="0" min="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Status</label>
+          <select id="rf-status" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream">
+            <option value="trial">Trial</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+            <option value="expired">Expired</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-bold">Start Date</label>
+          <input id="rf-start" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div>
+          <label class="font-bold">Expiry Date</label>
+          <input id="rf-expiry" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+        </div>
+        <div class="sm:col-span-2 pt-2">
+          <button type="submit" class="w-full py-3 rounded-xl bg-brand-terracotta text-white font-extrabold text-sm shadow">Save Restaurant</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RENEW SUBSCRIPTION (30/90/365 DAYS) -->
+  <div id="renew-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif-display text-lg font-bold">🔄 Renew Subscription</h3>
+        <button id="rn-close" class="w-8 h-8 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <p id="rn-rest-name" class="text-sm font-bold text-brand-green"></p>
+      <p id="rn-cur-exp" class="text-xs text-muted-warm"></p>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-rn-days="30" class="py-3 rounded-xl bg-brand-green text-white font-bold text-xs">+30 Days</button>
+        <button data-rn-days="90" class="py-3 rounded-xl bg-indigo-600 text-white font-bold text-xs">+90 Days</button>
+        <button data-rn-days="365" class="py-3 rounded-xl bg-brand-terracotta text-white font-bold text-xs">+365 Days</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RESTAURANT PAYMENT HISTORY + MARK AS PAID + WHATSAPP REMINDER -->
+  <div id="payhist-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-warm flex items-center justify-between">
+        <div>
+          <h3 id="ph-title" class="font-serif-display text-lg font-bold">Payment History</h3>
+          <p id="ph-sub" class="text-xs text-muted-warm"></p>
+        </div>
+        <button id="ph-close" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Manual Mark as Paid Form -->
+        <form id="manual-pay-form" class="bg-muted-warm border border-warm rounded-2xl p-3.5 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold uppercase text-brand-green">✓ Record Manual Payment (Mark as Paid)</span>
+            <a id="ph-wa-btn" target="_blank" rel="noopener" href="#" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">💬 Send Payment Reminder on WhatsApp</a>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="font-bold">Amount (₹)</label>
+              <input id="mp-amt" type="number" min="1" required class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
+            </div>
+            <div>
+              <label class="font-bold">Method</label>
+              <select id="mp-method" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card">
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="Razorpay">Razorpay</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold">Extend Expiry</label>
+              <select id="mp-days" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card">
+                <option value="30">+30 Days</option>
+                <option value="90">+90 Days</option>
+                <option value="365">+365 Days</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold">Note / Ref</label>
+              <input id="mp-note" type="text" placeholder="UTR / Ref" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-terracotta text-white font-extrabold">Mark as Paid &amp; Extend Subscription</button>
+        </form>
+
+        <!-- Per-Restaurant Payment History Table -->
+        <div class="border border-warm rounded-2xl overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
+                <th class="p-2.5">Date</th>
+                <th class="p-2.5">Amount</th>
+                <th class="p-2.5">Method</th>
+                <th class="p-2.5">Extended</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5">Note</th>
+              </tr>
+            </thead>
+            <tbody id="ph-tbody" class="divide-y divide-warm"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SUPER ADMIN RESTAURANT BILLS / INVOICES INSPECTOR -->
+  <div id="sa-bills-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-warm flex items-center justify-between gap-3">
+        <div>
+          <h3 id="sa-bills-title" class="font-serif-display text-lg font-bold">🧾 Restaurant Bills &amp; Invoices</h3>
+          <p id="sa-bills-sub" class="text-xs text-muted-warm"></p>
+        </div>
+        <button id="sa-bills-close" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 space-y-3">
+          <input id="sa-bills-search" type="search" placeholder="Search Bill No, Table, Takeaway, Customer..." class="w-full px-3.5 py-2 rounded-xl border border-warm bg-cream text-xs" />
+          <div id="sa-bills-list" class="space-y-2 max-h-[62vh] overflow-y-auto pr-1"></div>
+        </div>
+        <div class="lg:col-span-6 space-y-3">
+          <div id="sa-bill-preview-wrap" class="border border-warm rounded-2xl p-3 bg-white text-black min-h-[260px]">
+            <div class="text-center text-xs text-gray-500 py-12">Select an invoice on the left to preview, download PDF, or reprint.</div>
+          </div>
+          <div id="sa-bill-actions" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-extrabold">
+            <button id="sa-bill-dl-pdf" type="button" class="py-2.5 rounded-xl bg-brand-green text-white">📄 PDF</button>
+            <button id="sa-bill-print-80" type="button" class="py-2.5 rounded-xl bg-slate-800 text-white">🖨️ 80mm</button>
+            <button id="sa-bill-print-58" type="button" class="py-2.5 rounded-xl bg-slate-600 text-white">🖨️ 58mm</button>
+            <button id="sa-bill-mark-paid" type="button" class="py-2.5 rounded-xl bg-emerald-600 text-white">✓ Mark Paid</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bill-print-area" class="hidden print:block"></div>
+
+  <script type="module">
+    import {
+      initBackend, isFirebaseActive, getSavedFirebaseConfig, saveFirebaseConfig, clearFirebaseConfig,
+      parseFirebaseConfigSnippet, seedSampleDataToFirestore, subscribeCollection, subscribeDoc,
+      setDocument, addDocument, updateDocument, deleteDocument, onAuthStateChangedListener,
+      createRestaurantTenant, startImpersonatingRestaurant, isSuperAdminRole,
+      getEffectiveRestaurantStatus, getTodayYYYYMMDD, addDaysYYYYMMDD, hashSecret,
+      SAAS_MAIN_DOMAIN, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant
+    } from '/firebase-config.js';
+    import {
+      applyThemeFromStorage, renderStaffAuthGate, handleLogout, showToast, downloadFile, toCsv, getSparkLimitWarningHtml, formatINR
+    } from '/app.js';
+    import { initPwaFeatures, canInstallPwa, promptInstallPwa } from '/pwa.js';
+    import { formatCouponBadge, normalizeCouponCode, getTodayStr } from '/coupons.js';
+    import {
+      normalizePaymentStatus, getPaymentStatusMeta, getOrderBillNo,
+      renderBillPreviewHtml, mountBillQrCodes, downloadBillPdf
+    } from '/billing.js';
+
+    initPwaFeatures({ mode: 'superAdmin', showSplash: true });
+    const saInstallBtn = document.getElementById('btn-sa-install-pwa');
+    const syncSaInstallBtn = () => {
+      if (saInstallBtn) saInstallBtn.classList.toggle('hidden', !canInstallPwa());
+    };
+    window.addEventListener('pwa-install-available', syncSaInstallBtn);
+    if (saInstallBtn) saInstallBtn.onclick = () => promptInstallPwa();
+    syncSaInstallBtn();
+
+    applyThemeFromStorage();
+    const allowed = ['super_admin', 'superAdmin', 'admin'];
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const state = {
+      user: null,
+      restaurants: [],
+      orders: [],
+      takeawayOrders: [],
+      subscriptionPayments: [],
+      coupons: [],
+      users: [],
+      saasPayments: { razorpayKeyId: '', razorpayKeySecret: '', upiId: 'superadmin@okicici', merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001' },
+      renewTargetId: null,
+      payHistTargetId: null,
+      billsTargetRestId: null,
+      billsPaymentSettings: {},
+      selectedBillOrder: null,
+      selectedBillKind: 'dinein',
+      unsubBillsPay: null
+    };
+
+    await initBackend();
+
+    onAuthStateChangedListener((user) => {
+      if (!user || !user.isActive || !allowed.includes(user.role)) {
+        document.getElementById('sa-app').classList.add('hidden');
+        document.getElementById('auth-gate').classList.remove('hidden');
+        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Super Admin Login', startSuperAdmin, { mode: 'superAdmin' });
+      } else {
+        startSuperAdmin(user);
+      }
+    });
+
+    document.getElementById('btn-logout').onclick = () => handleLogout();
+    document.getElementById('btn-reset-demo').onclick = async () => {
+      if (!confirm('Reset Demo Restaurant? This deletes all demo orders and re-seeds 20 menu items, T1–T10, 4 demo staff users, and 15 past orders.')) return;
+      const res = await resetDemoRestaurant();
+      showToast(`Demo Restaurant reset! (${res.items} dishes, ${res.orders} report orders)`, 'success');
+    };
+
+    // Tab switching
+    document.querySelectorAll('#sa-tabs button').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('#sa-tabs button').forEach(b => b.className = b === btn ? 'px-4 py-2 rounded-xl bg-brand-green text-white shrink-0' : 'px-4 py-2 rounded-xl bg-muted-warm shrink-0');
+        document.querySelectorAll('.sa-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.remove('hidden');
+      };
+    });
+
+    function startSuperAdmin(user) {
+      state.user = user;
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('sa-app').classList.remove('hidden');
+      document.getElementById('sa-user-label').textContent = `${user.name} (${user.email || 'Super Admin'}) • Full SaaS Access`;
+      document.getElementById('spark-meter-wrap').innerHTML = getSparkLimitWarningHtml();
+
+      const fbOn = isFirebaseActive();
+      const pill = document.getElementById('fb-status-pill');
+      pill.textContent = fbOn ? '● Connected to Firebase Firestore' : '● SaaS Local Sync Mode';
+      pill.className = fbOn ? 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800' : 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800';
+
+      const savedCfg = getSavedFirebaseConfig();
+      if (savedCfg) {
+        ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].forEach(k => {
+          document.getElementById(`fc-${k}`).value = savedCfg[k] || '';
+        });
+      }
+
+      subscribeCollection('restaurants', (l) => { state.restaurants = l; renderDashboard(); renderDomainsTable(); populateCityAndUserDropdowns(); renderSaCoupons(); });
+      subscribeCollection('orders', (l) => { state.orders = l; renderDashboard(); if (state.billsTargetRestId) renderSaBillsList(); });
+      subscribeCollection('takeawayOrders', (l) => { state.takeawayOrders = l; renderDashboard(); if (state.billsTargetRestId) renderSaBillsList(); });
+      subscribeCollection('subscriptionPayments', (l) => {
+        state.subscriptionPayments = l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderGlobalPayments();
+        if (state.payHistTargetId) renderRestPayHistory();
+      });
+      subscribeCollection('coupons', (l) => { state.coupons = l; renderSaCoupons(); });
+      subscribeCollection('users', (l) => { state.users = l; renderUsers(); });
+
+      subscribeDoc('settings', 'saasPayments', (pg) => {
+        if (!pg) return;
+        state.saasPayments = pg;
+        document.getElementById('spg-rzp-id').value = pg.razorpayKeyId || '';
+        document.getElementById('spg-rzp-secret').value = pg.razorpayKeySecret || '';
+        document.getElementById('spg-upi').value = pg.upiId || '';
+        document.getElementById('spg-merch').value = pg.merchantName || 'Annapurna SaaS Billing';
+        document.getElementById('spg-wa').value = pg.whatsapp || '';
+      });
+
+      subscribeDoc('settings', 'global', (g) => {
+        if (!g) return;
+        document.getElementById('gl-curr').value = g.defaultCurrency || 'INR';
+        document.getElementById('gl-gst').value = g.defaultGst ?? 5;
+        document.getElementById('gl-color').value = g.defaultThemeColor || '#0F3D2E';
+      });
+      resetSaCouponForm();
+    }
+
+    ['f-search', 'f-plan', 'f-status', 'f-city'].forEach(id => {
+      document.getElementById(id).oninput = () => renderDashboard();
+    });
+    document.getElementById('pay-filter-rest').onchange = () => renderGlobalPayments();
+    document.getElementById('sac-search').oninput = () => renderSaCoupons();
+    document.getElementById('sac-filter-rest').onchange = () => renderSaCoupons();
+
+    function populateCityAndUserDropdowns() {
+      const cities = Array.from(new Set(state.restaurants.map(r => r.city).filter(Boolean))).sort();
+      const citySel = document.getElementById('f-city');
+      const curCity = citySel.value;
+      citySel.innerHTML = `<option value="all">All Cities</option>` + cities.map(c => `<option value="${esc(c)}" ${c === curCity ? 'selected' : ''}>${esc(c)}</option>`).join('');
+
+      const urRest = document.getElementById('ur-rest');
+      urRest.innerHTML = `<option value="*">All (* Super Admin)</option>` + state.restaurants.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+
+      const pf = document.getElementById('pay-filter-rest');
+      const curPf = pf.value;
+      pf.innerHTML = `<option value="all">All Restaurants</option>` + state.restaurants.map(r => `<option value="${esc(r.id)}" ${r.id === curPf ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+
+      const cf = document.getElementById('sac-filter-rest');
+      if (cf) {
+        const curCf = cf.value;
+        cf.innerHTML = `<option value="all">All Scopes (Global + Restaurants)</option><option value="global" ${curCf === 'global' ? 'selected' : ''}>🌐 Global Only</option>` +
+          state.restaurants.map(r => `<option value="${esc(r.id)}" ${r.id === curCf ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      }
+    }
+
+    function getTodayOrdersCount(restId) {
+      const today = getTodayYYYYMMDD();
+      const isToday = (ts) => ts && new Date(ts).toISOString().slice(0, 10) === today;
+      const d = state.orders.filter(o => o.restaurantId === restId && isToday(o.createdAt)).length;
+      const t = state.takeawayOrders.filter(o => o.restaurantId === restId && isToday(o.createdAt)).length;
+      return d + t;
+    }
+
+    function renderDashboard() {
+      let activeCnt = 0, trialCnt = 0, expiredCnt = 0, mrr = 0;
+      state.restaurants.forEach(r => {
+        const eff = getEffectiveRestaurantStatus(r);
+        if (isDemoRestaurant(r)) return; // Exclude Demo restaurant from MRR & billing counts
+        if (eff === 'active') {
+          activeCnt++;
+          mrr += Number(r.pricePerMonth) || 0;
+        } else if (eff === 'trial') {
+          trialCnt++;
+        } else {
+          expiredCnt++;
+        }
+      });
+
+      document.getElementById('kpi-total').textContent = state.restaurants.length;
+      document.getElementById('kpi-active').textContent = activeCnt;
+      document.getElementById('kpi-trial').textContent = trialCnt;
+      document.getElementById('kpi-expired').textContent = expiredCnt;
+      document.getElementById('kpi-mrr').textContent = formatINR(mrr);
+
+      const q = document.getElementById('f-search').value.trim().toLowerCase();
+      const fPlan = document.getElementById('f-plan').value;
+      const fStatus = document.getElementById('f-status').value;
+      const fCity = document.getElementById('f-city').value;
+
+      const filtered = state.restaurants.filter(r => {
+        const eff = getEffectiveRestaurantStatus(r);
+        if (fPlan !== 'all' && (r.plan || 'Trial') !== fPlan) return false;
+        if (fStatus !== 'all' && eff !== fStatus) return false;
+        if (fCity !== 'all' && (r.city || '') !== fCity) return false;
+        if (q && !(`${r.name} ${r.city || ''} ${r.ownerName || ''} ${r.phone || ''} ${r.email || ''}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const badgeStyle = (eff) => {
+        if (eff === 'active') return 'bg-emerald-100 text-emerald-800';
+        if (eff === 'trial') return 'bg-indigo-100 text-indigo-800';
+        if (eff === 'paused') return 'bg-amber-100 text-amber-900';
+        return 'bg-red-100 text-red-800';
+      };
+
+      const tbody = document.getElementById('restaurants-tbody');
+      tbody.innerHTML = filtered.map(r => {
+        const eff = getEffectiveRestaurantStatus(r);
+        const ordToday = getTodayOrdersCount(r.id);
+        const isPaused = eff === 'paused';
+        const isDemo = isDemoRestaurant(r);
+        const waPhone = (r.phone || r.whatsapp || '').replace(/\D/g, '');
+        const waMsg = `Hi ${r.ownerName || r.name}, your ${r.plan || 'Monthly'} SaaS plan for ${r.name} (${formatINR(r.pricePerMonth || 0)}/mo) is ${eff === 'expired' ? 'expired' : `expiring on ${r.expiryDate}`}. Please pay via UPI (${state.saasPayments.upiId || 'superadmin@okicici'}) to renew your QR Menu & Table Ordering.`;
+        const waUrl = (!isDemo && waPhone) ? `https://wa.me/${waPhone.startsWith('91') ? waPhone : '91' + waPhone}?text=${encodeURIComponent(waMsg)}` : '#';
+
+        const slugVal = r.slug || slugify(r.name);
+        const pathLink = `/r/${encodeURIComponent(slugVal)}?table=T4`;
+        return `
+          <tr class="hover:bg-muted-warm/40 transition ${isDemo ? 'bg-amber-50/40' : ''}">
+            <td class="p-3.5">
+              <div class="font-bold text-sm">${esc(r.name)} ${isDemo ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-300 text-black text-[10px] font-extrabold">DEMO</span>' : ''}</div>
+              <div class="text-muted-warm">📍 ${esc(r.city || 'India')} • <code>${esc(r.id)}</code></div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
+                <span class="px-2 py-0.5 rounded bg-muted-warm font-mono font-bold">${esc(slugVal)}.${SAAS_MAIN_DOMAIN}</span>
+                <a href="${pathLink}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:underline">/r/${esc(slugVal)} ↗</a>
+                ${r.customDomain ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">🌐 ${esc(r.customDomain)}</span>` : ''}
+              </div>
+            </td>
+            <td class="p-3.5">
+              <div class="font-semibold">${esc(r.ownerName || 'Owner')}</div>
+              <div class="text-muted-warm">${esc(r.phone || '')}</div>
+            </td>
+            <td class="p-3.5">
+              <span class="px-2 py-0.5 rounded bg-muted-warm font-bold">${esc(r.plan || 'Trial')}</span>
+              <div class="font-extrabold text-brand-green mt-0.5">${isDemo ? 'Excluded (Demo)' : `${formatINR(r.pricePerMonth || 0)}/mo`}</div>
+            </td>
+            <td class="p-3.5">
+              <div>Start: ${esc(r.startDate || '-')}</div>
+              <div class="font-bold ${eff === 'expired' ? 'text-red-600' : ''}">Exp: ${isDemo ? 'NEVER' : esc(r.expiryDate || '-')}</div>
+            </td>
+            <td class="p-3.5">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${badgeStyle(eff)}">${eff}</span>
+            </td>
+            <td class="p-3.5 text-center">
+              <span class="inline-flex px-2.5 py-1 rounded-lg bg-muted-warm font-extrabold">${ordToday}</span>
+            </td>
+            <td class="p-3.5 text-right">
+              <div class="flex flex-wrap justify-end gap-1.5">
+                <button data-manage="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-brand-green text-white font-bold">Manage</button>
+                <button data-bills="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white font-bold">🧾 Bills</button>
+                ${isDemo ? `
+                  <button data-reset-row="1" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Reset Demo</button>
+                ` : `
+                  <button data-pause="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold">${isPaused ? 'Resume' : 'Pause'}</button>
+                  <button data-renew="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-100 text-indigo-800 font-bold">Renew</button>
+                  <button data-payhist="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold">Payments</button>
+                  <a href="${waUrl}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp</a>
+                  <button data-edit="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-muted-warm font-bold">Edit</button>
+                  <button data-del="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-700 font-bold">Delete</button>
+                `}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="7" class="p-8 text-center text-muted-warm">No restaurants match filter.</td></tr>`;
+
+      tbody.querySelectorAll('[data-reset-row]').forEach(b => b.onclick = () => document.getElementById('btn-reset-demo').click());
+      tbody.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => {
+        startImpersonatingRestaurant(b.dataset.manage);
+        window.location.href = `manager.html?impersonate=${encodeURIComponent(b.dataset.manage)}`;
+      });
+      tbody.querySelectorAll('[data-bills]').forEach(b => b.onclick = () => openSaBillsModal(b.dataset.bills));
+
+      tbody.querySelectorAll('[data-pause]').forEach(b => b.onclick = async () => {
+        const r = state.restaurants.find(x => x.id === b.dataset.pause);
+        if (!r) return;
+        const nextSt = r.status === 'paused' ? 'active' : 'paused';
+        await updateDocument('restaurants', r.id, { status: nextSt });
+        showToast(`${r.name} is now ${nextSt.toUpperCase()}`, 'info');
+      });
+
+      tbody.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => {
+        const r = state.restaurants.find(x => x.id === b.dataset.renew);
+        if (!r) return;
+        state.renewTargetId = r.id;
+        document.getElementById('rn-rest-name').textContent = r.name;
+        document.getElementById('rn-cur-exp').textContent = `Current Expiry: ${r.expiryDate || 'None'} • Status: ${getEffectiveRestaurantStatus(r).toUpperCase()}`;
+        document.getElementById('renew-modal').classList.remove('hidden');
+      });
+
+      tbody.querySelectorAll('[data-payhist]').forEach(b => b.onclick = () => openPayHistModal(b.dataset.payhist));
+      tbody.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEditModal(b.dataset.edit));
+      tbody.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+        const r = state.restaurants.find(x => x.id === b.dataset.del);
+        if (!r) return;
+        if (!confirm(`Delete "${r.name}"? This cannot be undone.`)) return;
+        await deleteDocument('restaurants', r.id);
+        showToast(`${r.name} deleted.`, 'info');
+      });
+    }
+
+    // Super Admin Cross-Tenant Bills Inspector (View / Download PDF / Print / Mark Paid)
+    function openSaBillsModal(restId) {
+      const r = state.restaurants.find(x => x.id === restId);
+      if (!r) return;
+      state.billsTargetRestId = restId;
+      state.selectedBillOrder = null;
+      state.billsPaymentSettings = {
+        upiId: r.upiId || '',
+        upiName: r.name || '',
+        paymentMode: 'dynamic',
+        showUPIQRonBill: true
+      };
+      if (state.unsubBillsPay) {
+        try { state.unsubBillsPay(); } catch (_) {}
+      }
+      state.unsubBillsPay = subscribeDoc('settings', `payments_${restId}`, (ps) => {
+        if (ps) {
+          state.billsPaymentSettings = ps;
+          if (state.selectedBillOrder) {
+            renderSaBillPreview(state.selectedBillOrder, state.selectedBillKind);
+          }
+        }
+      });
+
+      document.getElementById('sa-bills-title').textContent = `🧾 ${r.name} — All Bills & Invoices`;
+      document.getElementById('sa-bills-sub').textContent = `Tenant ID: ${r.id} • GSTIN: ${r.gstin || 'N/A'} • FSSAI: ${r.fssai || 'N/A'}`;
+      document.getElementById('sa-bills-search').value = '';
+      document.getElementById('sa-bill-preview-wrap').innerHTML = `<div class="text-center text-xs text-gray-500 py-12">Select an invoice on the left to preview, download PDF, or reprint.</div>`;
+      document.getElementById('sa-bill-actions').classList.add('hidden');
+      renderSaBillsList();
+      document.getElementById('sa-bills-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('sa-bills-close').onclick = () => {
+      state.billsTargetRestId = null;
+      state.selectedBillOrder = null;
+      if (state.unsubBillsPay) {
+        try { state.unsubBillsPay(); } catch (_) {}
+        state.unsubBillsPay = null;
+      }
+      document.getElementById('sa-bills-modal').classList.add('hidden');
+    };
+    document.getElementById('sa-bills-search').oninput = () => renderSaBillsList();
+
+    function renderSaBillsList() {
+      const restId = state.billsTargetRestId;
+      if (!restId) return;
+      const q = (document.getElementById('sa-bills-search')?.value || '').trim().toLowerCase();
+      const dineIn = state.orders.filter(o => o.restaurantId === restId).map(o => ({ order: o, kind: 'dinein' }));
+      const tk = state.takeawayOrders.filter(o => o.restaurantId === restId).map(o => ({ order: o, kind: 'takeaway' }));
+      const combined = [...dineIn, ...tk].sort((a, b) => (b.order.createdAt || 0) - (a.order.createdAt || 0));
+
+      const filtered = combined.filter(({ order }) => {
+        if (!q) return true;
+        const hay = `${getOrderBillNo(order)} ${order.kotNo || ''} ${order.tableNo || ''} ${order.orderId || ''} ${order.customerName || ''} ${order.customerPhone || order.phone || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      const listEl = document.getElementById('sa-bills-list');
+      listEl.innerHTML = filtered.map(({ order, kind }) => {
+        const billNo = getOrderBillNo(order);
+        const payMeta = getPaymentStatusMeta(order.paymentStatus);
+        const active = state.selectedBillOrder?.id === order.id;
+        return `
+          <button type="button" data-sa-pick-bill="${esc(order.id)}" data-sa-kind="${kind}" class="w-full text-left p-3 rounded-2xl border ${active ? 'border-brand-green bg-emerald-50/70' : 'border-warm bg-cream hover:bg-muted-warm/50'} transition text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono font-extrabold text-brand-green">${esc(billNo)} • ${kind === 'takeaway' ? `Takeaway ${esc(order.orderId || '')}` : `Table ${esc(order.tableNo || '-')}`}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${payMeta.badgeClass}">${esc(payMeta.label)}</span>
+            </div>
+            <div class="flex items-center justify-between text-muted-warm">
+              <span>${order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN') : '-'}${order.customerName ? ` • ${esc(order.customerName)}` : ''}</span>
+              <span class="font-extrabold text-main text-sm">${formatINR(order.total || 0)}</span>
+            </div>
+          </button>
+        `;
+      }).join('') || `<div class="p-6 text-center text-xs text-muted-warm border border-dashed border-warm rounded-2xl">No bills found for this restaurant.</div>`;
+
+      listEl.querySelectorAll('[data-sa-pick-bill]').forEach(btn => {
+        btn.onclick = () => {
+          const kind = btn.dataset.saKind;
+          const colList = kind === 'takeaway' ? state.takeawayOrders : state.orders;
+          const order = colList.find(o => o.id === btn.dataset.saPickBill);
+          if (!order) return;
+          state.selectedBillOrder = order;
+          state.selectedBillKind = kind;
+          renderSaBillsList();
+          renderSaBillPreview(order, kind);
+        };
+      });
+
+      if (!state.selectedBillOrder && filtered.length) {
+        state.selectedBillOrder = filtered[0].order;
+        state.selectedBillKind = filtered[0].kind;
+        renderSaBillPreview(filtered[0].order, filtered[0].kind);
+      }
+    }
+
+    function renderSaBillPreview(order, kind) {
+      const r = state.restaurants.find(x => x.id === state.billsTargetRestId);
+      if (!r || !order) return;
+      const meta = renderBillPreviewHtml({
+        order,
+        restaurant: r,
+        paymentSettings: state.billsPaymentSettings,
+        qrUidPrefix: `sa-bill-${order.id}`
+      });
+      document.getElementById('sa-bill-preview-wrap').innerHTML = meta.html;
+      mountBillQrCodes(meta);
+      document.getElementById('sa-bill-actions').classList.remove('hidden');
+
+      const stKey = normalizePaymentStatus(order.paymentStatus);
+      const markBtn = document.getElementById('sa-bill-mark-paid');
+      markBtn.classList.toggle('hidden', stKey === 'paid');
+    }
+
+    document.getElementById('sa-bill-dl-pdf').onclick = () => {
+      const r = state.restaurants.find(x => x.id === state.billsTargetRestId);
+      if (!r || !state.selectedBillOrder) return;
+      downloadBillPdf({
+        order: state.selectedBillOrder,
+        restaurant: r,
+        paymentSettings: state.billsPaymentSettings,
+        format: r.billFormat || 'a4'
+      });
+    };
+
+    function printSaThermal(widthMode) {
+      const r = state.restaurants.find(x => x.id === state.billsTargetRestId);
+      const o = state.selectedBillOrder;
+      if (!r || !o) return;
+      const printEl = document.getElementById('bill-print-area');
+      const meta = renderBillPreviewHtml({
+        order: o,
+        restaurant: r,
+        paymentSettings: state.billsPaymentSettings,
+        compact: true,
+        qrUidPrefix: `sa-print-${o.id}`
+      });
+      printEl.innerHTML = meta.html;
+      mountBillQrCodes(meta);
+      const cls = widthMode === 'thermal_58' ? 'printing-thermal-58' : 'printing-thermal-80';
+      document.body.classList.add('printing-bill', cls);
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => document.body.classList.remove('printing-bill', cls), 250);
+      }, 150);
+    }
+
+    document.getElementById('sa-bill-print-80').onclick = () => printSaThermal('thermal_80');
+    document.getElementById('sa-bill-print-58').onclick = () => printSaThermal('thermal_58');
+
+    document.getElementById('sa-bill-mark-paid').onclick = async () => {
+      const o = state.selectedBillOrder;
+      if (!o) return;
+      const col = state.selectedBillKind === 'takeaway' ? 'takeawayOrders' : 'orders';
+      await updateDocument(col, o.id, { paymentStatus: 'paid' });
+      state.selectedBillOrder = { ...o, paymentStatus: 'paid' };
+      renderSaBillsList();
+      renderSaBillPreview(state.selectedBillOrder, state.selectedBillKind);
+      showToast(`Bill ${getOrderBillNo(o)} marked PAID`, 'success');
+    };
+
+    function renderDomainsTable() {
+      const domBody = document.getElementById('domains-tbody');
+      if (!domBody) return;
+      domBody.innerHTML = state.restaurants.map(r => {
+        const slugVal = r.slug || slugify(r.name);
+        return `
+          <tr>
+            <td class="p-3 font-bold">${esc(r.name)}</td>
+            <td class="p-3 font-mono text-[11px]">${esc(slugVal)}.${SAAS_MAIN_DOMAIN} <span class="text-muted-warm">• /r/${esc(slugVal)}</span></td>
+            <td class="p-3">${r.customDomain ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono font-bold">🌐 ${esc(r.customDomain)}</span>` : '<span class="text-muted-warm">Not linked</span>'}</td>
+            <td class="p-3 text-right">
+              <button data-edit-domain="${esc(r.id)}" class="px-3 py-1.5 rounded-lg bg-brand-green text-white font-bold">${r.customDomain ? 'Edit Domain' : '+ Add Domain'}</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      domBody.querySelectorAll('[data-edit-domain]').forEach(b => {
+        b.onclick = () => {
+          openEditModal(b.dataset.editDomain);
+          setTimeout(() => document.getElementById('rf-domain')?.focus(), 50);
+        };
+      });
+    }
+
+    // Create / Edit Restaurant Modal
+    const planPrices = { Trial: 0, Basic: 1499, Pro: 2999 };
+    let slugManuallyEdited = false;
+    function refreshSlugPreview() {
+      const s = slugify(document.getElementById('rf-slug').value || document.getElementById('rf-name').value || 'slug');
+      document.getElementById('rf-slug-preview').textContent = `https://${s}.${SAAS_MAIN_DOMAIN} • /r/${s}`;
+    }
+    document.getElementById('rf-name').oninput = (e) => {
+      if (!document.getElementById('rf-id').value && !slugManuallyEdited) {
+        document.getElementById('rf-slug').value = slugify(e.target.value);
+      }
+      refreshSlugPreview();
+    };
+    document.getElementById('rf-slug').oninput = () => {
+      slugManuallyEdited = true;
+      refreshSlugPreview();
+    };
+    document.getElementById('rf-plan').onchange = (e) => {
+      if (!document.getElementById('rf-id').value) {
+        document.getElementById('rf-price').value = planPrices[e.target.value] ?? 1499;
+        document.getElementById('rf-status').value = e.target.value === 'Trial' ? 'trial' : 'active';
+        const today = getTodayYYYYMMDD();
+        document.getElementById('rf-expiry').value = addDaysYYYYMMDD(today, e.target.value === 'Trial' ? 14 : 30);
+      }
+    };
+
+    document.getElementById('btn-open-create').onclick = () => {
+      const today = getTodayYYYYMMDD();
+      slugManuallyEdited = false;
+      document.getElementById('rm-title').textContent = 'Create New Restaurant (Auto-Provisions Branch & 10 Tables)';
+      document.getElementById('rest-form').reset();
+      document.getElementById('rf-id').value = '';
+      document.getElementById('rf-slug').value = '';
+      document.getElementById('rf-domain').value = '';
+      document.getElementById('rf-pass-wrap').classList.remove('hidden');
+      document.getElementById('rf-plan').value = 'Trial';
+      document.getElementById('rf-price').value = 0;
+      document.getElementById('rf-status').value = 'trial';
+      document.getElementById('rf-start').value = today;
+      document.getElementById('rf-expiry').value = addDaysYYYYMMDD(today, 14);
+      refreshSlugPreview();
+      document.getElementById('rest-modal').classList.remove('hidden');
+    };
+
+    function openEditModal(id) {
+      const r = state.restaurants.find(x => x.id === id);
+      if (!r) return;
+      slugManuallyEdited = true;
+      document.getElementById('rm-title').textContent = `Edit ${r.name}`;
+      document.getElementById('rf-id').value = r.id;
+      document.getElementById('rf-name').value = r.name || '';
+      document.getElementById('rf-slug').value = r.slug || slugify(r.name);
+      document.getElementById('rf-domain').value = r.customDomain || '';
+      document.getElementById('rf-city').value = r.city || '';
+      document.getElementById('rf-owner').value = r.ownerName || '';
+      document.getElementById('rf-phone').value = r.phone || '';
+      document.getElementById('rf-email').value = r.email || '';
+      document.getElementById('rf-pass-wrap').classList.add('hidden');
+      document.getElementById('rf-plan').value = r.plan || 'Basic';
+      document.getElementById('rf-price').value = r.pricePerMonth ?? 1499;
+      document.getElementById('rf-status').value = r.status || 'active';
+      document.getElementById('rf-start').value = r.startDate || getTodayYYYYMMDD();
+      document.getElementById('rf-expiry').value = r.expiryDate || addDaysYYYYMMDD(getTodayYYYYMMDD(), 30);
+      refreshSlugPreview();
+      document.getElementById('rest-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('rm-close').onclick = () => document.getElementById('rest-modal').classList.add('hidden');
+
+    document.getElementById('rest-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('rf-id').value;
+      const cleanSlug = slugify(document.getElementById('rf-slug').value || document.getElementById('rf-name').value);
+      const cleanDomain = sanitizeDomain(document.getElementById('rf-domain').value);
+      const dupSlug = state.restaurants.find(r => r.id !== editId && String(r.slug || '').toLowerCase() === cleanSlug);
+      if (dupSlug) return showToast(`Slug "${cleanSlug}" is already used by ${dupSlug.name}`, 'error');
+      if (cleanDomain) {
+        const dupDom = state.restaurants.find(r => r.id !== editId && sanitizeDomain(r.customDomain) === cleanDomain);
+        if (dupDom) return showToast(`Custom domain "${cleanDomain}" is already used by ${dupDom.name}`, 'error');
+      }
+      const payload = {
+        name: document.getElementById('rf-name').value.trim(),
+        slug: cleanSlug,
+        customDomain: cleanDomain,
+        city: document.getElementById('rf-city').value.trim(),
+        ownerName: document.getElementById('rf-owner').value.trim(),
+        phone: document.getElementById('rf-phone').value.trim(),
+        email: document.getElementById('rf-email').value.trim().toLowerCase(),
+        plan: document.getElementById('rf-plan').value,
+        pricePerMonth: Number(document.getElementById('rf-price').value) || 0,
+        status: document.getElementById('rf-status').value,
+        startDate: document.getElementById('rf-start').value || getTodayYYYYMMDD(),
+        expiryDate: document.getElementById('rf-expiry').value || addDaysYYYYMMDD(getTodayYYYYMMDD(), 30)
+      };
+
+      if (editId) {
+        await updateDocument('restaurants', editId, payload);
+        showToast(`${payload.name} updated!`, 'success');
+      } else {
+        await createRestaurantTenant({
+          ...payload,
+          managerPassword: document.getElementById('rf-pass').value || '123456',
+          createdBy: state.user?.email || 'super_admin'
+        });
+        showToast(`${payload.name} created with Main Branch, T1–T10 & Manager account!`, 'success');
+      }
+      document.getElementById('rest-modal').classList.add('hidden');
+    };
+
+    // Renew Modal (+30 / +90 / +365 Days)
+    document.getElementById('rn-close').onclick = () => document.getElementById('renew-modal').classList.add('hidden');
+    document.querySelectorAll('[data-rn-days]').forEach(btn => {
+      btn.onclick = async () => {
+        const r = state.restaurants.find(x => x.id === state.renewTargetId);
+        if (!r) return;
+        const days = Number(btn.dataset.rnDays);
+        const today = getTodayYYYYMMDD();
+        const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
+        const newExp = addDaysYYYYMMDD(base, days);
+        await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active' });
+        document.getElementById('renew-modal').classList.add('hidden');
+        showToast(`${r.name} renewed +${days} days (until ${newExp})!`, 'success');
+      };
+    });
+
+    // Payment History + Mark as Paid + WhatsApp Reminder
+    function openPayHistModal(restId) {
+      const r = state.restaurants.find(x => x.id === restId);
+      if (!r) return;
+      state.payHistTargetId = restId;
+      document.getElementById('ph-title').textContent = `${r.name} — Payment History`;
+      document.getElementById('ph-sub').textContent = `Plan: ${r.plan || 'Trial'} (${formatINR(r.pricePerMonth || 0)}/mo) • Expiry: ${r.expiryDate || '-'}`;
+      document.getElementById('mp-amt').value = r.pricePerMonth || 1499;
+      document.getElementById('mp-note').value = '';
+
+      const waPhone = (r.phone || r.whatsapp || '').replace(/\D/g, '');
+      const waMsg = `Hi ${r.ownerName || r.name}, friendly reminder: Your subscription for ${r.name} (${r.plan} - ${formatINR(r.pricePerMonth || 0)}/mo) is ${getEffectiveRestaurantStatus(r) === 'expired' ? 'expired' : `expiring on ${r.expiryDate}`}. Pay via UPI: ${state.saasPayments.upiId || 'superadmin@okicici'} and share screenshot.`;
+      document.getElementById('ph-wa-btn').href = waPhone
+        ? `https://wa.me/${waPhone.startsWith('91') ? waPhone : '91' + waPhone}?text=${encodeURIComponent(waMsg)}`
+        : '#';
+
+      renderRestPayHistory();
+      document.getElementById('payhist-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('ph-close').onclick = () => {
+      state.payHistTargetId = null;
+      document.getElementById('payhist-modal').classList.add('hidden');
+    };
+
+    function renderRestPayHistory() {
+      const list = state.subscriptionPayments.filter(p => p.restaurantId === state.payHistTargetId);
+      document.getElementById('ph-tbody').innerHTML = list.map(p => `
+        <tr>
+          <td class="p-2.5">${esc(p.date)}</td>
+          <td class="p-2.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
+          <td class="p-2.5 font-bold">${esc(p.method)}</td>
+          <td class="p-2.5">+${Number(p.extendDays || 30)}d</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
+          <td class="p-2.5 text-muted-warm">${esc(p.note || '')}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="6" class="p-4 text-center text-muted-warm">No payments recorded yet for this restaurant.</td></tr>`;
+    }
+
+    document.getElementById('manual-pay-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = state.restaurants.find(x => x.id === state.payHistTargetId);
+      if (!r) return;
+      const amount = Number(document.getElementById('mp-amt').value) || 0;
+      const method = document.getElementById('mp-method').value;
+      const extendDays = Number(document.getElementById('mp-days').value) || 30;
+      const note = document.getElementById('mp-note').value.trim() || `Manual ${method} renewal`;
+      const today = getTodayYYYYMMDD();
+      const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
+      const newExp = addDaysYYYYMMDD(base, extendDays);
+
+      await addDocument('subscriptionPayments', {
+        restaurantId: r.id,
+        restaurantName: r.name,
+        date: today,
+        amount,
+        method,
+        status: 'paid',
+        extendDays,
+        note,
+        createdAt: Date.now()
+      });
+      await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active' });
+      document.getElementById('ph-sub').textContent = `Plan: ${r.plan || 'Basic'} • New Expiry: ${newExp}`;
+      e.target.reset();
+      document.getElementById('mp-amt').value = r.pricePerMonth || 1499;
+      showToast(`Marked PAID (${formatINR(amount)}) & extended to ${newExp}!`, 'success');
+    };
+
+    function renderGlobalPayments() {
+      const fRest = document.getElementById('pay-filter-rest').value;
+      const list = fRest === 'all'
+        ? state.subscriptionPayments
+        : state.subscriptionPayments.filter(p => p.restaurantId === fRest);
+
+      document.getElementById('sub-payments-tbody').innerHTML = list.map(p => `
+        <tr>
+          <td class="p-3.5">${esc(p.date)}</td>
+          <td class="p-3.5 font-bold">${esc(p.restaurantName || p.restaurantId)}</td>
+          <td class="p-3.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
+          <td class="p-3.5 font-bold">${esc(p.method)}</td>
+          <td class="p-3.5">+${Number(p.extendDays || 30)} days</td>
+          <td class="p-3.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
+          <td class="p-3.5 text-muted-warm">${esc(p.note || '')}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="7" class="p-6 text-center text-muted-warm">No subscription payments found.</td></tr>`;
+    }
+
+    // Global & Restaurant Coupons Directory + Moderation
+    function resetSaCouponForm() {
+      const f = document.getElementById('sa-coupon-form');
+      if (!f) return;
+      f.reset();
+      document.getElementById('sac-id').value = '';
+      document.getElementById('sac-form-title').textContent = '🌐 Create Global Coupon';
+      const today = getTodayStr();
+      document.getElementById('sac-from').value = today;
+      document.getElementById('sac-to').value = addDaysYYYYMMDD(today, 90);
+      document.getElementById('sac-val').value = 50;
+      document.getElementById('sac-min').value = 250;
+      document.getElementById('sac-max').value = 100;
+      document.getElementById('sac-limit').value = 1000;
+      document.getElementById('sac-per-cust').value = 1;
+      document.getElementById('sac-active').checked = true;
+    }
+    document.getElementById('sac-reset').onclick = resetSaCouponForm;
+
+    document.getElementById('sa-coupon-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('sac-id').value;
+      const code = normalizeCouponCode(document.getElementById('sac-code').value);
+      if (!code || code.length < 3) return showToast('Enter a valid coupon code (min 3 chars)', 'error');
+      const existing = editId ? state.coupons.find(c => c.id === editId) : null;
+      const payload = {
+        restaurantId: null,
+        code,
+        title: document.getElementById('sac-title').value.trim(),
+        discountType: document.getElementById('sac-type').value,
+        discountValue: Number(document.getElementById('sac-val').value) || 0,
+        minOrderAmount: Number(document.getElementById('sac-min').value) || 0,
+        maxDiscount: Number(document.getElementById('sac-max').value) || 0,
+        validFrom: document.getElementById('sac-from').value,
+        validTo: document.getElementById('sac-to').value,
+        usageLimit: Number(document.getElementById('sac-limit').value) || 0,
+        usedCount: existing ? (Number(existing.usedCount) || 0) : 0,
+        perCustomerLimit: Number(document.getElementById('sac-per-cust').value) || 0,
+        applicableItems: 'all',
+        isActive: document.getElementById('sac-active').checked,
+        blockedBySuperAdmin: false,
+        createdBy: 'super_admin',
+        updatedAt: Date.now()
+      };
+      if (editId) {
+        await updateDocument('coupons', editId, payload);
+        showToast(`Global coupon ${code} updated!`, 'success');
+      } else {
+        await addDocument('coupons', { ...payload, createdAt: Date.now() });
+        showToast(`Global coupon ${code} created for all restaurants!`, 'success');
+      }
+      resetSaCouponForm();
+    };
+
+    function renderSaCoupons() {
+      const tbody = document.getElementById('sa-coupons-tbody');
+      if (!tbody) return;
+      const q = (document.getElementById('sac-search')?.value || '').trim().toLowerCase();
+      const fRest = document.getElementById('sac-filter-rest')?.value || 'all';
+      const restMap = new Map(state.restaurants.map(r => [r.id, r.name]));
+
+      const filtered = state.coupons.filter(c => {
+        const isGlobal = !c.restaurantId;
+        if (fRest === 'global' && !isGlobal) return false;
+        if (fRest !== 'all' && fRest !== 'global' && c.restaurantId !== fRest) return false;
+        const rName = isGlobal ? 'Global' : (restMap.get(c.restaurantId) || c.restaurantId);
+        if (q && !(`${c.code || ''} ${c.title || ''} ${rName}`).toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      tbody.innerHTML = filtered.map(c => {
+        const isGlobal = !c.restaurantId;
+        const blocked = !!c.blockedBySuperAdmin;
+        const active = c.isActive !== false && !blocked;
+        const rName = isGlobal ? '🌐 GLOBAL (All Restaurants)' : (restMap.get(c.restaurantId) || c.restaurantId);
+        return `
+          <tr class="${blocked ? 'bg-red-50/50' : ''}">
+            <td class="p-3">
+              <div class="font-mono font-extrabold text-brand-green">${esc(c.code)}</div>
+              <div class="font-semibold">${esc(c.title || '')}</div>
+            </td>
+            <td class="p-3 font-bold">${isGlobal ? '<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">🌐 GLOBAL</span>' : esc(rName)}</td>
+            <td class="p-3">
+              <div class="font-extrabold text-brand-terracotta">${esc(formatCouponBadge(c))}</div>
+              <div class="text-[11px] text-muted-warm">Min ${formatINR(c.minOrderAmount || 0)} • ${esc(c.validFrom || '-')}→${esc(c.validTo || '-')}</div>
+            </td>
+            <td class="p-3 text-center font-extrabold">${Number(c.usedCount) || 0}/${Number(c.usageLimit) || '∞'}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${blocked ? 'bg-red-100 text-red-700' : active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}">
+                ${blocked ? 'BLOCKED' : active ? 'ACTIVE' : 'PAUSED'}
+              </span>
+            </td>
+            <td class="p-3 text-right">
+              <div class="flex flex-wrap justify-end gap-1">
+                ${isGlobal ? `<button data-sac-edit="${esc(c.id)}" class="px-2 py-1 rounded bg-muted-warm font-bold">Edit</button>` : ''}
+                <button data-sac-blk="${esc(c.id)}" class="px-2 py-1 rounded font-bold ${blocked ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}">
+                  ${blocked ? 'Unblock' : 'Block'}
+                </button>
+                <button data-sac-del="${esc(c.id)}" class="px-2 py-1 rounded bg-red-100 text-red-700 font-bold">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="6" class="p-6 text-center text-muted-warm">No coupons match your filter.</td></tr>`;
+
+      tbody.querySelectorAll('[data-sac-blk]').forEach(b => b.onclick = async () => {
+        const c = state.coupons.find(x => x.id === b.dataset.sacBlk);
+        if (!c) return;
+        const nextBlock = !c.blockedBySuperAdmin;
+        await updateDocument('coupons', c.id, {
+          blockedBySuperAdmin: nextBlock,
+          isActive: nextBlock ? false : true
+        });
+        showToast(`${c.code} ${nextBlock ? 'BLOCKED' : 'UNBLOCKED'}!`, 'info');
+      });
+
+      tbody.querySelectorAll('[data-sac-del]').forEach(b => b.onclick = async () => {
+        const c = state.coupons.find(x => x.id === b.dataset.sacDel);
+        if (!c) return;
+        if (!confirm(`Delete coupon "${c.code}"?`)) return;
+        await deleteDocument('coupons', c.id);
+        showToast(`Deleted coupon ${c.code}`, 'info');
+      });
+
+      tbody.querySelectorAll('[data-sac-edit]').forEach(b => b.onclick = () => {
+        const c = state.coupons.find(x => x.id === b.dataset.sacEdit);
+        if (!c || c.restaurantId) return;
+        document.getElementById('sac-id').value = c.id;
+        document.getElementById('sac-form-title').textContent = `Edit Global Coupon ${c.code}`;
+        document.getElementById('sac-code').value = c.code || '';
+        document.getElementById('sac-title').value = c.title || '';
+        document.getElementById('sac-type').value = c.discountType || 'flat';
+        document.getElementById('sac-val').value = c.discountValue ?? 0;
+        document.getElementById('sac-min').value = c.minOrderAmount ?? 0;
+        document.getElementById('sac-max').value = c.maxDiscount ?? 0;
+        document.getElementById('sac-from').value = c.validFrom || getTodayStr();
+        document.getElementById('sac-to').value = c.validTo || addDaysYYYYMMDD(getTodayStr(), 90);
+        document.getElementById('sac-limit').value = c.usageLimit ?? 0;
+        document.getElementById('sac-per-cust').value = c.perCustomerLimit ?? 0;
+        document.getElementById('sac-active').checked = c.isActive !== false && !c.blockedBySuperAdmin;
+      });
+    }
+
+    // SaaS Payment Gateway Settings
+    document.getElementById('saas-pg-form').onsubmit = async (e) => {
+      e.preventDefault();
+      await setDocument('settings', 'saasPayments', {
+        razorpayKeyId: document.getElementById('spg-rzp-id').value.trim(),
+        razorpayKeySecret: document.getElementById('spg-rzp-secret').value.trim(),
+        upiId: document.getElementById('spg-upi').value.trim(),
+        merchantName: document.getElementById('spg-merch').value.trim() || 'Annapurna SaaS Billing',
+        whatsapp: document.getElementById('spg-wa').value.trim()
+      }, true);
+      showToast('SaaS Payment Gateway saved!', 'success');
+    };
+
+    // Global Defaults + Exports
+    document.getElementById('global-form').onsubmit = async (e) => {
+      e.preventDefault();
+      await setDocument('settings', 'global', {
+        defaultCurrency: document.getElementById('gl-curr').value.trim() || 'INR',
+        defaultGst: Number(document.getElementById('gl-gst').value) || 5,
+        defaultThemeColor: document.getElementById('gl-color').value
+      }, true);
+      showToast('Platform defaults saved!', 'success');
+    };
+
+    document.querySelectorAll('[data-exp]').forEach(b => {
+      b.onclick = () => {
+        const col = b.dataset.exp;
+        downloadFile(`${col}_saas_backup.csv`, toCsv(state[col] || []), 'text/csv');
+      };
+    });
+    document.getElementById('btn-export-json').onclick = () => {
+      downloadFile(`saas_full_backup_${getTodayYYYYMMDD()}.json`, JSON.stringify(state, null, 2));
+    };
+
+    // Firebase Config Handlers
+    document.getElementById('btn-parse-snippet').onclick = () => {
+      const parsed = parseFirebaseConfigSnippet(document.getElementById('fb-snippet').value);
+      if (!parsed) return showToast('Could not find apiKey & projectId in snippet', 'error');
+      ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].forEach(k => {
+        if (parsed[k]) document.getElementById(`fc-${k}`).value = parsed[k];
+      });
+      showToast('Config fields auto-filled!', 'success');
+    };
+
+    document.getElementById('fb-config-form').onsubmit = (e) => {
+      e.preventDefault();
+      const cfg = {};
+      ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].forEach(k => {
+        cfg[k] = document.getElementById(`fc-${k}`).value.trim();
+      });
+      saveFirebaseConfig(cfg);
+      showToast('Firebase Config saved! Reloading...', 'success');
+      setTimeout(() => location.reload(), 600);
+    };
+
+    document.getElementById('btn-clear-fb').onclick = () => { clearFirebaseConfig(); location.reload(); };
+    document.getElementById('btn-seed-firestore').onclick = async () => {
+      const res = await seedSampleDataToFirestore();
+      showToast(`Seeded multi-tenant dataset (${res.count} dishes across tenants)!`, 'success');
+    };
+
+    // Global User Roles
+    document.getElementById('role-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const role = document.getElementById('ur-role').value;
+      const rId = isSuperAdminRole(role) ? '*' : document.getElementById('ur-rest').value;
+      await addDocument('users', {
+        restaurantId: rId,
+        branchId: '*',
+        name: document.getElementById('ur-name').value.trim(),
+        email: document.getElementById('ur-email').value.trim().toLowerCase(),
+        pin: document.getElementById('ur-pin').value.trim() || '1234',
+        role,
+        isActive: true
+      });
+      e.target.reset();
+      showToast('User role saved!', 'success');
+    };
+
+    function renderUsers() {
+      const wrap = document.getElementById('users-role-list');
+      wrap.innerHTML = state.users.map(u => {
+        const rName = u.restaurantId === '*' ? 'All Tenants' : (state.restaurants.find(r => r.id === u.restaurantId)?.name || u.restaurantId);
+        return `
+          <div class="p-3 rounded-xl border border-warm bg-cream text-xs space-y-1">
+            <div class="font-bold text-sm">${esc(u.name)}</div>
+            <div class="text-muted-warm truncate">${esc(u.email || u.phone || '')}</div>
+            <div class="text-[11px] text-muted-warm truncate">🏢 ${esc(rName)} ${u.pin ? `• PIN: ****` : ''}</div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="px-2 py-0.5 rounded bg-brand-green text-white font-bold uppercase">${esc(u.role)}</span>
+              <button data-utog="${esc(u.id)}" class="underline font-bold">${u.isActive !== false ? 'Deactivate' : 'Activate'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      wrap.querySelectorAll('[data-utog]').forEach(b => b.onclick = () => {
+        const u = state.users.find(x => x.id === b.dataset.utog);
+        updateDocument('users', u.id, { isActive: u.isActive === false });
+      });
+    }
+  </script>
+</body>
+</html>

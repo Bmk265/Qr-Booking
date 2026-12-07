@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyQRorder Admin" />
+  <title>Live SaaS Handbook — MyQRorder Admin</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen">
+  <div id="auth-gate"></div>
+
+  <div id="hb-app" class="hidden min-h-screen flex flex-col">
+    <header class="bg-brand-green text-white px-4 py-3.5 shadow-md">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-serif-display text-lg sm:text-xl font-bold">📖 Live SaaS Operations Handbook</h1>
+            <span id="hb-version-pill" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-black text-[11px] font-extrabold">v2.0</span>
+          </div>
+          <p id="hb-meta-lbl" class="text-xs text-emerald-100 mt-0.5">Firestore: handbook/main • Last Updated: -</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button id="btn-hb-pdf" class="px-3.5 py-2 rounded-xl bg-brand-terracotta text-white font-extrabold shadow">⬇️ Download Handbook as PDF</button>
+          <a href="/super-admin" class="px-3.5 py-2 rounded-xl bg-white/15 font-bold hover:bg-white/25">← Back to Super Admin</a>
+          <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 font-bold">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto p-4 space-y-5">
+      <!-- Mode Toggle + Version Bar -->
+      <section class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <button id="mode-read-btn" class="px-4 py-2 rounded-xl bg-brand-green text-white">📖 Reader Mode</button>
+          <button id="mode-edit-btn" class="px-4 py-2 rounded-xl bg-muted-warm text-main">✏️ Edit Handbook</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <div>
+            <span class="text-muted-warm font-bold">Version:</span>
+            <span id="hb-ver-display" class="font-extrabold text-brand-green">v2.0</span>
+          </div>
+          <div>
+            <span class="text-muted-warm font-bold">Last Updated:</span>
+            <span id="hb-updated-display" class="font-extrabold text-main">-</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section Jump Pills -->
+      <nav id="hb-sec-nav" class="flex gap-2 overflow-x-auto no-scrollbar text-xs font-bold pb-1"></nav>
+
+      <!-- READER MODE -->
+      <section id="hb-reader-view" class="grid grid-cols-1 gap-4"></section>
+
+      <!-- EDIT & SAVE MODE -->
+      <form id="hb-edit-form" class="hidden space-y-4">
+        <div class="bg-card border border-warm rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end text-xs">
+          <div>
+            <label class="font-bold block mb-1">Handbook Version</label>
+            <input id="ed-version" type="text" required placeholder="e.g. v2.1" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream font-bold" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">Last Updated Date (Auto-stamped on Save)</label>
+            <input id="ed-last-updated" type="text" readonly class="w-full px-3 py-2 rounded-xl border border-warm bg-muted-warm font-mono" />
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-green text-white font-extrabold shadow">💾 Save Handbook</button>
+            <button id="btn-hb-reset-default" type="button" class="py-2.5 px-3 rounded-xl bg-muted-warm font-bold">Restore Template</button>
+          </div>
+        </div>
+
+        <div id="hb-edit-fields" class="space-y-4"></div>
+
+        <div class="flex justify-end">
+          <button type="submit" class="px-6 py-3 rounded-xl bg-brand-terracotta text-white font-extrabold text-sm shadow">💾 Save Changes to Firestore (handbook/main)</button>
+        </div>
+      </form>
+    </main>
+  </div>
+
+  <script type="module">
+    import {
+      initBackend, subscribeDoc, setDocument, onAuthStateChangedListener,
+      buildDefaultHandbookDoc, getTodayYYYYMMDD
+    } from '/firebase-config.js';
+    import { applyThemeFromStorage, renderStaffAuthGate, handleLogout, showToast } from '/app.js';
+    import { initPwaFeatures } from '/pwa.js';
+
+    initPwaFeatures({ mode: 'superAdmin', showSplash: false });
+
+    applyThemeFromStorage();
+    const allowed = ['super_admin', 'superAdmin', 'admin'];
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const SECTIONS = [
+      { key: 'deploymentGuide', title: '🚀 Deployment Guide', desc: 'Single Firebase project setup, hosting rules, wildcard subdomains, & custom domain Auto-SSL.' },
+      { key: 'superAdminGuide', title: '🛡️ Super Admin Guide', desc: 'Tenant onboarding, impersonation, subscription renewals, Razorpay/UPI billing & Demo reset.' },
+      { key: 'managerGuide', title: '📊 Manager Guide', desc: 'Branch switching, menu/specials, 12 QR Card templates, 10 Homepage themes, takeaway & reservations.' },
+      { key: 'marketingGuide', title: '📣 Marketing Guide', desc: 'Poster Studio launches, WhatsApp growth loops, table standouts & Google Review conversion.' },
+      { key: 'projectDecisions', title: '🏗️ Project Decisions', desc: 'Single-database multi-tenancy, strict domain/subdomain/path resolution & Spark quota discipline.' }
+    ];
+
+    const state = {
+      user: null,
+      mode: 'read',
+      handbook: buildDefaultHandbookDoc(),
+      activeSec: 'all'
+    };
+
+    await initBackend();
+
+    onAuthStateChangedListener((user) => {
+      if (!user || !user.isActive || !allowed.includes(user.role)) {
+        document.getElementById('hb-app').classList.add('hidden');
+        document.getElementById('auth-gate').classList.remove('hidden');
+        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Super Admin Handbook Login', startHandbook, { mode: 'superAdmin' });
+      } else {
+        startHandbook(user);
+      }
+    });
+
+    document.getElementById('btn-logout').onclick = () => handleLogout();
+
+    function startHandbook(user) {
+      state.user = user;
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('hb-app').classList.remove('hidden');
+
+      subscribeDoc('handbook', 'main', (doc) => {
+        const def = buildDefaultHandbookDoc();
+        state.handbook = doc ? { ...def, ...doc } : def;
+        renderHandbook();
+      });
+    }
+
+    function setMode(nextMode) {
+      state.mode = nextMode;
+      const isEdit = nextMode === 'edit';
+      document.getElementById('mode-read-btn').className = !isEdit ? 'px-4 py-2 rounded-xl bg-brand-green text-white' : 'px-4 py-2 rounded-xl bg-muted-warm text-main';
+      document.getElementById('mode-edit-btn').className = isEdit ? 'px-4 py-2 rounded-xl bg-brand-green text-white' : 'px-4 py-2 rounded-xl bg-muted-warm text-main';
+      document.getElementById('hb-reader-view').classList.toggle('hidden', isEdit);
+      document.getElementById('hb-edit-form').classList.toggle('hidden', !isEdit);
+      if (isEdit) fillEditForm();
+    }
+
+    document.getElementById('mode-read-btn').onclick = () => setMode('read');
+    document.getElementById('mode-edit-btn').onclick = () => setMode('edit');
+
+    function renderSectionNav() {
+      const nav = document.getElementById('hb-sec-nav');
+      const items = [{ key: 'all', title: '📚 All Chapters' }, ...SECTIONS];
+      nav.innerHTML = items.map(s => `
+        <button type="button" data-sec="${esc(s.key)}"
+          class="px-3.5 py-2 rounded-full shrink-0 transition ${state.activeSec === s.key ? 'bg-brand-terracotta text-white shadow' : 'bg-card border border-warm text-main'}">
+          ${esc(s.title)}
+        </button>
+      `).join('');
+      nav.querySelectorAll('button').forEach(b => {
+        b.onclick = () => {
+          state.activeSec = b.dataset.sec;
+          renderHandbook();
+        };
+      });
+    }
+
+    function formatParagraphs(text) {
+      return String(text || '')
+        .split(/\n{2,}/)
+        .filter(Boolean)
+        .map(p => `<p class="text-sm leading-relaxed text-main whitespace-pre-line">${esc(p)}</p>`)
+        .join('');
+    }
+
+    function renderHandbook() {
+      const hb = state.handbook;
+      const ver = hb.version || 'v2.0';
+      const lastUp = hb.lastUpdated || getTodayYYYYMMDD();
+      document.getElementById('hb-version-pill').textContent = ver;
+      document.getElementById('hb-ver-display').textContent = ver;
+      document.getElementById('hb-updated-display').textContent = lastUp;
+      document.getElementById('hb-meta-lbl').textContent = `Firestore: handbook/main • Version ${ver} • Last Updated: ${lastUp}`;
+
+      renderSectionNav();
+
+      const visibleSections = state.activeSec === 'all' ? SECTIONS : SECTIONS.filter(s => s.key === state.activeSec);
+      const reader = document.getElementById('hb-reader-view');
+      reader.innerHTML = visibleSections.map(s => `
+        <article class="bg-card border border-warm rounded-3xl p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-warm">
+            <div>
+              <h2 class="font-serif-display text-xl font-bold text-brand-green">${esc(s.title)}</h2>
+              <p class="text-xs text-muted-warm mt-0.5">${esc(s.desc)}</p>
+            </div>
+            <button type="button" data-quick-edit="${esc(s.key)}" class="px-3 py-1.5 rounded-lg bg-muted-warm text-xs font-bold hover:bg-amber-100">✏️ Edit</button>
+          </div>
+          <div class="space-y-2.5">
+            ${formatParagraphs(hb[s.key] || '')}
+          </div>
+        </article>
+      `).join('');
+
+      reader.querySelectorAll('[data-quick-edit]').forEach(b => {
+        b.onclick = () => {
+          state.activeSec = b.dataset.quickEdit;
+          setMode('edit');
+          fillEditForm();
+        };
+      });
+
+      if (state.mode === 'edit') fillEditForm();
+    }
+
+    function fillEditForm() {
+      const hb = state.handbook;
+      document.getElementById('ed-version').value = hb.version || 'v2.0';
+      document.getElementById('ed-last-updated').value = hb.lastUpdated || getTodayYYYYMMDD();
+      const visibleSections = state.activeSec === 'all' ? SECTIONS : SECTIONS.filter(s => s.key === state.activeSec);
+      const fieldsWrap = document.getElementById('hb-edit-fields');
+      fieldsWrap.innerHTML = visibleSections.map(s => `
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-2 shadow-sm">
+          <div class="flex items-center justify-between">
+            <label for="ed-${esc(s.key)}" class="font-serif-display text-base font-bold text-brand-green">${esc(s.title)}</label>
+            <span class="text-[11px] text-muted-warm">${esc(s.key)}</span>
+          </div>
+          <textarea id="ed-${esc(s.key)}" rows="7" class="w-full p-3 rounded-xl border border-warm bg-cream text-xs sm:text-sm leading-relaxed font-sans">${esc(hb[s.key] || '')}</textarea>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-hb-reset-default').onclick = () => {
+      if (!confirm('Load the default SaaS Handbook template into the editor? (Click Save to persist)')) return;
+      state.handbook = buildDefaultHandbookDoc();
+      fillEditForm();
+      showToast('Default template loaded into editor.', 'info');
+    };
+
+    document.getElementById('hb-edit-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const today = getTodayYYYYMMDD();
+      const nextDoc = {
+        ...state.handbook,
+        id: 'main',
+        version: document.getElementById('ed-version').value.trim() || 'v2.0',
+        lastUpdated: today,
+        updatedAt: Date.now(),
+        updatedBy: state.user?.email || 'super_admin'
+      };
+      for (const s of SECTIONS) {
+        const el = document.getElementById(`ed-${s.key}`);
+        if (el) nextDoc[s.key] = el.value.trim();
+      }
+      await setDocument('handbook', 'main', nextDoc, true);
+      state.handbook = nextDoc;
+      setMode('read');
+      renderHandbook();
+      showToast(`Handbook ${nextDoc.version} saved to Firestore!`, 'success');
+    };
+
+    // PDF Generator for Live Handbook
+    document.getElementById('btn-hb-pdf').onclick = () => {
+      const jsPDFCtor = window.jspdf?.jsPDF;
+      if (!jsPDFCtor) return showToast('PDF library still loading — retry in a moment', 'error');
+
+      const doc = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 16;
+      const contentW = pageW - margin * 2;
+      const hb = state.handbook;
+      const ver = hb.version || 'v2.0';
+      const lastUp = hb.lastUpdated || getTodayYYYYMMDD();
+
+      // Header Banner
+      doc.setFillColor(15, 61, 46);
+      doc.rect(0, 0, pageW, 38, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.text('MyQRorder SaaS — Live Operations Handbook', margin, 17);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text(`Version: ${ver}   |   Last Updated: ${lastUp}   |   Collection: handbook/main`, margin, 27);
+
+      let y = 48;
+      const ensureSpace = (needed = 12) => {
+        if (y + needed > pageH - 18) {
+          doc.addPage();
+          y = 20;
+        }
+      };
+
+      const cleanForPdf = (str) => String(str || '').replace(/[^\x20-\x7E\n\r\t]/g, '');
+
+      for (const sec of SECTIONS) {
+        ensureSpace(22);
+        doc.setFillColor(245, 236, 225);
+        doc.roundedRect(margin, y - 5, contentW, 10, 2, 2, 'F');
+        doc.setTextColor(15, 61, 46);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text(cleanForPdf(sec.title), margin + 3, y + 2);
+        y += 11;
+
+        doc.setTextColor(35, 35, 32);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        const lines = doc.splitTextToSize(cleanForPdf(hb[sec.key] || 'No content added yet.'), contentW);
+        for (const line of lines) {
+          ensureSpace(7);
+          doc.text(line, margin, y);
+          y += 5.4;
+        }
+        y += 6;
+      }
+
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8.5);
+        doc.setTextColor(120, 120, 120);
+        doc.text(`MyQRorder.com SaaS Handbook (${ver})`, margin, pageH - 9);
+        doc.text(`Page ${i} of ${totalPages}`, pageW - margin, pageH - 9, { align: 'right' });
+      }
+
+      doc.save(`MyQRorder-Handbook-${ver}.pdf`);
+      showToast('Handbook PDF downloaded!', 'success');
+    };
+  </script>
+</body>
+</html>

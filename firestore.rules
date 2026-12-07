@@ -17,107 +17,208 @@ service cloud.firestore {
         && staffDoc().data.role in roles;
     }
 
+    function isSuperAdmin() {
+      return hasRole(['super_admin', 'superAdmin', 'admin']);
+    }
+
+    function isStaffAccount() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function belongsToRestaurant(restId) {
+      return isSuperAdmin()
+        || (isStaffAccount() && staffDoc().data.restaurantId == restId);
+    }
+
+    function canReadTenant(restId) {
+      return isSuperAdmin()
+        || !isStaffAccount()
+        || staffDoc().data.restaurantId == restId;
+    }
+
     function isStaff() {
-      return hasRole(['admin', 'manager', 'kitchen', 'counter']);
+      return hasRole(['super_admin', 'superAdmin', 'admin', 'manager', 'kitchen', 'counter', 'waiter']);
     }
 
     function isManagerOrAdmin() {
-      return hasRole(['admin', 'manager']);
+      return hasRole(['super_admin', 'superAdmin', 'admin', 'manager']);
     }
 
-    // Public Menu & Restaurant Info (Read-Only for Public)
+    // Restaurants (Single-Project Multi-Tenant Root)
     match /restaurants/{restaurantId} {
       allow read: if true;
-      allow create, update, delete: if isManagerOrAdmin();
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        || (hasRole(['manager']) && belongsToRestaurant(restaurantId))
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['billCounter'])
+          && request.resource.data.billCounter is number
+          && request.resource.data.billCounter > 0
+        );
+    }
+
+    // Branches (Scoped to restaurantId)
+    match /branches/{id} {
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create, update: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(request.resource.data.restaurantId));
+      allow delete: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(resource.data.restaurantId));
+    }
+
+    // Subscription Payments Ledger
+    match /subscriptionPayments/{id} {
+      allow read: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(resource.data.restaurantId));
+      allow create: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(request.resource.data.restaurantId));
+      allow update, delete: if isSuperAdmin();
     }
 
     match /categories/{id} {
-      allow read: if true;
-      allow write: if isManagerOrAdmin();
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create: if isManagerOrAdmin() && belongsToRestaurant(request.resource.data.restaurantId);
+      allow update: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId) && belongsToRestaurant(request.resource.data.restaurantId);
+      allow delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
     }
 
     match /menuItems/{id} {
-      allow read: if true;
-      allow update: if isStaff(); // Kitchen can toggle Sold Out
-      allow create, delete: if isManagerOrAdmin();
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow update: if isStaff() && belongsToRestaurant(resource.data.restaurantId) && belongsToRestaurant(request.resource.data.restaurantId);
+      allow create: if isManagerOrAdmin() && belongsToRestaurant(request.resource.data.restaurantId);
+      allow delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
     }
 
     match /tables/{id} {
-      allow read: if true;
-      // Customers can update table status only to occupied / needs_help / bill_requested when ordering or calling waiter
-      allow update: if isStaff() || (
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow update: if (isStaff() && belongsToRestaurant(resource.data.restaurantId)) || (
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'currentOrderId'])
         && request.resource.data.status in ['occupied', 'needs_help', 'bill_requested']
       );
-      allow create, delete: if isManagerOrAdmin();
+      allow create: if isManagerOrAdmin() && belongsToRestaurant(request.resource.data.restaurantId);
+      allow delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
     }
 
-    // Shared Table Cart merged by tableNo
+    // Shared Table Cart merged by restaurantId + branchId + tableNo
     match /tableCarts/{cartId} {
-      allow read, create, update: if true;
-      allow delete: if isStaff();
+      allow read: if !('restaurantId' in resource.data) || canReadTenant(resource.data.restaurantId);
+      allow create, update: if request.resource.data.restaurantId is string;
+      allow delete: if isStaff() && (!('restaurantId' in resource.data) || belongsToRestaurant(resource.data.restaurantId));
     }
 
-    // Dine-In Orders: Public can create, cannot delete; staff can update
+    // Dine-In Orders
     match /orders/{id} {
-      allow read: if true;
-      allow create: if request.resource.data.status == 'received'
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create: if request.resource.data.restaurantId is string
+                    && request.resource.data.status == 'received'
                     && request.resource.data.total is number
-                    && request.resource.data.total > 0;
-      allow update: if isStaff() || (
+                    && request.resource.data.total >= 0;
+      allow update: if (isStaff() && belongsToRestaurant(resource.data.restaurantId)) || (
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentMethod', 'paymentStatus', 'status'])
         && request.resource.data.paymentMethod in ['upi', 'card', 'cash']
+        && request.resource.data.paymentStatus in ['pending', 'unpaid', 'payment_pending', 'paid']
       );
       allow delete: if false;
     }
 
-    // Takeaway Orders: Public can create, cannot delete; staff can update
+    // Takeaway Orders
     match /takeawayOrders/{id} {
-      allow read: if true;
-      allow create: if request.resource.data.status == 'received'
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create: if request.resource.data.restaurantId is string
+                    && request.resource.data.status == 'received'
                     && request.resource.data.total is number
-                    && request.resource.data.total > 0;
-      allow update: if isStaff() || (
+                    && request.resource.data.total >= 0;
+      allow update: if (isStaff() && belongsToRestaurant(resource.data.restaurantId)) || (
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentMethod', 'paymentStatus'])
+        && request.resource.data.paymentMethod in ['upi', 'card', 'cash']
+        && request.resource.data.paymentStatus in ['pending', 'unpaid', 'payment_pending', 'paid']
       );
       allow delete: if false;
     }
 
-    // Table Reservations: Public can read slot occupancy & create pending bookings; staff manage statuses
+    // Table Reservations
     match /reservations/{id} {
-      allow read: if true;
-      allow create: if request.resource.data.status == 'pending';
-      allow update: if isStaff();
-      allow delete: if isManagerOrAdmin();
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create: if request.resource.data.restaurantId is string
+                    && request.resource.data.status == 'pending';
+      allow update: if isStaff() && belongsToRestaurant(resource.data.restaurantId);
+      allow delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
     }
 
-    // Settings: Public can read payments (razorpayKeyId/upiId) & hours; only Manager/Admin can write
-    match /settings/payments {
-      allow read: if true;
-      allow write: if isManagerOrAdmin();
+    // Settings (SaaS Billing, Global Defaults, & Per-Restaurant Payment/Hours)
+    match /settings/{docId} {
+      allow read: if docId in ['saasPayments', 'global']
+                  || !('restaurantId' in resource.data)
+                  || canReadTenant(resource.data.restaurantId);
+      allow write: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && docId != 'saasPayments'
+        && docId != 'global'
+        && belongsToRestaurant(request.resource.data.restaurantId)
+      );
     }
 
-    match /settings/hours {
-      allow read: if true;
-      allow write: if isManagerOrAdmin();
-    }
-
-    match /settings/global {
-      allow read: if true;
-      allow write: if hasRole(['admin']);
-    }
-
-    // Staff Users & Roles
+    // Staff Users & Roles (PIN login lookups supported)
     match /users/{uid} {
-      allow read: if isSignedIn();
-      allow write: if isManagerOrAdmin();
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && belongsToRestaurant(request.resource.data.restaurantId)
+        && request.resource.data.role in ['kitchen', 'counter', 'waiter']
+      );
+      allow update: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && belongsToRestaurant(resource.data.restaurantId)
+        && belongsToRestaurant(request.resource.data.restaurantId)
+        && request.resource.data.role in ['kitchen', 'counter', 'waiter']
+      );
+      allow delete: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && belongsToRestaurant(resource.data.restaurantId)
+        && resource.data.role in ['kitchen', 'counter', 'waiter']
+      );
     }
 
     // Customer Reviews
     match /reviews/{id} {
-      allow read: if true;
-      allow create: if request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
-      allow update, delete: if isManagerOrAdmin();
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create: if request.resource.data.restaurantId is string
+                    && request.resource.data.rating >= 1
+                    && request.resource.data.rating <= 5;
+      allow update, delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
+    }
+
+    // Live SaaS Handbook
+    match /handbook/{docId} {
+      allow read: if isSuperAdmin() || isManagerOrAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // Coupons & Discounts (restaurantId == null for Super Admin global coupons, or scoped to restaurantId)
+    match /coupons/{couponId} {
+      allow read: if resource.data.restaurantId == null || canReadTenant(resource.data.restaurantId);
+      allow create: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && request.resource.data.restaurantId is string
+        && belongsToRestaurant(request.resource.data.restaurantId)
+        && request.resource.data.blockedBySuperAdmin != true
+      );
+      allow update: if isSuperAdmin()
+        || (
+          hasRole(['manager'])
+          && resource.data.restaurantId is string
+          && belongsToRestaurant(resource.data.restaurantId)
+          && request.resource.data.restaurantId == resource.data.restaurantId
+          && !(resource.data.blockedBySuperAdmin == true && request.resource.data.isActive == true)
+          && ((!('blockedBySuperAdmin' in resource.data) && !('blockedBySuperAdmin' in request.resource.data))
+              || resource.data.blockedBySuperAdmin == request.resource.data.blockedBySuperAdmin)
+        )
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+          && request.resource.data.usedCount is number
+          && request.resource.data.usedCount >= 0
+        );
+      allow delete: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && resource.data.restaurantId is string
+        && belongsToRestaurant(resource.data.restaurantId)
+      );
     }
   }
 }

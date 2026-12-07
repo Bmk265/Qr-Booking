@@ -1720,6 +1720,7 @@
     document.getElementById('close-my-orders-btn').onclick = () => document.getElementById('my-orders-modal').classList.add('hidden');
     document.getElementById('my-orders-phone-filter').oninput = () => renderMyOrdersList();
     }
+    window.addEventListener('popstate', () => window.location.reload());
   </script>
 </body>
 </html>

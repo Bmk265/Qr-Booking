@@ -1,0 +1,11 @@
+/super-admin/handbook  /handbook.html     200
+/super-admin           /super-admin.html  200
+/admin                 /super-admin.html  200
+/manager               /manager.html      200
+/kitchen               /kitchen.html      200
+/counter               /counter.html      200
+/book                  /book.html         200
+/demo                  /demo.html         200
+/r/*/book              /book.html         200
+/r/*                   /index.html        200
+/*                     /index.html        200

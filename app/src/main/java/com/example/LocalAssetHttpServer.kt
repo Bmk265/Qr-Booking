@@ -84,9 +84,17 @@ class LocalAssetHttpServer(private val assets: AssetManager) {
         }
 
       val out = sock.getOutputStream()
-      try {
-        val bytes = assets.open("web/$resolvedPath").use { it.readBytes() }
-        val mime = guessMime(resolvedPath)
+      val effectivePath =
+        try {
+          assets.open("web/$resolvedPath").close()
+          resolvedPath
+        } catch (_: Exception) {
+          if (!cleanPath.contains(".")) "index.html" else ""
+        }
+
+      if (effectivePath.isNotEmpty()) {
+        val bytes = assets.open("web/$effectivePath").use { it.readBytes() }
+        val mime = guessMime(effectivePath)
         val headers =
           "HTTP/1.1 200 OK\r\n" +
             "Content-Type: $mime\r\n" +
@@ -96,7 +104,7 @@ class LocalAssetHttpServer(private val assets: AssetManager) {
         out.write(headers.toByteArray())
         out.write(bytes)
         out.flush()
-      } catch (_: Exception) {
+      } else {
         val body = "Not Found".toByteArray()
         val headers =
           "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"

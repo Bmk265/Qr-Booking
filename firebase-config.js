@@ -76,10 +76,23 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
   const host = String(loc.hostname || '').toLowerCase();
   const cleanHost = host.replace(/^www\./, '');
   const pathname = String(loc.pathname || '/');
+  const normPath = pathname.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(loc.search || '');
   const qRest = (params.get('restaurant') || params.get('restaurantId') || '').trim();
   const pathMatch = pathname.match(/^\/r\/([^/?#]+)/i);
   const pathSlug = pathMatch ? decodeURIComponent(pathMatch[1]).trim() : '';
+
+  const KNOWN_STATIC_PATHS = new Set([
+    '/', '/index', '/index.html',
+    '/super-admin', '/super-admin.html',
+    '/super-admin/handbook', '/handbook', '/handbook.html',
+    '/admin', '/admin.html',
+    '/manager', '/manager.html',
+    '/kitchen', '/kitchen.html',
+    '/counter', '/counter.html',
+    '/book', '/book.html',
+    '/demo', '/demo.html'
+  ]);
 
   let subSlug = '';
   if (cleanHost.endsWith(`.${SAAS_MAIN_DOMAIN}`)) {
@@ -96,7 +109,11 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
     cleanHost.endsWith('.localhost') ||
     cleanHost.endsWith('.run.app') ||
     cleanHost.endsWith('.web.app') ||
-    cleanHost.endsWith('.firebaseapp.com');
+    cleanHost.endsWith('.firebaseapp.com') ||
+    cleanHost.endsWith('.netlify.app') ||
+    cleanHost.endsWith('.netlify.live') ||
+    cleanHost.endsWith('.vercel.app') ||
+    cleanHost.endsWith('.pages.dev');
 
   if (subSlug && !subSlug.includes('.')) {
     return { explicit: true, type: 'subdomain', host: cleanHost, slug: subSlug.toLowerCase(), query: qRest, customHost: '' };
@@ -106,6 +123,13 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
   }
   if (qRest) {
     return { explicit: true, type: 'query', host: cleanHost, slug: qRest.toLowerCase(), query: qRest, customHost: '' };
+  }
+  if (!KNOWN_STATIC_PATHS.has(normPath.toLowerCase())) {
+    const singleSeg = normPath.match(/^\/([^/]+)$/);
+    if (singleSeg) {
+      return { explicit: true, type: 'path', host: cleanHost, slug: decodeURIComponent(singleSeg[1]).trim().toLowerCase(), query: qRest, customHost: '' };
+    }
+    return { explicit: true, type: 'notFound', host: cleanHost, slug: normPath, query: qRest, customHost: '' };
   }
   if (cleanHost && !isPlatformHost) {
     return { explicit: true, type: 'customDomain', host: cleanHost, slug: '', query: '', customHost: cleanHost };
@@ -148,6 +172,10 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   const hint = detectTenantFromLocation();
   const norm = (v) => String(v || '').trim().toLowerCase();
 
+  if (hint.type === 'notFound') {
+    return { found: false, restaurant: null, matchedBy: 'notFound', hint, reason: `Route "${hint.slug}" does not exist.` };
+  }
+
   // 1. Custom domain match (strict priority #1)
   if (hint.host && hint.type === 'customDomain') {
     const directDomain = await queryRestaurantByField('customDomain', hint.host);
@@ -176,6 +204,8 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   }
 
   const restaurants = await fetchAllRestaurants();
+  const matchSlugOrName = (r, target) =>
+    norm(r.slug) === target || norm(r.id) === target || slugify(r.name) === target;
 
   // 1. Custom domain match fallback (normalized comparison across restaurants)
   if (hint.host) {
@@ -188,7 +218,7 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
 
   // 2. Subdomain match: {slug}.myqrorder.com
   if (hint.type === 'subdomain') {
-    const bySub = restaurants.find(r => norm(r.slug) === hint.slug || norm(r.id) === hint.slug);
+    const bySub = restaurants.find(r => matchSlugOrName(r, hint.slug));
     if (bySub) {
       setActiveRestaurantId(bySub.id);
       return { found: true, restaurant: bySub, matchedBy: 'subdomain', hint };
@@ -198,7 +228,7 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
 
   // 3. Path fallback match: /r/{restaurantSlug}
   if (hint.type === 'path') {
-    const byPath = restaurants.find(r => norm(r.slug) === hint.slug || norm(r.id) === hint.slug);
+    const byPath = restaurants.find(r => matchSlugOrName(r, hint.slug));
     if (byPath) {
       setActiveRestaurantId(byPath.id);
       return { found: true, restaurant: byPath, matchedBy: 'path', hint };
@@ -208,7 +238,7 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
 
   // 4. Query param match: ?restaurant= or ?restaurantId=
   if (hint.type === 'query') {
-    const byQuery = restaurants.find(r => norm(r.slug) === hint.slug || r.id === hint.query);
+    const byQuery = restaurants.find(r => matchSlugOrName(r, hint.slug) || r.id === hint.query);
     if (byQuery) {
       setActiveRestaurantId(byQuery.id);
       return { found: true, restaurant: byQuery, matchedBy: 'query', hint };
@@ -593,6 +623,7 @@ function buildDefaultSeedDataBase() {
   const r1 = 'rest_annapurna_hyd';
   const r2 = 'rest_dakshin_spice';
   const r3 = 'rest_royal_tandoor';
+  const r4 = 'rest_modern_restaurant';
   const now = Date.now();
   const today = getTodayYYYYMMDD();
   const plus30 = addDaysYYYYMMDD(today, 30);
@@ -711,6 +742,45 @@ function buildDefaultSeedDataBase() {
         reservationAdvance: 200,
         reservationSlots: ['12:30 PM', '08:00 PM'],
         blockedDates: []
+      },
+      [r4]: {
+        id: r4,
+        slug: 'modern-restaurant',
+        customDomain: '',
+        name: 'Modern Restaurant',
+        city: 'Hyderabad',
+        ownerName: 'Vikram Aditya',
+        phone: '+91 98490 22334',
+        email: 'manager@modernrestaurant.in',
+        plan: 'Pro',
+        pricePerMonth: 2999,
+        startDate: addDaysYYYYMMDD(today, -10),
+        expiryDate: plus30,
+        status: 'active',
+        createdBy: 'super_admin',
+        logo: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=200&q=80',
+        address: 'Hitech City Main Road, Madhapur, Hyderabad 500081',
+        whatsapp: '919849022334',
+        upiId: 'modernrest@okicici',
+        gstin: '36AABCM7788K1Z5',
+        fssai: '13624011000777',
+        billFooterMessage: 'Thank you for dining at Modern Restaurant! Scan to rate us.',
+        billFormat: 'a4',
+        billCounter: 1001,
+        currency: 'INR',
+        isOpen: true,
+        wifiPassword: 'ModernGuest@2026',
+        themeColor: '#1D4ED8',
+        homepageTemplate: 'cafe_grid',
+        bannerImage: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80',
+        googleReviewUrl: 'https://g.page/r/modern-restaurant-hyd/review',
+        requireOtp: false,
+        takeawayEnabled: true,
+        packingCharge: 20,
+        takeawayMinOrder: 150,
+        reservationAdvance: 200,
+        reservationSlots: ['12:30 PM', '01:30 PM', '07:30 PM', '08:30 PM'],
+        blockedDates: []
       }
     },
     branches: {
@@ -718,7 +788,8 @@ function buildDefaultSeedDataBase() {
       br_jadcherla: { id: 'br_jadcherla', restaurantId: r1, name: 'Jadcherla', address: 'NH-44 Main Road, Jadcherla, Telangana', phone: '+91 98490 54321', isActive: true },
       br_madhapur: { id: 'br_madhapur', restaurantId: r1, name: 'Madhapur', address: 'Hi-Tech City Road, Madhapur, Hyderabad', phone: '+91 98490 67890', isActive: true },
       br_dakshin_main: { id: 'br_dakshin_main', restaurantId: r2, name: 'MG Road Main', address: 'MG Road, Vijayawada', phone: '+91 98480 44556', isActive: true },
-      br_royal_main: { id: 'br_royal_main', restaurantId: r3, name: 'Jubilee Hills', address: 'Jubilee Hills Checkpost', phone: '+91 99123 77889', isActive: true }
+      br_royal_main: { id: 'br_royal_main', restaurantId: r3, name: 'Jubilee Hills', address: 'Jubilee Hills Checkpost', phone: '+91 99123 77889', isActive: true },
+      br_modern_main: { id: 'br_modern_main', restaurantId: r4, name: 'Hitech City Main', address: 'Hitech City Main Road, Hyderabad', phone: '+91 98490 22334', isActive: true }
     },
     categories: {
       cat_starters: { id: 'cat_starters', restaurantId: r1, branchId: 'br_banjara', name: 'Starters & Chaats', order: 1, isActive: true, station: 'hot_kitchen', image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=400&q=75' },
@@ -730,7 +801,10 @@ function buildDefaultSeedDataBase() {
       cat_jdc_tandoor: { id: 'cat_jdc_tandoor', restaurantId: r1, branchId: 'br_jadcherla', name: 'Tandoor & Breads', order: 2, isActive: true, station: 'tandoor', image: 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=400&q=75' },
       cat_mad_mains: { id: 'cat_mad_mains', restaurantId: r1, branchId: 'br_madhapur', name: 'Madhapur Express Bowls', order: 1, isActive: true, station: 'hot_kitchen', image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=75' },
       cat_dakshin_tiffin: { id: 'cat_dakshin_tiffin', restaurantId: r2, branchId: 'br_dakshin_main', name: 'Dakshin Meals & Tiffins', order: 1, isActive: true, station: 'hot_kitchen', image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=400&q=75' },
-      cat_royal_kebabs: { id: 'cat_royal_kebabs', restaurantId: r3, branchId: 'br_royal_main', name: 'Royal Tandoor Platters', order: 1, isActive: true, station: 'tandoor', image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=400&q=75' }
+      cat_royal_kebabs: { id: 'cat_royal_kebabs', restaurantId: r3, branchId: 'br_royal_main', name: 'Royal Tandoor Platters', order: 1, isActive: true, station: 'tandoor', image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=400&q=75' },
+      cat_mod_starters: { id: 'cat_mod_starters', restaurantId: r4, branchId: 'br_modern_main', name: 'Artisanal Starters', order: 1, isActive: true, station: 'hot_kitchen', image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=400&q=75' },
+      cat_mod_mains: { id: 'cat_mod_mains', restaurantId: r4, branchId: 'br_modern_main', name: 'Signature Bowls & Curries', order: 2, isActive: true, station: 'hot_kitchen', image: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=400&q=75' },
+      cat_mod_drinks: { id: 'cat_mod_drinks', restaurantId: r4, branchId: 'br_modern_main', name: 'Craft Beverages & Desserts', order: 3, isActive: true, station: 'beverages', image: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=400&q=75' }
     },
     menuItems: {
       item_paneer_tikka: {
@@ -867,6 +941,51 @@ function buildDefaultSeedDataBase() {
         isVeg: false, isJain: false, isVegan: false, spiceLevel: 'Medium',
         tags: ['Platter'], addons: [],
         isAvailable: true, isTodaySpecial: true, prepTime: 18, orderCount: 40
+      },
+      item_mod_paneer: {
+        id: 'item_mod_paneer', restaurantId: r4, branchId: 'br_modern_main', categoryId: 'cat_mod_starters',
+        name: 'Smoked Paneer Skewers', description: 'Modern fusion herb-marinated cottage cheese grilled with bell peppers.',
+        price: 295, mrp: 330, happyHourPrice: 250,
+        image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=600&q=80',
+        isVeg: true, isJain: true, isVegan: false, spiceLevel: 'Medium',
+        tags: ['Bestseller'], addons: [{ name: 'Truffle Mayo Dip', price: 45 }],
+        isAvailable: true, isTodaySpecial: true, prepTime: 14, orderCount: 84
+      },
+      item_mod_chicken65: {
+        id: 'item_mod_chicken65', restaurantId: r4, branchId: 'br_modern_main', categoryId: 'cat_mod_starters',
+        name: 'Modern Crispy Chicken Bites', description: 'Boneless spiced chicken bites tossed in curry leaf glaze.',
+        price: 330, mrp: 370, happyHourPrice: 290,
+        image: 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&w=600&q=80',
+        isVeg: false, isJain: false, isVegan: false, spiceLevel: 'Spicy',
+        tags: ['Chef Special'], addons: [{ name: 'Extra Spice', price: 0 }],
+        isAvailable: true, isTodaySpecial: true, prepTime: 15, orderCount: 92
+      },
+      item_mod_biryani: {
+        id: 'item_mod_biryani', restaurantId: r4, branchId: 'br_modern_main', categoryId: 'cat_mod_mains',
+        name: 'Signature Hyderabadi Dum Bowl', description: 'Slow-cooked saffron basmati rice bowl served with salan & cooling raita.',
+        price: 345, mrp: 390, happyHourPrice: 300,
+        image: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=600&q=80',
+        isVeg: false, isJain: false, isVegan: false, spiceLevel: 'Medium',
+        tags: ['Popular'], addons: [{ name: 'Double Masala', price: 30 }],
+        isAvailable: true, isTodaySpecial: true, prepTime: 18, orderCount: 120
+      },
+      item_mod_butter_paneer: {
+        id: 'item_mod_butter_paneer', restaurantId: r4, branchId: 'br_modern_main', categoryId: 'cat_mod_mains',
+        name: 'Paneer Makhani & Garlic Naan', description: 'Velvety tomato-cashew gravy paired with 2 freshly baked garlic butter naans.',
+        price: 310, mrp: 350, happyHourPrice: 270,
+        image: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=600&q=80',
+        isVeg: true, isJain: true, isVegan: false, spiceLevel: 'Mild',
+        tags: ['Combo'], addons: [{ name: 'Extra Naan', price: 50 }],
+        isAvailable: true, isTodaySpecial: false, prepTime: 15, orderCount: 76
+      },
+      item_mod_lassi: {
+        id: 'item_mod_lassi', restaurantId: r4, branchId: 'br_modern_main', categoryId: 'cat_mod_drinks',
+        name: 'Saffron Mango Smoothie', description: 'Chilled Alphonso mango & yogurt smoothie topped with pistachios.',
+        price: 135, mrp: 160, happyHourPrice: 110,
+        image: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80',
+        isVeg: true, isJain: true, isVegan: false, spiceLevel: 'Mild',
+        tags: ['Refreshing'], addons: [],
+        isAvailable: true, isTodaySpecial: false, prepTime: 5, orderCount: 65
       }
     },
     tables: {
@@ -888,7 +1007,12 @@ function buildDefaultSeedDataBase() {
       M_T2: { id: 'M_T2', restaurantId: r1, branchId: 'br_madhapur', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T2&branch=br_madhapur` },
       D_T1: { id: 'D_T1', restaurantId: r2, branchId: 'br_dakshin_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://dakshinspice.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_dakshin_main` },
       D_T2: { id: 'D_T2', restaurantId: r2, branchId: 'br_dakshin_main', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://dakshinspice.${SAAS_MAIN_DOMAIN}/?table=T2&branch=br_dakshin_main` },
-      R_T1: { id: 'R_T1', restaurantId: r3, branchId: 'br_royal_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://royaltandoor.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_royal_main` }
+      R_T1: { id: 'R_T1', restaurantId: r3, branchId: 'br_royal_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://royaltandoor.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_royal_main` },
+      MOD_T1: { id: 'MOD_T1', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T1', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T1` },
+      MOD_T2: { id: 'MOD_T2', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T2` },
+      MOD_T3: { id: 'MOD_T3', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T3', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T3` },
+      MOD_T4: { id: 'MOD_T4', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T4', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T4` },
+      MOD_T5: { id: 'MOD_T5', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T5', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T5` }
     },
     orders: {
       ord_demo_101: {
@@ -995,6 +1119,12 @@ function buildDefaultSeedDataBase() {
         merchantName: 'Dakshin Spice Kitchen', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5, testMode: true
       },
       [`hours_${r2}`]: { restaurantId: r2, openTime: '07:30', closeTime: '22:30', happyHoursEnabled: true, happyHours: '15:00-17:00', happyHourDiscountPct: 15 },
+      [`payments_${r4}`]: {
+        restaurantId: r4, razorpayKeyId: '', razorpayKeySecret: '', upiId: 'modernrest@okicici',
+        upiName: 'Modern Restaurant', paymentMode: 'dynamic', showUPIQRonBill: true,
+        merchantName: 'Modern Restaurant', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5, testMode: true
+      },
+      [`hours_${r4}`]: { restaurantId: r4, openTime: '11:00', closeTime: '23:30', happyHoursEnabled: true, happyHours: '15:00-17:00', happyHourDiscountPct: 15 },
       saasPayments: {
         razorpayKeyId: '',
         razorpayKeySecret: '',
@@ -1185,6 +1315,23 @@ function getLocalDb() {
         dirty = true;
       }
       if (parsed.restaurants) {
+        const hasModern = Object.values(parsed.restaurants).some(
+          r => String(r.slug || '').toLowerCase() === 'modern-restaurant' || r.id === 'rest_modern_restaurant'
+        );
+        if (!hasModern) {
+          const seed = buildSeedWithDemo();
+          parsed.restaurants.rest_modern_restaurant = seed.restaurants.rest_modern_restaurant;
+          parsed.branches = { ...(parsed.branches || {}), br_modern_main: seed.branches.br_modern_main };
+          for (const col of ['categories', 'menuItems', 'tables', 'settings']) {
+            parsed[col] = parsed[col] || {};
+            for (const [k, v] of Object.entries(seed[col] || {})) {
+              if (v?.restaurantId === 'rest_modern_restaurant' && !parsed[col][k]) {
+                parsed[col][k] = v;
+              }
+            }
+          }
+          dirty = true;
+        }
         for (const r of Object.values(parsed.restaurants)) {
           if (!r.slug) {
             r.slug = r.id === 'rest_annapurna_hyd' ? 'annapurna' : r.id === 'rest_dakshin_spice' ? 'dakshinspice' : r.id === 'rest_royal_tandoor' ? 'royaltandoor' : r.id === DEMO_RESTAURANT_ID ? 'demo' : slugify(r.name);

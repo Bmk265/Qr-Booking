@@ -12,7 +12,10 @@
       "*.kts",
       "gradle.properties",
       "metadata.json",
-      "local.properties"
+      "local.properties",
+      "netlify.toml",
+      "_redirects",
+      "public/**"
     ],
     "rewrites": [
       { "source": "/super-admin/handbook", "destination": "/handbook.html" },
@@ -25,7 +28,8 @@
       { "source": "/demo", "destination": "/demo.html" },
       { "source": "/r/*/book", "destination": "/book.html" },
       { "source": "/r/*", "destination": "/index.html" },
-      { "source": "/r/**", "destination": "/index.html" }
+      { "source": "/r/**", "destination": "/index.html" },
+      { "source": "**", "destination": "/index.html" }
     ],
     "headers": [
       {

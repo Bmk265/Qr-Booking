@@ -322,12 +322,14 @@ export function renderCustomerHeroBanner(containerEl, restaurant, tpl) {
 
   if (tpl.id === 'biryani_king') {
     containerEl.innerHTML = `
-      <div class="relative rounded-3xl overflow-hidden shadow-xl border-2" style="border-color:${esc(tpl.accent)}">
-        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-44 sm:h-56 object-cover" />
-        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent flex flex-col justify-end p-4 sm:p-5 text-white">
-          <span class="inline-block w-fit px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1.5" style="background:${esc(tpl.accent)}">👑 Signature Kitchen</span>
-          <h2 class="text-xl sm:text-2xl font-extrabold leading-tight" style="font-family:${tpl.displayFont}">${name}</h2>
-          <p class="text-xs text-amber-100 mt-0.5">${tagline}</p>
+      <div class="relative rounded-2xl overflow-hidden shadow-md border-2" style="border-color:${esc(tpl.accent)}">
+        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-[84px] sm:h-36 object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex flex-col justify-end p-2.5 sm:p-4 text-white">
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <span class="inline-block w-fit px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider" style="background:${esc(tpl.accent)}">👑 Signature</span>
+            <span class="text-[11px] text-amber-100 truncate">${tagline}</span>
+          </div>
+          <h2 class="text-[15px] sm:text-xl font-extrabold leading-tight truncate" style="font-family:${tpl.displayFont}">${name}</h2>
         </div>
       </div>
     `;
@@ -336,12 +338,12 @@ export function renderCustomerHeroBanner(containerEl, restaurant, tpl) {
 
   if (tpl.id === 'royal_palace') {
     containerEl.innerHTML = `
-      <div class="relative rounded-3xl overflow-hidden border-2 shadow-2xl" style="border-color:#D4AF37; background:#120F0A">
-        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-40 sm:h-48 object-cover opacity-55" />
-        <div class="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent flex flex-col justify-center p-5 text-[#F7EFE0]">
-          <span class="text-[10px] tracking-[0.22em] uppercase font-bold" style="color:#D4AF37">✦ ROYAL DINING ✦</span>
-          <h2 class="text-xl sm:text-2xl font-bold mt-1" style="font-family:${tpl.displayFont}; color:#D4AF37">${name}</h2>
-          <p class="text-xs text-[#D6C7A8] mt-1">${tagline}</p>
+      <div class="relative rounded-2xl overflow-hidden border-2 shadow-lg" style="border-color:#D4AF37; background:#120F0A">
+        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-[84px] sm:h-36 object-cover opacity-55" />
+        <div class="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent flex flex-col justify-center p-3 sm:p-4 text-[#F7EFE0]">
+          <span class="text-[9px] tracking-[0.18em] uppercase font-bold" style="color:#D4AF37">✦ ROYAL DINING ✦</span>
+          <h2 class="text-[15px] sm:text-xl font-bold mt-0.5 truncate" style="font-family:${tpl.displayFont}; color:#D4AF37">${name}</h2>
+          <p class="text-[11px] text-[#D6C7A8] truncate">${tagline}</p>
         </div>
       </div>
     `;
@@ -350,12 +352,14 @@ export function renderCustomerHeroBanner(containerEl, restaurant, tpl) {
 
   if (tpl.id === 'night_neon') {
     containerEl.innerHTML = `
-      <div class="relative rounded-3xl overflow-hidden border-2" style="border-color:#22D3EE; box-shadow:0 0 22px rgba(34,211,238,0.28)">
-        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-40 sm:h-48 object-cover opacity-65" />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#060814] via-[#060814]/50 to-transparent flex flex-col justify-end p-4 text-white">
-          <span class="w-fit px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1" style="background:#EC4899">⚡ NIGHT LOUNGE LIVE</span>
-          <h2 class="text-xl sm:text-2xl font-extrabold" style="font-family:${tpl.displayFont}; text-shadow:0 0 12px rgba(34,211,238,0.65)">${name}</h2>
-          <p class="text-xs text-cyan-200">${tagline}</p>
+      <div class="relative rounded-2xl overflow-hidden border-2" style="border-color:#22D3EE; box-shadow:0 0 18px rgba(34,211,238,0.24)">
+        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-[84px] sm:h-36 object-cover opacity-65" />
+        <div class="absolute inset-0 bg-gradient-to-t from-[#060814] via-[#060814]/50 to-transparent flex flex-col justify-end p-2.5 sm:p-4 text-white">
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <span class="w-fit px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider" style="background:#EC4899">⚡ NIGHT LIVE</span>
+            <span class="text-[11px] text-cyan-200 truncate">${tagline}</span>
+          </div>
+          <h2 class="text-[15px] sm:text-xl font-extrabold truncate" style="font-family:${tpl.displayFont}; text-shadow:0 0 12px rgba(34,211,238,0.65)">${name}</h2>
         </div>
       </div>
     `;
@@ -364,12 +368,11 @@ export function renderCustomerHeroBanner(containerEl, restaurant, tpl) {
 
   if (tpl.id === 'telugu_traditional') {
     containerEl.innerHTML = `
-      <div class="relative rounded-3xl overflow-hidden border-4 shadow-lg" style="border-color:#D97706">
-        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-40 sm:h-48 object-cover" />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#3B180C]/90 via-[#3B180C]/30 to-transparent flex flex-col justify-end p-4 text-amber-50">
-          <div class="text-xs font-extrabold text-amber-300">🪔 శుభ స్వాగతం • నమస్కారం</div>
-          <h2 class="text-xl sm:text-2xl font-extrabold mt-0.5" style="font-family:${tpl.displayFont}">${name}</h2>
-          <p class="text-xs text-amber-100">${tagline}</p>
+      <div class="relative rounded-2xl overflow-hidden border-2 shadow-md" style="border-color:#D97706">
+        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-[84px] sm:h-36 object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-[#3B180C]/90 via-[#3B180C]/35 to-transparent flex flex-col justify-end p-2.5 sm:p-4 text-amber-50">
+          <div class="text-[10px] font-extrabold text-amber-300 truncate">🪔 శుభ స్వాగతం • ${tagline}</div>
+          <h2 class="text-[15px] sm:text-xl font-extrabold truncate" style="font-family:${tpl.displayFont}">${name}</h2>
         </div>
       </div>
     `;
@@ -378,12 +381,14 @@ export function renderCustomerHeroBanner(containerEl, restaurant, tpl) {
 
   if (tpl.id === 'street_food') {
     containerEl.innerHTML = `
-      <div class="relative rounded-3xl overflow-hidden border-[3px] border-stone-900 shadow-[5px_5px_0px_#1C1917]">
-        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-36 sm:h-44 object-cover" />
-        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-4 text-white">
-          <span class="w-fit px-2.5 py-0.5 rounded-lg bg-yellow-400 text-black text-[10px] font-black uppercase -rotate-1 mb-1">🔥 FRESH &amp; SPICY</span>
-          <h2 class="text-xl sm:text-2xl font-extrabold" style="font-family:${tpl.displayFont}">${name}</h2>
-          <p class="text-xs text-yellow-100">${tagline}</p>
+      <div class="relative rounded-2xl overflow-hidden border-2 border-stone-900 shadow-[4px_4px_0px_#1C1917]">
+        <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-[84px] sm:h-36 object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-2.5 sm:p-4 text-white">
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <span class="w-fit px-2 py-0.5 rounded-md bg-yellow-400 text-black text-[9px] font-black uppercase">🔥 FRESH</span>
+            <span class="text-[11px] text-yellow-100 truncate">${tagline}</span>
+          </div>
+          <h2 class="text-[15px] sm:text-xl font-extrabold truncate" style="font-family:${tpl.displayFont}">${name}</h2>
         </div>
       </div>
     `;
@@ -391,24 +396,24 @@ export function renderCustomerHeroBanner(containerEl, restaurant, tpl) {
   }
 
   // Classic / Cafe / Veg Garden / Seafood Blue / Minimal Beige banner
-  const extraBorder = tpl.id === 'minimal_beige' ? 'border border-[#DED7C8]' : 'border border-warm shadow-md';
+  const extraBorder = tpl.id === 'minimal_beige' ? 'border border-[#DED7C8]' : 'border border-warm shadow-sm';
   containerEl.innerHTML = `
-    <div class="relative rounded-3xl overflow-hidden ${extraBorder}">
-      <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-36 sm:h-44 object-cover" />
-      <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex flex-col justify-end p-4 text-white">
-        <span class="text-[10px] font-bold uppercase tracking-wider opacity-90">${esc(tpl.badge)} • ${tagline}</span>
-        <h2 class="text-lg sm:text-xl font-bold mt-0.5" style="font-family:${tpl.displayFont}">${name}</h2>
+    <div class="relative rounded-2xl overflow-hidden ${extraBorder}">
+      <img src="${esc(imgUrl)}" alt="${name} Banner" class="w-full h-[84px] sm:h-36 object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent flex flex-col justify-end p-2.5 sm:p-4 text-white">
+        <span class="text-[10px] font-bold uppercase tracking-wider opacity-90 truncate">${esc(tpl.badge)} • ${tagline}</span>
+        <h2 class="text-[15px] sm:text-xl font-bold mt-0.5 truncate" style="font-family:${tpl.displayFont}">${name}</h2>
       </div>
     </div>
   `;
 }
 
 export function getMenuGridClass(tplId) {
-  if (tplId === 'biryani_king') return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+  if (tplId === 'biryani_king') return 'grid grid-cols-1 gap-3';
   if (['cafe_grid', 'street_food', 'seafood_blue', 'night_neon'].includes(tplId)) {
-    return 'grid grid-cols-2 gap-3';
+    return 'grid grid-cols-2 gap-2.5';
   }
-  return 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+  return 'grid grid-cols-1 gap-2.5';
 }
 
 export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, soldOut, addLabel, soldOutLabel }) {
@@ -424,34 +429,34 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
   const descEsc = esc(item.description || '');
   const spiceEsc = esc(item.spiceLevel || 'Medium');
 
-  // 1. BIRYANI KING BIG PHOTO CARD
+  // 1. BIRYANI KING BIG PHOTO CARD (max 140px image, Price + ADD in one clean bottom row)
   if (tpl.id === 'biryani_king') {
     return `
-      <div class="bg-card border-2 border-warm rounded-3xl overflow-hidden shadow-md flex flex-col ${soldOut ? 'opacity-55 grayscale' : ''}">
-        <div class="relative h-48 sm:h-52 w-full bg-muted-warm">
+      <div class="bg-card border border-warm rounded-2xl overflow-hidden shadow-sm flex flex-col ${soldOut ? 'opacity-55 grayscale' : ''}">
+        <div class="relative h-[140px] w-full bg-muted-warm">
           <img loading="lazy" src="${imgSrc}" alt="${nameEsc}" class="w-full h-full object-cover" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent"></div>
-          <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-            <span class="bg-white/95 px-1.5 py-1 rounded-lg flex items-center">${vegDot}</span>
-            ${item.isTodaySpecial ? '<span class="px-2.5 py-1 rounded-full bg-brand-terracotta text-white text-[10px] font-extrabold shadow">👑 KING SPECIAL</span>' : ''}
+          <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"></div>
+          <div class="absolute top-2 left-2 flex items-center gap-1.5">
+            <span class="bg-white/95 px-1.5 py-1 rounded-md flex items-center">${vegDot}</span>
+            ${item.isTodaySpecial ? '<span class="px-2 py-0.5 rounded-full bg-brand-terracotta text-white text-[10px] font-extrabold shadow">👑 SPECIAL</span>' : ''}
           </div>
-          <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between text-white">
-            <div class="font-extrabold text-lg drop-shadow">${priceStr}</div>
-            ${item.prepTime ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/60">⏱ ${Number(item.prepTime)}m</span>` : ''}
+          <div class="absolute bottom-2 right-2 flex items-center gap-1.5">
+            ${item.prepTime ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/65 text-white">⏱ ${Number(item.prepTime)}m</span>` : ''}
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/65 text-white">${spiceEsc}</span>
           </div>
         </div>
-        <div class="p-3.5 flex-1 flex flex-col justify-between">
+        <div class="p-3 flex-1 flex flex-col justify-between">
           <div>
-            <h3 class="font-extrabold text-base leading-snug" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
-            ${telEsc ? `<div class="text-xs font-bold text-brand-terracotta/90 mt-0.5">${telEsc}</div>` : ''}
-            <p class="text-xs text-muted-warm line-clamp-2 mt-1">${descEsc}</p>
+            <h3 class="text-[15px] font-bold leading-snug line-clamp-2" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
+            ${telEsc ? `<div class="text-[12px] font-semibold text-brand-terracotta/90 mt-0.5 line-clamp-1">${telEsc}</div>` : ''}
+            <p class="text-[12px] text-muted-warm line-clamp-2 mt-0.5">${descEsc}</p>
           </div>
-          <div class="flex items-center justify-between mt-3 pt-2 border-t border-warm">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted-warm text-muted-warm">${spiceEsc}</span>
+          <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-warm">
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[15px] font-extrabold text-brand-green">${priceStr}</span>
               ${mrpStr}
             </div>
-            <button data-add-id="${esc(item.id)}" ${soldOut ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-xs font-extrabold ${btnCls}">
+            <button data-add-id="${esc(item.id)}" ${soldOut ? 'disabled' : ''} class="btn-compact h-[36px] min-w-[84px] px-3.5 rounded-xl text-[13px] font-extrabold whitespace-nowrap ${btnCls}">
               ${soldOut ? soldOutLabel : `+ ${addLabel}`}
             </button>
           </div>
@@ -463,29 +468,29 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
   // 2. GRID PHOTO-TOP CARDS (Cafe Grid, Street Food Fun, Seafood Blue, Night Neon)
   if (['cafe_grid', 'street_food', 'seafood_blue', 'night_neon'].includes(tpl.id)) {
     const cardExtra = tpl.id === 'street_food'
-      ? 'border-2 border-stone-900 shadow-[4px_4px_0px_#1C1917] rounded-2xl'
+      ? 'border-2 border-stone-900 shadow-[3px_3px_0px_#1C1917] rounded-2xl'
       : tpl.id === 'night_neon'
-        ? 'border border-cyan-400/70 shadow-[0_0_16px_rgba(34,211,238,0.16)] rounded-2xl'
+        ? 'border border-cyan-400/70 shadow-[0_0_12px_rgba(34,211,238,0.16)] rounded-2xl'
         : 'border border-warm rounded-2xl shadow-sm';
     return `
       <div class="bg-card ${cardExtra} overflow-hidden flex flex-col ${soldOut ? 'opacity-55 grayscale' : ''}">
-        <div class="relative h-32 sm:h-36 w-full bg-muted-warm">
+        <div class="relative h-[120px] w-full bg-muted-warm">
           <img loading="lazy" src="${imgSrc}" alt="${nameEsc}" class="w-full h-full object-cover" />
           <span class="absolute top-2 left-2 bg-white/95 p-1 rounded-md flex items-center">${vegDot}</span>
           ${item.isTodaySpecial ? `<span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[9px] font-extrabold ${tpl.id === 'street_food' ? 'bg-yellow-400 text-black' : 'bg-brand-terracotta text-white'}">★ HOT</span>` : ''}
         </div>
-        <div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
+        <div class="p-2.5 flex-1 flex flex-col justify-between">
           <div>
-            <h3 class="font-bold text-xs sm:text-sm leading-snug line-clamp-2" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
-            ${telEsc ? `<div class="text-[11px] font-semibold text-brand-terracotta/90 truncate mt-0.5">${telEsc}</div>` : ''}
-            <p class="text-[11px] text-muted-warm line-clamp-1 mt-0.5">${descEsc}</p>
+            <h3 class="text-[15px] font-bold leading-snug line-clamp-2" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
+            ${telEsc ? `<div class="text-[12px] font-semibold text-brand-terracotta/90 truncate mt-0.5">${telEsc}</div>` : ''}
+            <p class="text-[12px] text-muted-warm line-clamp-2 mt-0.5">${descEsc}</p>
           </div>
-          <div class="flex items-center justify-between gap-1 mt-2.5">
-            <div>
-              <div class="font-extrabold text-xs sm:text-sm ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${priceStr}</div>
+          <div class="flex items-center justify-between gap-1 mt-2">
+            <div class="min-w-0">
+              <div class="text-[14px] font-extrabold ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${priceStr}</div>
               ${mrpStr}
             </div>
-            <button data-add-id="${esc(item.id)}" ${soldOut ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold ${btnCls}">
+            <button data-add-id="${esc(item.id)}" ${soldOut ? 'disabled' : ''} class="btn-compact h-[36px] min-w-[84px] px-2.5 rounded-xl text-[13px] font-extrabold whitespace-nowrap ${btnCls}">
               ${soldOut ? soldOutLabel : `+ ${addLabel}`}
             </button>
           </div>
@@ -496,23 +501,23 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
 
   // 3. ROYAL PALACE BLACK+GOLD / TELUGU TRADITIONAL / VEG GARDEN / MINIMAL BEIGE / CLASSIC LIST
   let wrapperExtra = 'bg-card border border-warm rounded-2xl p-3 shadow-sm';
-  let imgWrapExtra = 'w-24 h-24 sm:w-28 sm:h-28 rounded-xl';
+  let imgWrapExtra = 'w-24 h-24 rounded-xl';
   if (tpl.id === 'royal_palace') {
-    wrapperExtra = 'bg-card border border-[#6E5623] rounded-2xl p-3 shadow-lg';
-    imgWrapExtra = 'w-24 h-24 sm:w-28 sm:h-28 rounded-xl border border-[#D4AF37]/60';
+    wrapperExtra = 'bg-card border border-[#6E5623] rounded-2xl p-3 shadow-md';
+    imgWrapExtra = 'w-24 h-24 rounded-xl border border-[#D4AF37]/60';
   } else if (tpl.id === 'telugu_traditional') {
     wrapperExtra = 'bg-card border-2 border-amber-500/70 rounded-2xl p-3 shadow-sm';
-    imgWrapExtra = 'w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-2 border-amber-400';
+    imgWrapExtra = 'w-24 h-24 rounded-2xl border-2 border-amber-400';
   } else if (tpl.id === 'veg_garden') {
-    wrapperExtra = 'bg-card border border-emerald-200 rounded-3xl p-3 shadow-sm';
-    imgWrapExtra = 'w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-emerald-300';
+    wrapperExtra = 'bg-card border border-emerald-200 rounded-2xl p-3 shadow-sm';
+    imgWrapExtra = 'w-24 h-24 rounded-full border-2 border-emerald-300';
   } else if (tpl.id === 'minimal_beige') {
-    wrapperExtra = 'bg-card border border-warm rounded-xl p-3.5';
-    imgWrapExtra = 'w-22 h-22 sm:w-24 sm:h-24 rounded-lg';
+    wrapperExtra = 'bg-card border border-warm rounded-xl p-3';
+    imgWrapExtra = 'w-24 h-24 rounded-lg';
   }
 
   return `
-    <div class="${wrapperExtra} flex gap-3 ${soldOut ? 'opacity-55 grayscale' : ''}">
+    <div class="${wrapperExtra} flex gap-2.5 ${soldOut ? 'opacity-55 grayscale' : ''}">
       <div class="flex-1 min-w-0 flex flex-col justify-between">
         <div>
           <div class="flex items-center gap-1.5">
@@ -521,16 +526,16 @@ export function renderDishCardByTemplate(item, tpl, { effPrice, mrp, formatINR, 
             ${item.isJain ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Jain</span>' : ''}
             ${item.prepTime ? `<span class="text-[10px] text-muted-warm">⏱ ${Number(item.prepTime)}m</span>` : ''}
           </div>
-          <h3 class="font-bold text-sm sm:text-base mt-1 leading-snug" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
-          ${telEsc ? `<div class="text-xs font-semibold ${tpl.isDark ? 'text-amber-300/90' : 'text-brand-terracotta'} mt-0.5">${telEsc}</div>` : ''}
-          <p class="text-xs text-muted-warm line-clamp-2 mt-0.5">${descEsc}</p>
+          <h3 class="text-[15px] font-bold mt-1 leading-snug line-clamp-2" style="font-family:${tpl.displayFont}">${nameEsc}</h3>
+          ${telEsc ? `<div class="text-[12px] font-semibold ${tpl.isDark ? 'text-amber-300/90' : 'text-brand-terracotta'} mt-0.5 line-clamp-1">${telEsc}</div>` : ''}
+          <p class="text-[12px] text-muted-warm line-clamp-2 mt-0.5">${descEsc}</p>
         </div>
-        <div class="flex items-center justify-between mt-2.5">
+        <div class="flex items-center justify-between gap-2 mt-2">
           <div class="flex items-baseline gap-1.5">
-            <span class="font-extrabold text-sm ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${priceStr}</span>
+            <span class="font-extrabold text-[15px] ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${priceStr}</span>
             ${mrpStr}
           </div>
-          <button data-add-id="${esc(item.id)}" ${soldOut ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl text-xs font-extrabold ${btnCls}">
+          <button data-add-id="${esc(item.id)}" ${soldOut ? 'disabled' : ''} class="btn-compact h-[36px] min-w-[84px] px-3.5 rounded-xl text-[13px] font-extrabold whitespace-nowrap ${btnCls}">
             ${soldOut ? soldOutLabel : `+ ${addLabel}`}
           </button>
         </div>

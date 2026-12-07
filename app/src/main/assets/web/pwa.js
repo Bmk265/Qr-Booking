@@ -257,6 +257,8 @@ export function hidePwaSplash() {
 
 /* ==================== INSTALL PROMPT (ANDROID + IPHONE SAFARI) ==================== */
 
+let cartBarActive = false;
+
 function renderInstallBanner({ name = 'This App', logo = '', themeColor = '#0F3D2E', mode = 'customer' } = {}) {
   if (typeof document === 'undefined') return;
   if (isStandalonePwa()) return;
@@ -270,27 +272,39 @@ function renderInstallBanner({ name = 'This App', logo = '', themeColor = '#0F3D
   if (!banner) {
     banner = document.createElement('div');
     banner.id = 'pwa-install-banner';
-    banner.className = 'fixed bottom-20 sm:bottom-5 left-3 right-3 z-[80] max-w-md mx-auto no-print animate-slide-up';
+    const posCls = mode === 'customer'
+      ? 'fixed left-0 right-0 z-[39] max-w-[480px] mx-auto px-3 no-print animate-slide-up'
+      : 'fixed bottom-4 left-3 right-3 z-[80] max-w-md mx-auto no-print animate-slide-up';
+    banner.className = posCls;
+    if (mode === 'customer') {
+      banner.style.bottom = 'calc(66px + env(safe-area-inset-bottom, 0px))';
+    }
     document.body.appendChild(banner);
+  }
+
+  if (mode === 'customer' && cartBarActive) {
+    banner.classList.add('hidden');
+  } else {
+    banner.classList.remove('hidden');
   }
 
   const label = mode === 'superAdmin' ? 'MyQRorder Admin' : name;
   banner.innerHTML = `
-    <div class="bg-card border-2 rounded-2xl p-3.5 shadow-2xl flex items-center gap-3" style="border-color:${esc(themeColor)}">
-      ${logo
-        ? `<img src="${esc(logo)}" alt="${esc(label)}" class="w-11 h-11 rounded-xl object-cover border border-warm shrink-0 bg-white" />`
-        : `<div class="w-11 h-11 rounded-xl text-white flex items-center justify-center text-lg font-extrabold shrink-0" style="background:${esc(themeColor)}">📲</div>`
-      }
-      <div class="flex-1 min-w-0">
-        <div class="text-xs font-extrabold text-main truncate">Add To Home Screen — ${esc(label)}</div>
-        ${ios
-          ? `<div class="text-[11px] text-muted-warm mt-0.5 leading-snug">On iPhone Safari: Tap <strong>Share (⬆️)</strong> then <strong>Add to Home Screen</strong></div>`
-          : `<div class="text-[11px] text-muted-warm mt-0.5">Install app for instant full-screen offline menu access.</div>`
+    <div class="h-[44px] bg-card border rounded-xl px-2.5 shadow-lg flex items-center justify-between gap-2 flex-nowrap" style="border-color:${esc(themeColor)}">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        ${logo
+          ? `<img src="${esc(logo)}" alt="${esc(label)}" class="w-7 h-7 rounded-lg object-cover border border-warm shrink-0 bg-white" />`
+          : `<span class="text-sm shrink-0">📲</span>`
         }
+        <div class="min-w-0 flex-1">
+          <div class="text-[11px] font-bold text-main truncate">
+            ${ios ? `Tap Share ⬆️ &gt; Add to Home Screen` : `Install ${esc(label)} App`}
+          </div>
+        </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        ${hasNative ? `<button id="pwa-install-now-btn" class="px-3.5 py-2 rounded-xl text-white text-xs font-extrabold shadow" style="background:${esc(themeColor)}">Install</button>` : ''}
-        <button id="pwa-install-dismiss" aria-label="Dismiss install banner" class="w-8 h-8 rounded-lg bg-muted-warm text-xs font-bold">✕</button>
+        ${hasNative ? `<button id="pwa-install-now-btn" class="btn-compact h-[30px] px-2.5 rounded-lg text-white text-[11px] font-extrabold whitespace-nowrap" style="background:${esc(themeColor)}">Install</button>` : ''}
+        <button id="pwa-install-dismiss" aria-label="Dismiss install banner" class="btn-compact w-[28px] h-[28px] rounded-lg bg-muted-warm text-[11px] font-bold flex items-center justify-center">✕</button>
       </div>
     </div>
   `;
@@ -314,6 +328,15 @@ function renderInstallBanner({ name = 'This App', logo = '', themeColor = '#0F3D
     sessionStorage.setItem('pwa_install_dismissed', '1');
     banner.remove();
   };
+}
+
+export function syncInstallBannerForCart(isCartVisible) {
+  cartBarActive = !!isCartVisible;
+  if (typeof document === 'undefined') return;
+  const banner = document.getElementById('pwa-install-banner');
+  if (banner) {
+    banner.classList.toggle('hidden', cartBarActive);
+  }
 }
 
 let lastBannerCtx = { name: 'MyQRorder', logo: '', themeColor: '#0F3D2E', mode: 'customer' };

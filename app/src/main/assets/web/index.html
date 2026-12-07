@@ -15,10 +15,10 @@
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <link rel="stylesheet" href="/style.css" />
 </head>
-<body class="bg-cream text-main min-h-screen pb-28">
+<body class="bg-cream text-main min-h-screen">
 
   <!-- Offline Queue Banner -->
-  <div id="offline-banner" class="hidden bg-amber-500 text-black text-center text-xs font-bold py-2 px-4 sticky top-0 z-50 no-print"></div>
+  <div id="offline-banner" class="hidden bg-amber-500 text-black text-center text-xs font-bold py-1.5 px-3 sticky top-0 z-50 no-print"></div>
   <div id="sub-blocked-gate" class="hidden"></div>
 
   <!-- Loading Gate (prevents stale restaurant header flash before Firestore resolves) -->
@@ -29,161 +29,172 @@
     </div>
   </div>
 
-  <!-- Restaurant Header -->
-  <header id="cust-header" class="hidden bg-brand-green text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg no-print">
-    <div class="max-w-3xl mx-auto">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <img id="rest-logo" src="" alt="Restaurant Logo" class="hidden w-12 h-12 rounded-2xl object-cover border-2 border-white/25 bg-white" />
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 id="rest-name" class="font-serif-display text-xl sm:text-2xl font-bold leading-tight"></h1>
-            </div>
-            <div class="flex items-center gap-2 mt-1 flex-wrap text-xs">
-              <span id="table-pill" class="px-2.5 py-0.5 rounded-full bg-brand-terracotta text-white font-bold">Table</span>
-              <span id="branch-pill" class="hidden px-2 py-0.5 rounded-full bg-white/15 text-white font-semibold"></span>
-              <span id="open-pill" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 font-semibold">● Open Now</span>
-              <span id="wifi-pill" class="px-2 py-0.5 rounded-full bg-white/15 text-white/90 cursor-pointer" title="Tap to copy WiFi password">📶 WiFi</span>
+  <!-- Compact Mobile-First Sticky Top Header -->
+  <header id="cust-header" class="hidden sticky top-0 z-40 bg-brand-green text-white px-3 py-2 shadow-md no-print">
+    <div class="max-w-[480px] mx-auto space-y-1.5">
+      <!-- Row 1: Logo (44x44) + Name & single Table/Open pill + EN dropdown & Dark mode -->
+      <div class="flex items-center justify-between gap-2 flex-nowrap">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <img id="rest-logo" src="" alt="Restaurant Logo" class="hidden w-[44px] h-[44px] rounded-xl object-cover border border-white/25 bg-white shrink-0" />
+          <div class="min-w-0 flex-1">
+            <h1 id="rest-name" class="cust-rest-title text-white"></h1>
+            <div class="mt-0.5 flex items-center">
+              <span id="status-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-semibold leading-none text-white/95 max-w-full truncate">
+                <span id="open-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                <span id="table-status-text" class="truncate">Table T4 • Open Now</span>
+              </span>
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <select id="lang-select" aria-label="Language" class="bg-white/15 text-white text-xs font-semibold rounded-xl px-2 py-2 border border-white/20 outline-none">
+        <div class="flex items-center gap-1.5 shrink-0 flex-nowrap">
+          <select id="lang-select" aria-label="Language" class="btn-compact w-[58px] h-[32px] bg-white/15 text-white text-[12px] font-semibold rounded-lg px-1.5 border border-white/20 outline-none">
             <option value="en" class="text-black">EN</option>
             <option value="hi" class="text-black">हिंदी</option>
             <option value="te" class="text-black">తెలుగు</option>
           </select>
-          <button id="theme-toggle" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-base" aria-label="Toggle dark mode">🌙</button>
+          <button id="theme-toggle" class="btn-compact w-[32px] h-[32px] rounded-lg bg-white/15 flex items-center justify-center text-sm shrink-0" aria-label="Toggle dark mode">🌙</button>
         </div>
       </div>
 
-      <!-- Top Mode Selector: [Dine-In] [Takeaway] + [My Orders] + [Book Table] -->
-      <div class="mt-3 flex items-center gap-2 flex-wrap">
-        <div class="flex-1 min-w-[170px] grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/20">
-          <button id="top-mode-dinein" class="py-2 rounded-xl text-xs font-extrabold bg-brand-terracotta text-white shadow transition">🍽️ Dine-In</button>
-          <button id="top-mode-takeaway" class="py-2 rounded-xl text-xs font-extrabold text-white/85 hover:bg-white/10 transition">🛍️ Takeaway</button>
-        </div>
-        <button id="btn-my-orders" type="button" class="px-3 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0">🧾 My Orders</button>
-        <a id="nav-book-table" href="/book.html" class="px-3 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0">📅 Book Table</a>
+      <!-- Row 2: [Dine-In] [Takeaway] [My Orders] [Book Table] — 1 row, 36px height, 12px font -->
+      <div class="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
+        <button id="top-mode-dinein" type="button" class="btn-compact flex-1 min-w-0 h-[36px] px-1 rounded-xl text-[12px] font-bold bg-brand-terracotta text-white shadow truncate flex items-center justify-center">Dine-In</button>
+        <button id="top-mode-takeaway" type="button" class="btn-compact flex-1 min-w-0 h-[36px] px-1 rounded-xl text-[12px] font-bold bg-black/25 text-white/90 truncate flex items-center justify-center">Takeaway</button>
+        <button id="btn-my-orders" type="button" class="btn-compact flex-1 min-w-0 h-[36px] px-1 rounded-xl text-[12px] font-bold bg-black/25 text-white/90 truncate flex items-center justify-center">My Orders</button>
+        <a id="nav-book-table" href="/book.html" class="btn-compact flex-1 min-w-0 h-[36px] px-1 rounded-xl text-[12px] font-bold bg-black/25 text-white/90 truncate flex items-center justify-center">Book Table</a>
       </div>
 
-      <!-- Search Input -->
-      <div class="mt-3 relative">
-        <input id="search-input" type="search" placeholder="Search Biryani, Paneer, Chai..." class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white text-gray-900 text-sm shadow-sm outline-none focus:ring-2 focus:ring-orange-400" />
-        <span class="absolute left-3.5 top-3 text-gray-400">🔍</span>
+      <!-- Row 3: Search bar (40px, 12px radius, 13px font) -->
+      <div class="relative">
+        <input id="search-input" type="search" placeholder="Search Biryani, Paneer..." class="w-full h-[40px] pl-9 pr-3 rounded-[12px] bg-white text-gray-900 text-[13px] shadow-sm outline-none focus:ring-2 focus:ring-orange-400" />
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">🔍</span>
       </div>
     </div>
   </header>
 
-  <main id="cust-main" class="hidden max-w-3xl mx-auto px-4 mt-4 space-y-6 no-print">
+  <main id="cust-main" class="hidden max-w-[480px] mx-auto px-3 mt-2.5 space-y-3.5 pb-[84px] no-print">
 
-    <!-- Dynamic Homepage Theme Hero Banner -->
+    <!-- Dynamic Homepage Theme Hero Banner (Compact Mobile Height) -->
     <section id="hero-banner-slot"></section>
 
-    <!-- Active Order Tracking & Big Table Actions -->
-    <section id="active-order-section" class="hidden bg-card border border-warm rounded-2xl p-4 shadow-md space-y-4">
+    <!-- Active Order Tracking & Big Table Actions (Shown only when order exists) -->
+    <section id="active-order-section" class="hidden bg-card border border-warm rounded-2xl p-3.5 shadow-md space-y-3">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <span class="text-xs uppercase tracking-wider font-bold text-brand-terracotta" id="lbl-order-status">Live Order Status</span>
-          <h2 class="font-serif-display text-lg font-bold" id="active-order-title">KOT #101 • Table T4</h2>
+        <div class="min-w-0">
+          <span class="text-[11px] uppercase tracking-wider font-bold text-brand-terracotta" id="lbl-order-status">Live Order Status</span>
+          <h2 class="font-serif-display text-base font-bold truncate" id="active-order-title">KOT #101 • Table T4</h2>
         </div>
-        <div class="flex items-center gap-1.5">
-          <span id="active-order-pay-pill" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full border bg-red-100 text-red-800 border-red-300">UNPAID</span>
-          <span id="active-order-eta" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">ETA ~15 mins</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="active-order-pay-pill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-red-100 text-red-800 border-red-300">UNPAID</span>
+          <span id="active-order-eta" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">ETA ~15m</span>
         </div>
       </div>
 
       <!-- Progress Stepper -->
-      <div class="grid grid-cols-4 gap-1.5 text-center text-[11px] font-semibold">
-        <div id="step-received" class="p-2 rounded-xl bg-muted-warm">1. Received</div>
-        <div id="step-preparing" class="p-2 rounded-xl bg-muted-warm">2. Preparing</div>
-        <div id="step-ready" class="p-2 rounded-xl bg-muted-warm">3. Ready</div>
-        <div id="step-served" class="p-2 rounded-xl bg-muted-warm">4. Served</div>
+      <div class="grid grid-cols-4 gap-1 text-center text-[10px] font-semibold">
+        <div id="step-received" class="p-1.5 rounded-lg bg-muted-warm">1. Received</div>
+        <div id="step-preparing" class="p-1.5 rounded-lg bg-muted-warm">2. Preparing</div>
+        <div id="step-ready" class="p-1.5 rounded-lg bg-muted-warm">3. Ready</div>
+        <div id="step-served" class="p-1.5 rounded-lg bg-muted-warm">4. Served</div>
       </div>
 
-      <!-- Big 1-Thumb Table Action Buttons -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <button id="btn-call-waiter" class="py-3 px-3 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs sm:text-sm border border-amber-300 active:scale-95 transition">🔔 Call Waiter</button>
-        <button id="btn-ask-bill" class="py-3 px-3 rounded-xl bg-orange-100 text-orange-900 font-bold text-xs sm:text-sm border border-orange-300 active:scale-95 transition">🧾 Ask for Bill</button>
-        <button id="btn-add-more" class="py-3 px-3 rounded-xl bg-muted-warm text-main font-bold text-xs sm:text-sm border border-warm active:scale-95 transition">➕ Add More Items</button>
-        <button id="btn-view-bill" class="py-3 px-3 rounded-xl bg-brand-green text-white font-bold text-xs sm:text-sm shadow active:scale-95 transition">💳 View & Pay Bill</button>
-        <a id="btn-track-wa" target="_blank" rel="noopener" href="#" class="col-span-2 sm:col-span-1 py-3 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs sm:text-sm text-center shadow active:scale-95 transition">💬 Track WhatsApp</a>
+      <!-- Table Action Buttons -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-call-waiter" class="btn-compact h-[38px] px-2.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300 active:scale-95 transition">🔔 Call Waiter</button>
+        <button id="btn-ask-bill" class="btn-compact h-[38px] px-2.5 rounded-xl bg-orange-100 text-orange-900 font-bold text-xs border border-orange-300 active:scale-95 transition">🧾 Ask for Bill</button>
+        <button id="btn-add-more" class="btn-compact h-[38px] px-2.5 rounded-xl bg-muted-warm text-main font-bold text-xs border border-warm active:scale-95 transition">➕ Add More Items</button>
+        <button id="btn-view-bill" class="btn-compact h-[38px] px-2.5 rounded-xl bg-brand-green text-white font-bold text-xs shadow active:scale-95 transition">💳 View &amp; Pay Bill</button>
+        <a id="btn-track-wa" target="_blank" rel="noopener" href="#" class="btn-compact col-span-2 h-[38px] px-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shadow active:scale-95 transition">💬 Track on WhatsApp</a>
       </div>
-    </section>
-
-    <!-- Quick Table Actions even before ordering -->
-    <section id="quick-waiter-bar" class="flex items-center justify-between gap-2 bg-card border border-warm rounded-2xl px-3.5 py-2.5 shadow-sm">
-      <div class="text-xs text-muted-warm">Need water, cutlery, or help at <strong id="quick-table-label">T4</strong>?</div>
-      <button id="btn-quick-waiter" class="px-3.5 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold shrink-0">🔔 Call Waiter</button>
     </section>
 
     <!-- Dietary Filter Pills -->
-    <section class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-      <button data-diet="all" class="diet-pill px-4 py-2 rounded-full text-xs font-bold bg-brand-green text-white shrink-0">All</button>
-      <button data-diet="veg" class="diet-pill px-4 py-2 rounded-full text-xs font-bold bg-card border border-warm shrink-0 flex items-center gap-1.5"><span class="fssai-badge fssai-veg"></span> Veg</button>
-      <button data-diet="nonveg" class="diet-pill px-4 py-2 rounded-full text-xs font-bold bg-card border border-warm shrink-0 flex items-center gap-1.5"><span class="fssai-badge fssai-nonveg"></span> Non-Veg</button>
-      <button data-diet="jain" class="diet-pill px-4 py-2 rounded-full text-xs font-bold bg-card border border-warm shrink-0">🌿 Jain</button>
-      <button data-diet="vegan" class="diet-pill px-4 py-2 rounded-full text-xs font-bold bg-card border border-warm shrink-0">🥗 Vegan</button>
+    <section class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <button data-diet="all" class="diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-brand-green text-white shrink-0">All</button>
+      <button data-diet="veg" class="diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-card border border-warm shrink-0 flex items-center gap-1"><span class="fssai-badge fssai-veg"></span> Veg</button>
+      <button data-diet="nonveg" class="diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-card border border-warm shrink-0 flex items-center gap-1"><span class="fssai-badge fssai-nonveg"></span> Non-Veg</button>
+      <button data-diet="jain" class="diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-card border border-warm shrink-0">🌿 Jain</button>
+      <button data-diet="vegan" class="diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-card border border-warm shrink-0">🥗 Vegan</button>
     </section>
 
-    <!-- Available Offers & Coupons Carousel -->
-    <section id="offers-section" class="hidden space-y-2.5">
-      <div class="flex items-center justify-between">
-        <h2 class="font-serif-display text-lg font-bold">🎟️ Available Offers</h2>
-        <span id="offers-hh-pill" class="hidden text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900"></span>
+    <!-- Available Offers & Coupons (Compact Horizontal Chips) -->
+    <section id="offers-section" class="hidden space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-serif-display text-sm font-bold">🎟️ Available Offers</h2>
+        <span id="offers-hh-pill" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900"></span>
       </div>
-      <div id="offers-carousel" class="flex gap-3 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="offers-carousel" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </section>
+
+    <!-- Popular Dishes (High Visibility Near Top) -->
+    <section id="popular-section">
+      <h2 id="lbl-popular" class="font-serif-display text-base font-bold mb-2">Popular Dishes</h2>
+      <div id="popular-grid" class="grid grid-cols-1 gap-2.5"></div>
     </section>
 
     <!-- Today's Special Carousel -->
     <section id="specials-section">
-      <div class="flex items-center justify-between mb-2.5">
-        <h2 id="lbl-todays-special" class="font-serif-display text-xl font-bold">Today's Special</h2>
-        <span id="happy-hour-badge" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-brand-terracotta text-white">⚡ Happy Hour Active</span>
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="lbl-todays-special" class="font-serif-display text-base font-bold">Today's Special</h2>
+        <span id="happy-hour-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-terracotta text-white">⚡ Happy Hour Active</span>
       </div>
-      <div id="specials-carousel" class="flex gap-3 overflow-x-auto no-scrollbar pb-2"></div>
+      <div id="specials-carousel" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
     </section>
 
-    <!-- Sticky Category Tabs -->
-    <nav class="sticky top-0 z-30 bg-cream/95 backdrop-blur py-2 -mx-4 px-4 border-b border-warm">
-      <div id="category-tabs" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+    <!-- Category Tabs -->
+    <nav class="bg-cream py-1.5 -mx-3 px-3 border-b border-warm">
+      <div id="category-tabs" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
     </nav>
 
-    <!-- Popular Items Strip -->
-    <section id="popular-section">
-      <h2 id="lbl-popular" class="font-serif-display text-lg font-bold mb-2.5">Popular Dishes</h2>
-      <div id="popular-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-    </section>
-
     <!-- Full Categorized Menu -->
-    <section id="menu-list" class="space-y-6"></section>
+    <section id="menu-list" class="space-y-5"></section>
 
-    <!-- Staff / Demo Quick Links Footer -->
-    <footer class="pt-6 pb-8 text-center text-xs text-muted-warm border-t border-warm space-y-2">
-      <p id="rest-address-footer"></p>
-      <div class="flex flex-wrap justify-center gap-3 pt-1">
-        <button id="btn-cust-install-pwa" type="button" class="hidden underline text-brand-green font-bold">📲 Add To Home Screen</button>
-        <a href="/kitchen.html" class="underline hover:text-brand-terracotta">Kitchen Display</a>
-        <a href="/counter.html" class="underline hover:text-brand-terracotta">Counter</a>
-        <a href="/manager.html" class="underline hover:text-brand-terracotta">Manager</a>
-        <a href="/super-admin" class="underline hover:text-brand-terracotta">Super Admin</a>
+    <!-- Footer Section 1: Clean 1-2 line Address + WiFi/Branch info + Single 10px Staff Login Link -->
+    <footer id="cust-footer" class="pt-4 pb-3 text-center border-t border-warm space-y-1">
+      <p id="rest-address-footer" class="text-[11px] text-muted-warm leading-snug line-clamp-2 max-w-[380px] mx-auto"></p>
+      <p id="footer-wifi-branch" class="hidden text-[11px] text-muted-warm truncate cursor-pointer"></p>
+      <div class="pt-1 flex items-center justify-center gap-3 leading-none">
+        <button id="btn-cust-install-pwa" type="button" class="btn-compact hidden text-[10px] underline text-brand-green font-bold">📲 Add To Home Screen</button>
+        <button id="btn-staff-login" type="button" class="btn-compact text-[10px] text-gray-400 hover:text-gray-600 underline">Staff Login</button>
       </div>
     </footer>
   </main>
 
-  <!-- Sticky Bottom Cart Bar -->
-  <div id="sticky-cart-bar" class="hidden fixed bottom-3 left-3 right-3 z-40 max-w-3xl mx-auto no-print">
-    <button id="open-cart-btn" class="w-full bg-brand-terracotta text-white rounded-2xl px-5 py-3.5 shadow-2xl flex items-center justify-between font-bold active:scale-[0.99] transition">
-      <div class="text-left">
-        <div id="cart-bar-count" class="text-sm">2 items in Table Cart</div>
-        <div class="text-[11px] opacity-90">Shared live across Table <span id="cart-bar-table">T4</span></div>
-      </div>
-      <div class="flex items-center gap-2">
-        <span id="cart-bar-total" class="text-base font-extrabold">₹540</span>
-        <span class="bg-white/20 px-3 py-1.5 rounded-xl text-xs">View Cart →</span>
+  <!-- Sticky Bottom Cart Bar (56px Orange, sits cleanly above 60px Bottom Nav) -->
+  <div id="sticky-cart-bar" class="hidden fixed left-0 right-0 z-40 max-w-[480px] mx-auto no-print" style="bottom: calc(60px + env(safe-area-inset-bottom, 0px));">
+    <button id="open-cart-btn" class="btn-compact w-full h-[56px] bg-brand-terracotta text-white rounded-t-[14px] px-[12px] py-[10px] shadow-[0_-4px_16px_rgba(0,0,0,0.18)] flex items-center justify-between gap-2 flex-nowrap active:scale-[0.99] transition">
+      <div id="cart-bar-left" class="text-[12px] font-bold truncate">2 items • Table T4</div>
+      <div class="flex items-center gap-2 shrink-0 flex-nowrap">
+        <span id="cart-bar-total" class="text-[16px] font-extrabold whitespace-nowrap">₹357</span>
+        <span class="bg-white text-brand-terracotta px-3 py-1.5 rounded-xl text-[12px] font-extrabold whitespace-nowrap shadow-sm">View Cart →</span>
       </div>
     </button>
   </div>
+
+  <!-- Fixed Bottom Navigation Bar (4 Customer Buttons: Home, Orders, Cart, Help) -->
+  <nav id="cust-bottom-nav" class="hidden fixed bottom-0 left-0 right-0 z-40 no-print">
+    <div class="max-w-[480px] mx-auto bg-white dark:bg-[#1B2320] border-t border-warm shadow-[0_-4px_14px_rgba(0,0,0,0.08)]" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+      <div class="h-[60px] grid grid-cols-4 items-center text-center">
+        <button id="bnav-home" type="button" class="flex flex-col items-center justify-center gap-0.5 h-full text-brand-green font-bold">
+          <span class="text-lg leading-none">🏠</span>
+          <span class="text-[11px] leading-none">Home</span>
+        </button>
+        <button id="bnav-orders" type="button" class="flex flex-col items-center justify-center gap-0.5 h-full text-muted-warm font-semibold">
+          <span class="text-lg leading-none">🧾</span>
+          <span class="text-[11px] leading-none">Orders</span>
+        </button>
+        <button id="bnav-cart" type="button" class="relative flex flex-col items-center justify-center gap-0.5 h-full text-muted-warm font-semibold">
+          <span class="text-lg leading-none">🛒</span>
+          <span id="bnav-cart-badge" class="hidden absolute top-1.5 right-5 min-w-[16px] h-[16px] px-1 rounded-full bg-brand-terracotta text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+          <span class="text-[11px] leading-none">Cart</span>
+        </button>
+        <button id="bnav-help" type="button" class="flex flex-col items-center justify-center gap-0.5 h-full text-muted-warm font-semibold">
+          <span class="text-lg leading-none">💬</span>
+          <span class="text-[11px] leading-none">Help</span>
+        </button>
+      </div>
+    </div>
+  </nav>
 
   <!-- Cart & Checkout Drawer Modal -->
   <div id="cart-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center no-print">
@@ -371,6 +382,48 @@
     </div>
   </div>
 
+  <!-- Table Help, WiFi & Branch Info Modal -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center no-print">
+    <div class="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 animate-slide-up">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-display text-lg font-bold">Table Service &amp; Info</h3>
+          <p id="help-table-subtitle" class="text-xs text-muted-warm">Table T4 • Quick Assistance</p>
+        </div>
+        <button id="close-help-btn" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div id="help-info-card" class="p-3 rounded-2xl bg-muted-warm border border-warm text-xs space-y-1.5">
+        <div id="help-branch-row" class="hidden font-semibold text-main"></div>
+        <div id="help-wifi-row" class="flex items-center justify-between gap-2">
+          <span id="help-wifi-text" class="truncate font-semibold">📶 Free WiFi</span>
+          <button id="help-copy-wifi" type="button" class="hidden btn-compact px-2.5 py-1 rounded-lg bg-brand-green text-white text-[11px] font-bold shrink-0">Copy</button>
+        </div>
+        <div id="help-addr-row" class="text-[11px] text-muted-warm"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="help-call-waiter" type="button" class="h-[44px] rounded-xl bg-amber-500 text-white text-xs font-extrabold shadow">🔔 Call Waiter</button>
+        <button id="help-ask-bill" type="button" class="h-[44px] rounded-xl bg-brand-green text-white text-xs font-extrabold shadow">🧾 View / Ask Bill</button>
+      </div>
+      <a id="help-call-rest" href="tel:" class="hidden w-full h-[44px] rounded-xl border border-warm bg-cream text-main text-xs font-bold flex items-center justify-center">📞 Call Restaurant</a>
+    </div>
+  </div>
+
+  <!-- Staff Portal Chooser Modal (Opened from 10px Footer Staff Login) -->
+  <div id="staff-portal-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center no-print">
+    <div class="bg-card w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-3 animate-slide-up">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif-display text-lg font-bold">Staff &amp; Admin Portal</h3>
+        <button id="close-staff-portal-btn" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
+        <a href="/kitchen.html" class="h-[44px] rounded-xl bg-muted-warm border border-warm flex items-center justify-center">👨‍🍳 Kitchen Display</a>
+        <a href="/counter.html" class="h-[44px] rounded-xl bg-muted-warm border border-warm flex items-center justify-center">🧾 Counter</a>
+        <a href="/manager.html" class="h-[44px] rounded-xl bg-brand-green text-white flex items-center justify-center">📊 Manager</a>
+        <a href="/super-admin" class="h-[44px] rounded-xl bg-gray-900 text-white flex items-center justify-center">🛡️ Super Admin</a>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import {
       initBackend, setActiveRestaurantId, setActiveBranchId, subscribeCollection, subscribeDoc,
@@ -386,7 +439,7 @@
     import {
       applyHomepageTheme, renderCustomerHeroBanner, getMenuGridClass, renderDishCardByTemplate, getHomepageTemplate
     } from '/homepage-themes.js';
-    import { initPwaFeatures, hidePwaSplash, canInstallPwa, promptInstallPwa } from '/pwa.js';
+    import { initPwaFeatures, hidePwaSplash, canInstallPwa, promptInstallPwa, syncInstallBannerForCart } from '/pwa.js';
     import {
       formatCouponBadge, validateAndCalculateCoupon, calculateOrderTotals, getHappyHourDiscount, getTodayStr, normalizeCouponCode
     } from '/coupons.js';
@@ -461,19 +514,30 @@
     applyThemeFromStorage();
     setupOfflineBanner();
 
+    function syncHeaderStatusPill() {
+      const el = document.getElementById('table-status-text');
+      const dot = document.getElementById('open-status-dot');
+      if (!el) return;
+      const isTk = state.orderMode === 'takeaway';
+      const isOpen = state.restaurant ? state.restaurant.isOpen !== false : true;
+      const leftTxt = isTk ? 'Takeaway' : `${t('table')} ${tableNo}`;
+      const rightTxt = isOpen ? t('open') : t('closed');
+      el.textContent = `${leftTxt} • ${rightTxt}`;
+      if (dot) {
+        dot.className = `w-1.5 h-1.5 rounded-full shrink-0 ${isOpen ? 'bg-emerald-400' : 'bg-red-400'}`;
+      }
+    }
+
     function syncTopModeUI() {
       const isTk = state.orderMode === 'takeaway';
-      document.getElementById('top-mode-dinein').className = !isTk
-        ? 'py-2 rounded-xl text-xs font-extrabold bg-brand-terracotta text-white shadow transition'
-        : 'py-2 rounded-xl text-xs font-extrabold text-white/85 hover:bg-white/10 transition';
-      document.getElementById('top-mode-takeaway').className = isTk
-        ? 'py-2 rounded-xl text-xs font-extrabold bg-brand-terracotta text-white shadow transition'
-        : 'py-2 rounded-xl text-xs font-extrabold text-white/85 hover:bg-white/10 transition';
-      document.getElementById('table-pill').classList.toggle('hidden', isTk);
-      document.getElementById('quick-waiter-bar').classList.toggle('hidden', isTk || !!getActiveTableOrder());
+      const activeCls = 'btn-compact flex-1 min-w-0 h-[36px] px-1 rounded-xl text-[12px] font-bold bg-brand-terracotta text-white shadow truncate flex items-center justify-center';
+      const idleCls = 'btn-compact flex-1 min-w-0 h-[36px] px-1 rounded-xl text-[12px] font-bold bg-black/25 text-white/90 truncate flex items-center justify-center';
+      document.getElementById('top-mode-dinein').className = !isTk ? activeCls : idleCls;
+      document.getElementById('top-mode-takeaway').className = isTk ? activeCls : idleCls;
       document.getElementById('takeaway-pickup-box').classList.toggle('hidden', !isTk);
       document.getElementById('drawer-table-no').textContent = isTk ? 'TAKEAWAY' : tableNo;
-      document.getElementById('cart-bar-table').textContent = isTk ? 'Takeaway' : tableNo;
+      syncHeaderStatusPill();
+      renderCartBar();
     }
 
     document.getElementById('top-mode-dinein').onclick = () => {
@@ -493,8 +557,6 @@
     // Restore saved customer info
     document.getElementById('cust-name').value = localStorage.getItem('annapurna_cust_name') || '';
     document.getElementById('cust-phone').value = localStorage.getItem('annapurna_cust_phone') || '';
-    document.getElementById('table-pill').textContent = `${t('table')} ${tableNo}`;
-    document.getElementById('quick-table-label').textContent = tableNo;
     syncTopModeUI();
 
     const langSelect = document.getElementById('lang-select');
@@ -506,7 +568,7 @@
     };
 
     function applyTranslations() {
-      document.getElementById('table-pill').textContent = `${t('table')} ${tableNo}`;
+      syncHeaderStatusPill();
       document.getElementById('search-input').placeholder = t('searchPlaceholder');
       document.getElementById('lbl-todays-special').textContent = t('todaysSpecial');
       document.getElementById('lbl-popular').textContent = t('popularItems');
@@ -535,8 +597,8 @@
         state.dietFilter = btn.dataset.diet;
         document.querySelectorAll('.diet-pill').forEach(b => {
           b.className = b === btn
-            ? 'diet-pill px-4 py-2 rounded-full text-xs font-bold bg-brand-green text-white shrink-0 flex items-center gap-1.5'
-            : 'diet-pill px-4 py-2 rounded-full text-xs font-bold bg-card border border-warm shrink-0 flex items-center gap-1.5';
+            ? 'diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-brand-green text-white shrink-0 flex items-center gap-1'
+            : 'diet-pill btn-compact h-[32px] px-3 rounded-full text-[12px] font-bold bg-card border border-warm shrink-0 flex items-center gap-1';
         });
         renderMenu();
       };
@@ -592,9 +654,12 @@
       document.getElementById('rest-name').textContent = '';
       const logoEl = document.getElementById('rest-logo');
       if (logoEl) { logoEl.src = ''; logoEl.classList.add('hidden'); }
-      document.getElementById('branch-pill').classList.add('hidden');
+      const fwb = document.getElementById('footer-wifi-branch');
+      if (fwb) { fwb.textContent = ''; fwb.classList.add('hidden'); }
       document.getElementById('sticky-cart-bar').classList.add('hidden');
+      document.getElementById('cust-bottom-nav')?.classList.add('hidden');
       document.getElementById('active-order-section').classList.add('hidden');
+      syncInstallBannerForCart(false);
       renderDemoBanner(null);
     }
 
@@ -607,10 +672,62 @@
       document.getElementById('cust-header').classList.add('hidden');
       document.getElementById('cust-main').classList.add('hidden');
       document.getElementById('sticky-cart-bar').classList.add('hidden');
+      document.getElementById('cust-bottom-nav')?.classList.add('hidden');
+      syncInstallBannerForCart(false);
       const blk = document.getElementById('sub-blocked-gate');
       blk.classList.remove('hidden');
       renderRestaurantNotFound(blk, { reason, host, slug });
       hidePwaSplash();
+    }
+
+    let activeBranchName = '';
+    function syncFooterAndHelpInfo(doc) {
+      const r = doc || state.restaurant || {};
+      const fwb = document.getElementById('footer-wifi-branch');
+      const parts = [];
+      if (activeBranchName) parts.push(`📍 ${activeBranchName}`);
+      if (r.wifiPassword) parts.push(`📶 WiFi: ${r.wifiPassword}`);
+      if (fwb) {
+        if (parts.length) {
+          fwb.textContent = parts.join(' • ');
+          fwb.classList.remove('hidden');
+          fwb.onclick = () => {
+            if (r.wifiPassword && navigator.clipboard) {
+              navigator.clipboard.writeText(r.wifiPassword);
+              showToast('WiFi password copied!', 'success');
+            }
+          };
+        } else {
+          fwb.classList.add('hidden');
+        }
+      }
+      const brRow = document.getElementById('help-branch-row');
+      if (brRow) {
+        brRow.textContent = `📍 Branch: ${activeBranchName}`;
+        brRow.classList.toggle('hidden', !activeBranchName);
+      }
+      const wifiTxt = document.getElementById('help-wifi-text');
+      const copyWifiBtn = document.getElementById('help-copy-wifi');
+      if (wifiTxt) wifiTxt.textContent = r.wifiPassword ? `📶 WiFi Password: ${r.wifiPassword}` : '📶 Complimentary Guest WiFi';
+      if (copyWifiBtn) {
+        copyWifiBtn.classList.toggle('hidden', !r.wifiPassword);
+        copyWifiBtn.onclick = () => {
+          if (r.wifiPassword && navigator.clipboard) {
+            navigator.clipboard.writeText(r.wifiPassword);
+            showToast('WiFi password copied!', 'success');
+          }
+        };
+      }
+      const addrRow = document.getElementById('help-addr-row');
+      if (addrRow) addrRow.textContent = [r.address, r.phone].filter(Boolean).join(' • ');
+      const callRest = document.getElementById('help-call-rest');
+      if (callRest) {
+        const cleanPhone = String(r.phone || '').replace(/\s+/g, '');
+        callRest.href = cleanPhone ? `tel:${cleanPhone}` : '#';
+        callRest.classList.toggle('hidden', !cleanPhone);
+      }
+      const subEl = document.getElementById('help-table-subtitle');
+      if (subEl) subEl.textContent = `${state.orderMode === 'takeaway' ? 'Takeaway' : `Table ${tableNo}`} • ${r.name || 'Service Desk'}`;
     }
 
     function onRestaurantDocUpdate(doc) {
@@ -625,6 +742,8 @@
         document.getElementById('cust-header').classList.add('hidden');
         document.getElementById('cust-main').classList.add('hidden');
         document.getElementById('sticky-cart-bar').classList.add('hidden');
+        document.getElementById('cust-bottom-nav')?.classList.add('hidden');
+        syncInstallBannerForCart(false);
         const blk = document.getElementById('sub-blocked-gate');
         blk.classList.remove('hidden');
         renderSubscriptionBlocked(blk, doc, { isCustomer: true });
@@ -634,6 +753,7 @@
       document.getElementById('sub-blocked-gate').classList.add('hidden');
       document.getElementById('cust-header').classList.remove('hidden');
       document.getElementById('cust-main').classList.remove('hidden');
+      document.getElementById('cust-bottom-nav')?.classList.remove('hidden');
 
       document.title = `${doc.name || 'Menu'} — QR Menu & Table Ordering`;
       document.getElementById('rest-name').textContent = doc.name || '';
@@ -646,20 +766,9 @@
         logoEl.src = '';
         logoEl.classList.add('hidden');
       }
-      document.getElementById('rest-address-footer').textContent = `${doc.address || ''} ${doc.phone ? `• ${doc.phone}` : ''}`;
-      const openPill = document.getElementById('open-pill');
-      openPill.textContent = doc.isOpen !== false ? `● ${t('open')}` : `● ${t('closed')}`;
-      openPill.className = doc.isOpen !== false
-        ? 'px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 font-semibold'
-        : 'px-2 py-0.5 rounded-full bg-red-500/30 text-red-100 font-semibold';
-      const wifiPill = document.getElementById('wifi-pill');
-      wifiPill.textContent = doc.wifiPassword ? `📶 WiFi: ${doc.wifiPassword}` : '📶 Free WiFi';
-      wifiPill.onclick = () => {
-        if (doc.wifiPassword && navigator.clipboard) {
-          navigator.clipboard.writeText(doc.wifiPassword);
-          showToast('WiFi password copied!', 'success');
-        }
-      };
+      document.getElementById('rest-address-footer').textContent = [doc.address, doc.phone].filter(Boolean).join(' • ');
+      syncHeaderStatusPill();
+      syncFooterAndHelpInfo(doc);
       if (doc.googleReviewUrl) document.getElementById('google-review-link').href = doc.googleReviewUrl;
       document.getElementById('top-mode-takeaway').classList.toggle('hidden', doc.takeawayEnabled === false);
       state.activeTemplate = applyHomepageTheme(doc);
@@ -676,14 +785,12 @@
       const bKey = resolvedBranchId || 'main';
       if (resolvedBranchId) {
         unsubDataList.push(subscribeDoc('branches', resolvedBranchId, (br) => {
-          const bp = document.getElementById('branch-pill');
-          if (br?.name) {
-            bp.textContent = `📍 ${br.name}`;
-            bp.classList.remove('hidden');
-          } else {
-            bp.classList.add('hidden');
-          }
+          activeBranchName = br?.name || '';
+          syncFooterAndHelpInfo();
         }));
+      } else {
+        activeBranchName = '';
+        syncFooterAndHelpInfo();
       }
       unsubDataList.push(
         subscribeDoc('settings', `payments_${targetRestId}`, (d) => { if (d) { state.paymentSettings = d; renderCartBar(); renderCartModalItems(); } }),
@@ -776,6 +883,7 @@
       document.getElementById('sub-blocked-gate').classList.add('hidden');
       document.getElementById('cust-header').classList.add('hidden');
       document.getElementById('cust-main').classList.add('hidden');
+      document.getElementById('cust-bottom-nav')?.classList.add('hidden');
       document.getElementById('route-loading').classList.remove('hidden');
 
       const hint = detectTenantFromLocation();
@@ -928,20 +1036,16 @@
       wrap.innerHTML = offers.map(c => {
         const applied = normalizeCouponCode(state.appliedCouponCode) === normalizeCouponCode(c.code);
         return `
-          <div class="min-w-[235px] max-w-[250px] bg-card border-2 ${applied ? 'border-emerald-600 bg-emerald-50/40' : 'border-dashed border-brand-terracotta/50'} rounded-2xl p-3 shadow-sm shrink-0 flex flex-col justify-between gap-2">
-            <div>
-              <div class="flex items-center justify-between gap-1.5">
-                <span class="px-2 py-0.5 rounded-lg bg-brand-green text-white font-mono text-[11px] font-extrabold">${esc(c.code)}</span>
-                ${!c.restaurantId ? '<span class="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">GLOBAL</span>' : ''}
+          <button type="button" data-offer-code="${esc(c.code)}" class="btn-compact min-w-[185px] max-w-[230px] h-[42px] bg-card border ${applied ? 'border-emerald-600 bg-emerald-50/50' : 'border-dashed border-brand-terracotta/70'} rounded-xl px-2.5 shrink-0 flex items-center justify-between gap-2 text-left shadow-sm">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1">
+                <span class="px-1.5 py-0.5 rounded bg-brand-green text-white font-mono text-[10px] font-extrabold leading-none">${esc(c.code)}</span>
+                <span class="text-[11px] font-extrabold text-brand-terracotta truncate">${esc(formatCouponBadge(c))}</span>
               </div>
-              <div class="font-extrabold text-sm text-brand-terracotta mt-1.5">${esc(formatCouponBadge(c))}</div>
-              <div class="text-xs font-bold truncate">${esc(c.title || '')}</div>
-              <div class="text-[11px] text-muted-warm mt-0.5">${Number(c.minOrderAmount) > 0 ? `Min order ${formatINR(c.minOrderAmount)}` : 'No min order'}</div>
+              <div class="text-[10px] text-muted-warm truncate mt-0.5">${Number(c.minOrderAmount) > 0 ? `Min ${formatINR(c.minOrderAmount)}` : esc(c.title || 'All orders')}</div>
             </div>
-            <button type="button" data-offer-code="${esc(c.code)}" class="w-full py-1.5 rounded-xl text-xs font-extrabold ${applied ? 'bg-emerald-600 text-white' : 'bg-brand-terracotta text-white'}">
-              ${applied ? '✓ Applied (Tap to View)' : 'Tap to Apply'}
-            </button>
-          </div>
+            <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold shrink-0 ${applied ? 'bg-emerald-600 text-white' : 'bg-brand-terracotta text-white'}">${applied ? '✓' : 'Apply'}</span>
+          </button>
         `;
       }).join('');
 
@@ -964,7 +1068,7 @@
       const wrap = document.getElementById('category-tabs');
       const tabs = [{ id: 'all', name: t('all') }, ...state.categories];
       wrap.innerHTML = tabs.map(cat => `
-        <button data-cat="${cat.id}" class="px-4 py-2 rounded-full text-xs font-bold shrink-0 transition ${state.selectedCategory === cat.id ? 'bg-brand-terracotta text-white shadow' : 'bg-card border border-warm text-main'}">
+        <button data-cat="${cat.id}" class="btn-compact h-[34px] px-3.5 rounded-full text-[12px] font-bold shrink-0 transition ${state.selectedCategory === cat.id ? 'bg-brand-terracotta text-white shadow' : 'bg-card border border-warm text-main'}">
           ${cat.name}
         </button>
       `).join('');
@@ -1005,21 +1109,24 @@
       const tpl = state.activeTemplate || getHomepageTemplate(state.restaurant?.homepageTemplate || 'classic_list');
       sec.classList.toggle('hidden', specials.length === 0);
       wrap.innerHTML = specials.map(item => `
-        <div class="min-w-[230px] max-w-[230px] bg-card border border-warm rounded-2xl overflow-hidden shadow-sm shrink-0 ${item.isAvailable === false ? 'opacity-55 grayscale' : ''}">
-          <div class="h-28 w-full bg-muted-warm relative">
-            <img loading="lazy" src="${item.image}" alt="${item.name}" class="w-full h-full object-cover" />
+        <div class="min-w-[235px] max-w-[245px] bg-card border border-warm rounded-2xl overflow-hidden shadow-sm shrink-0 flex flex-col justify-between ${item.isAvailable === false ? 'opacity-55 grayscale' : ''}">
+          <div class="h-[116px] w-full bg-muted-warm relative">
+            <img loading="lazy" src="${esc(item.image)}" alt="${esc(item.name)}" class="w-full h-full object-cover" />
             <span class="absolute top-2 left-2 bg-brand-green text-white text-[10px] font-bold px-2 py-0.5 rounded-full">★ Special</span>
           </div>
-          <div class="p-3">
-            <div class="flex items-center gap-1.5">
-              <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
-              <h4 class="font-bold text-sm truncate" style="font-family:${tpl.displayFont}">${esc(item.name)}</h4>
+          <div class="p-2.5 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
+                <h4 class="text-[15px] font-bold leading-snug line-clamp-1" style="font-family:${tpl.displayFont}">${esc(item.name)}</h4>
+              </div>
+              ${item.teluguName ? `<div class="text-[12px] font-semibold text-brand-terracotta truncate mt-0.5">${esc(item.teluguName)}</div>` : ''}
+              ${item.description ? `<p class="text-[12px] text-muted-warm line-clamp-2 mt-0.5">${esc(item.description)}</p>` : ''}
             </div>
-            ${item.teluguName ? `<div class="text-[11px] font-semibold text-brand-terracotta truncate mt-0.5">${esc(item.teluguName)}</div>` : ''}
-            <div class="flex items-center justify-between mt-2">
-              <span class="font-extrabold text-sm ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${formatINR(getEffectivePrice(item))}</span>
-              <button data-add-id="${item.id}" ${item.isAvailable === false ? 'disabled' : ''} class="px-3 py-1 rounded-lg text-xs font-bold ${item.isAvailable === false ? 'bg-gray-300 text-gray-600' : 'bg-brand-terracotta text-white'}">
-                ${item.isAvailable === false ? t('soldOut') : t('add')}
+            <div class="flex items-center justify-between gap-2 mt-2">
+              <span class="text-[15px] font-extrabold ${tpl.isDark ? 'text-amber-300' : 'text-brand-green'}">${formatINR(getEffectivePrice(item))}</span>
+              <button data-add-id="${esc(item.id)}" ${item.isAvailable === false ? 'disabled' : ''} class="btn-compact h-[36px] min-w-[84px] px-3 rounded-xl text-[13px] font-extrabold whitespace-nowrap ${item.isAvailable === false ? 'bg-gray-300 text-gray-600' : 'bg-brand-terracotta text-white shadow active:scale-95'}">
+                ${item.isAvailable === false ? t('soldOut') : `+ ${t('add')}`}
               </button>
             </div>
           </div>
@@ -1178,10 +1285,25 @@
     function renderCartBar() {
       const bar = document.getElementById('sticky-cart-bar');
       const count = state.tableCart.items.reduce((s, i) => s + i.qty, 0);
-      bar.classList.toggle('hidden', count === 0);
-      const { total, discount } = calcCartTotals();
-      document.getElementById('cart-bar-count').textContent = `${count} ${t('items')} in ${state.tableCart.orderType === 'takeaway' ? 'Takeaway' : 'Table'} Cart${discount > 0 ? ` • Saved ${formatINR(discount)}` : ''}`;
-      document.getElementById('cart-bar-total').textContent = formatINR(total);
+      const visible = count > 0;
+      if (bar) bar.classList.toggle('hidden', !visible);
+      const mainEl = document.getElementById('cust-main');
+      if (mainEl) {
+        mainEl.classList.toggle('pb-[132px]', visible);
+        mainEl.classList.toggle('pb-[84px]', !visible);
+      }
+      const badgeEl = document.getElementById('bnav-cart-badge');
+      if (badgeEl) {
+        badgeEl.textContent = count > 99 ? '99+' : String(count);
+        badgeEl.classList.toggle('hidden', !visible);
+      }
+      syncInstallBannerForCart(visible);
+      const { total } = calcCartTotals();
+      const targetLbl = state.tableCart.orderType === 'takeaway' ? 'Takeaway' : `${t('table')} ${tableNo}`;
+      const leftEl = document.getElementById('cart-bar-left');
+      if (leftEl) leftEl.textContent = `${count} ${count === 1 ? 'item' : t('items')} • ${targetLbl}`;
+      const totEl = document.getElementById('cart-bar-total');
+      if (totEl) totEl.textContent = formatINR(total);
     }
 
     function renderCartModalItems() {
@@ -1335,13 +1457,15 @@
       document.getElementById('pickup-datetime').classList.remove('hidden');
     };
 
-    document.getElementById('open-cart-btn').onclick = () => {
+    function openCartDrawer() {
       const tableDoc = state.tables.find(tb => tb.tableNo === tableNo);
       const needsOtp = state.restaurant?.requireOtp && (!tableDoc || tableDoc.status === 'free') && !state.otpVerified;
       document.getElementById('cust-otp-box').classList.toggle('hidden', !needsOtp);
       renderCartModalItems();
       document.getElementById('cart-modal').classList.remove('hidden');
-    };
+    }
+
+    document.getElementById('open-cart-btn').onclick = openCartDrawer;
     document.getElementById('close-cart-btn').onclick = () => document.getElementById('cart-modal').classList.add('hidden');
 
     document.getElementById('cust-send-otp').onclick = async () => {
@@ -1543,9 +1667,7 @@
     function renderActiveOrder() {
       const ord = getActiveTableOrder();
       const sec = document.getElementById('active-order-section');
-      const quickBar = document.getElementById('quick-waiter-bar');
       sec.classList.toggle('hidden', !ord);
-      quickBar.classList.toggle('hidden', !!ord || state.orderMode === 'takeaway');
       if (!ord) {
         if (currentBillOrder && !document.getElementById('bill-modal').classList.contains('hidden')) {
           const fresh = [...state.orders, ...state.takeawayOrders].find(x => x.id === currentBillOrder.id);
@@ -1605,7 +1727,6 @@
     }
 
     document.getElementById('btn-call-waiter').onclick = callWaiterAction;
-    document.getElementById('btn-quick-waiter').onclick = callWaiterAction;
     document.getElementById('btn-ask-bill').onclick = async () => {
       const tableDoc = state.tables.find(tb => tb.tableNo === tableNo);
       if (tableDoc) await updateDocument('tables', tableDoc.id, { status: 'bill_requested' });
@@ -1888,14 +2009,45 @@
       });
     }
 
-    document.getElementById('btn-my-orders').onclick = () => {
+    function openMyOrdersDrawer() {
       const pf = document.getElementById('my-orders-phone-filter');
       if (pf && !pf.value) pf.value = localStorage.getItem('annapurna_cust_phone') || '';
       renderMyOrdersList();
       document.getElementById('my-orders-modal').classList.remove('hidden');
-    };
+    }
+
+    document.getElementById('btn-my-orders').onclick = openMyOrdersDrawer;
     document.getElementById('close-my-orders-btn').onclick = () => document.getElementById('my-orders-modal').classList.add('hidden');
     document.getElementById('my-orders-phone-filter').oninput = () => renderMyOrdersList();
+
+    // Bottom Navigation & Help / Staff Modals
+    document.getElementById('bnav-home').onclick = () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    document.getElementById('bnav-orders').onclick = openMyOrdersDrawer;
+    document.getElementById('bnav-cart').onclick = openCartDrawer;
+    document.getElementById('bnav-help').onclick = () => {
+      syncFooterAndHelpInfo();
+      document.getElementById('help-modal').classList.remove('hidden');
+    };
+    document.getElementById('close-help-btn').onclick = () => document.getElementById('help-modal').classList.add('hidden');
+    document.getElementById('help-call-waiter').onclick = async () => {
+      await callWaiterAction();
+      document.getElementById('help-modal').classList.add('hidden');
+    };
+    document.getElementById('help-ask-bill').onclick = async () => {
+      document.getElementById('help-modal').classList.add('hidden');
+      const tableDoc = state.tables.find(tb => tb.tableNo === tableNo);
+      if (tableDoc) await updateDocument('tables', tableDoc.id, { status: 'bill_requested' });
+      openBillModal();
+    };
+    document.getElementById('btn-staff-login').onclick = () => {
+      document.getElementById('staff-portal-modal').classList.remove('hidden');
+    };
+    document.getElementById('close-staff-portal-btn').onclick = () => {
+      document.getElementById('staff-portal-modal').classList.add('hidden');
+    };
+
     window.addEventListener('popstate', () => loadTenantRoute());
   </script>
 </body>

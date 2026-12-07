@@ -672,33 +672,106 @@ export const POSTER_TEMPLATES = [
   { id: 'review', name: 'Review Poster', sizeLabel: '1080×1080 Square', width: 1080, height: 1080, badge: 'RATE US 5 STARS ★' }
 ];
 
-function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
-  const words = String(text || '').split(/\s+/);
-  let line = '';
-  let lines = 0;
-  for (let i = 0; i < words.length; i++) {
-    const test = line ? `${line} ${words[i]}` : words[i];
-    if (ctx.measureText(test).width > maxWidth && line) {
-      ctx.fillText(line, x, y + lines * lineHeight);
-      lines++;
-      line = words[i];
-      if (lines >= maxLines - 1) break;
+function computeWrappedLines(ctx, text, maxWidth) {
+  const rawWords = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!rawWords.length) return [];
+  const lines = [];
+  let current = '';
+
+  const pushBrokenWord = (word) => {
+    let chunk = '';
+    for (const ch of Array.from(word)) {
+      const next = chunk + ch;
+      if (ctx.measureText(next).width > maxWidth && chunk) {
+        lines.push(chunk);
+        chunk = ch;
+      } else {
+        chunk = next;
+      }
+    }
+    return chunk;
+  };
+
+  for (const word of rawWords) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
     } else {
-      line = test;
+      if (current) lines.push(current);
+      if (ctx.measureText(word).width <= maxWidth) {
+        current = word;
+      } else {
+        current = pushBrokenWord(word);
+      }
     }
   }
-  if (line && lines < maxLines) {
-    ctx.fillText(line, x, y + lines * lineHeight);
-  }
+  if (current) lines.push(current);
+  return lines;
 }
 
-function makePosterQrCanvas(url, colorDark = '#0F3D2E') {
+function fitTextBlock(ctx, text, {
+  maxWidth,
+  maxLines = 2,
+  maxFontSize = 64,
+  minFontSize = 24,
+  fontWeight = 'bold',
+  fontFamily = 'sans-serif',
+  lineHeightRatio = 1.15
+}) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) return { fontSize: maxFontSize, lineHeight: Math.round(maxFontSize * lineHeightRatio), lines: [] };
+
+  let chosenSize = minFontSize;
+  let chosenLines = [];
+  for (let fs = maxFontSize; fs >= minFontSize; fs -= 2) {
+    ctx.font = `${fontWeight} ${fs}px ${fontFamily}`;
+    const lines = computeWrappedLines(ctx, cleanText, maxWidth);
+    if (lines.length <= maxLines) {
+      chosenSize = fs;
+      chosenLines = lines;
+      break;
+    }
+    if (fs === minFontSize) {
+      chosenSize = minFontSize;
+      const clipped = lines.slice(0, maxLines);
+      if (lines.length > maxLines && clipped.length) {
+        let last = clipped[clipped.length - 1];
+        while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
+          last = last.slice(0, -1).trim();
+        }
+        clipped[clipped.length - 1] = `${last}…`;
+      }
+      chosenLines = clipped;
+    }
+  }
+  return {
+    fontSize: chosenSize,
+    lineHeight: Math.round(chosenSize * lineHeightRatio),
+    lines: chosenLines
+  };
+}
+
+function drawFittedText(ctx, fitted, x, yTop, { fontWeight = 'bold', fontFamily = 'sans-serif', align = 'center', color = '#FFFFFF' } = {}) {
+  if (!fitted.lines.length) return yTop;
+  ctx.save();
+  ctx.textAlign = align;
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = color;
+  ctx.font = `${fontWeight} ${fitted.fontSize}px ${fontFamily}`;
+  fitted.lines.forEach((ln, idx) => {
+    ctx.fillText(ln, x, yTop + idx * fitted.lineHeight);
+  });
+  ctx.restore();
+  return yTop + fitted.lines.length * fitted.lineHeight;
+}
+
+function makePosterQrCanvas(url, colorDark = '#0F3D2E', size = 260) {
   const host = document.createElement('div');
   if (window.QRCode) {
     new window.QRCode(host, {
       text: url,
-      width: 280,
-      height: 280,
+      width: size,
+      height: size,
       colorDark,
       colorLight: '#FFFFFF',
       correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.H : 2
@@ -728,23 +801,30 @@ export async function renderPromotionPosterCanvas({
   menuItems = [],
   accentColor = '#0F3D2E',
   foodPhotoUrl = '',
-  offerHeadline = 'FLAT 20% OFF ON DINE-IN & TAKEAWAY!',
+  offerHeadline = '20% OFF ON DINE-IN & TAKEAWAY!',
   offerSubtext = 'Scan Table QR & Order Direct • Valid Today Only • Use Code: DINE20',
   qrUrl = 'https://annapurna.myqrorder.com/?table=T1',
-  superAdminPhone = '+91 98490 00001'
+  superAdminPhone = '+91 77300 48665'
 }) {
   const spec = POSTER_TEMPLATES.find(p => p.id === posterType) || POSTER_TEMPLATES[0];
   const W = spec.width;
   const H = spec.height;
+  const SAFE = 80;
+  const SAFE_W = W - SAFE * 2; // 920px exact safe width
+  const SAFE_RIGHT = W - SAFE; // 1000px
+  const SAFE_BOTTOM = H - SAFE; // 1000px (square) or 1840px (story)
+
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const restName = restaurant.name || 'Shree Annapurna';
-  const restAddress = restaurant.address || 'Banjara Hills, Hyderabad';
-  const restPhone = restaurant.phone || '+91 98490 12345';
+  const restName = (restaurant.name || 'Shree Annapurna').trim();
+  const restAddress = (restaurant.address || 'Banjara Hills, Hyderabad').trim();
+  const restPhone = (restaurant.phone || '+91 77300 48665').trim();
   const accent = accentColor || restaurant.themeColor || '#0F3D2E';
+  const rawSaDigits = String(superAdminPhone || '').replace(/\D/g, '');
+  const displaySaPhone = (!rawSaDigits || rawSaDigits === '919849000001') ? '+91 77300 48665' : String(superAdminPhone).trim();
 
   const heroSrc = foodPhotoUrl || getHeroPhotoUrl(menuItems);
   const [heroImg, logoImg] = await Promise.all([
@@ -752,7 +832,7 @@ export async function renderPromotionPosterCanvas({
     loadImageSafe(restaurant.logo)
   ]);
 
-  // Background Base
+  // 1. Background Base
   const bgGrd = ctx.createLinearGradient(0, 0, 0, H);
   if (posterType === 'offer') {
     bgGrd.addColorStop(0, '#450A0A');
@@ -769,80 +849,150 @@ export async function renderPromotionPosterCanvas({
   ctx.fillStyle = bgGrd;
   ctx.fillRect(0, 0, W, H);
 
-  // Food Photography Backdrop / Hero Zone
+  // 2. Backdrop Food Photography
   if (posterType === 'launch') {
-    // 1080x1920 Story: top 860px dramatic food photography hero
     ctx.save();
-    if (heroImg) {
-      drawCoverImage(ctx, heroImg, 0, 0, W, 900);
-    }
+    if (heroImg) drawCoverImage(ctx, heroImg, 0, 0, W, 900);
     const overlay = ctx.createLinearGradient(0, 0, 0, 920);
-    overlay.addColorStop(0, 'rgba(0,0,0,0.65)');
-    overlay.addColorStop(0.5, 'rgba(0,0,0,0.22)');
+    overlay.addColorStop(0, 'rgba(0,0,0,0.72)');
+    overlay.addColorStop(0.55, 'rgba(0,0,0,0.42)');
     overlay.addColorStop(1, '#091E17');
     ctx.fillStyle = overlay;
     ctx.fillRect(0, 0, W, 920);
     ctx.restore();
-  } else {
-    // 1080x1080 Square: rich right/top food showcase with radial vignette
+  } else if (posterType === 'offer') {
+    // Full background food photo with >=72% dark overlay so center offer text never overlaps a side photo
     ctx.save();
-    ctx.globalAlpha = 0.34;
+    ctx.globalAlpha = 0.28;
+    if (heroImg) drawCoverImage(ctx, heroImg, 0, 0, W, H);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(18, 6, 4, 0.72)';
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.save();
+    ctx.globalAlpha = 0.24;
     if (heroImg) drawCoverImage(ctx, heroImg, 0, 0, W, H);
     ctx.restore();
     const sqVignette = ctx.createLinearGradient(0, 0, 0, H);
-    sqVignette.addColorStop(0, 'rgba(10, 18, 16, 0.88)');
-    sqVignette.addColorStop(0.45, 'rgba(10, 18, 16, 0.62)');
-    sqVignette.addColorStop(1, 'rgba(8, 12, 11, 0.94)');
+    sqVignette.addColorStop(0, 'rgba(10, 18, 16, 0.86)');
+    sqVignette.addColorStop(0.5, 'rgba(10, 18, 16, 0.68)');
+    sqVignette.addColorStop(1, 'rgba(8, 12, 11, 0.92)');
     ctx.fillStyle = sqVignette;
     ctx.fillRect(0, 0, W, H);
   }
 
-  // Gold Luxury Framing Border
+  // Outer Luxury Framing Border (keeps all content strictly inside 80px SAFE area)
   ctx.strokeStyle = '#F59E0B';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 5;
   ctx.strokeRect(24, 24, W - 48, H - 48);
 
-  // Header Badge + Restaurant Logo + Name
-  const drawHeaderBrand = (yTop) => {
-    // Pill badge
+  // Shared Header inside 80px safe zone: Top Badge + 120x120 Logo (when available or emblem) + Wrapped Name
+  const drawHeaderBrand = (yStart, { logoSize = 120, nameMaxFont = 72, nameMinFont = 44 } = {}) => {
+    const badgeW = Math.min(480, SAFE_W);
+    const badgeH = 38;
     ctx.fillStyle = '#F59E0B';
     ctx.beginPath();
-    ctx.roundRect(W / 2 - 250, yTop, 500, 52, 26);
+    ctx.roundRect(W / 2 - badgeW / 2, yStart, badgeW, badgeH, 19);
     ctx.fill();
+    ctx.save();
     ctx.fillStyle = '#111827';
     ctx.textAlign = 'center';
-    ctx.font = '900 22px sans-serif';
-    ctx.fillText(spec.badge, W / 2, yTop + 34);
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 20px sans-serif';
+    ctx.fillText(spec.badge, W / 2, yStart + badgeH / 2 + 1, badgeW - 32);
+    ctx.restore();
 
-    // Logo & Restaurant Name
-    const nameY = yTop + 135;
-    if (logoImg) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(W / 2, yTop + 98, 42, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(W / 2 - 42, yTop + 56, 84, 84);
-      drawCoverImage(ctx, logoImg, W / 2 - 42, yTop + 56, 84, 84);
-      ctx.restore();
-    }
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 58px Georgia, serif';
-    ctx.fillText(restName.slice(0, 26), W / 2, logoImg ? nameY + 56 : nameY);
-    return logoImg ? nameY + 86 : nameY + 34;
-  };
+    let cursorY = yStart + badgeH + 10;
 
-  const qrCanvas = makePosterQrCanvas(qrUrl, accent);
-
-  if (posterType === 'launch') {
-    const afterHdr = drawHeaderBrand(64);
-
-    // Circular Framed Hero Dish Highlight at center of Story
-    const dishR = 230;
-    const dishCy = 590;
+    // 120x120 Centered Logo
     ctx.save();
     ctx.beginPath();
-    ctx.arc(W / 2, dishCy, dishR + 12, 0, Math.PI * 2);
+    ctx.arc(W / 2, cursorY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(W / 2 - logoSize / 2, cursorY, logoSize, logoSize);
+    if (logoImg) {
+      drawCoverImage(ctx, logoImg, W / 2 - logoSize / 2, cursorY, logoSize, logoSize);
+    } else {
+      ctx.fillStyle = accent;
+      ctx.fillRect(W / 2 - logoSize / 2, cursorY, logoSize, logoSize);
+      ctx.fillStyle = '#FDE68A';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${Math.round(logoSize * 0.48)}px Georgia, serif`;
+      ctx.fillText((restName[0] || 'R').toUpperCase(), W / 2, cursorY + logoSize / 2 + 2);
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(W / 2, cursorY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    cursorY += logoSize + 10;
+
+    // Restaurant Name: <= 72px, 1 line if fits cleanly, else auto-shrink to <= 58px and wrap max 2 lines inside 920px
+    ctx.font = `bold ${nameMaxFont}px Georgia, serif`;
+    const singleWidth = ctx.measureText(restName).width;
+    const effectiveMax = singleWidth <= SAFE_W ? nameMaxFont : Math.min(58, nameMaxFont);
+    const fittedName = fitTextBlock(ctx, restName, {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: effectiveMax,
+      minFontSize: nameMinFont,
+      fontWeight: 'bold',
+      fontFamily: 'Georgia, serif',
+      lineHeightRatio: 1.12
+    });
+    cursorY = drawFittedText(ctx, fittedName, W / 2, cursorY, {
+      fontWeight: 'bold',
+      fontFamily: 'Georgia, serif',
+      align: 'center',
+      color: '#FFFFFF'
+    });
+    return cursorY;
+  };
+
+  // Helper to draw QR inside white card with strict 16px padding on all sides
+  const drawQrWithPad = (x, y, qrSize, qrPad = 16, extraBottomH = 0) => {
+    const boxW = qrSize + qrPad * 2;
+    const boxH = qrSize + qrPad * 2 + extraBottomH;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 20);
+    ctx.fill();
+    const qrCanvas = makePosterQrCanvas(qrUrl, accent, qrSize);
+    if (qrCanvas) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qrCanvas, x + qrPad, y + qrPad, qrSize, qrSize);
+      ctx.imageSmoothingEnabled = true;
+    }
+    return { boxW, boxH };
+  };
+
+  // Helper to draw Mandatory Footer strictly inside 80px safe zone (y <= SAFE_BOTTOM)
+  const footerText = `Powered by MyQRorder.com - Call ${displaySaPhone}`;
+  const footerFitted = fitTextBlock(ctx, footerText, {
+    maxWidth: SAFE_W - 24,
+    maxLines: 2,
+    maxFontSize: 28,
+    minFontSize: 22,
+    fontWeight: 'bold',
+    fontFamily: 'sans-serif',
+    lineHeightRatio: 1.15
+  });
+  const footerH = Math.max(38, footerFitted.lines.length * footerFitted.lineHeight + 10);
+  const footerTopY = SAFE_BOTTOM - footerH;
+
+  if (posterType === 'launch') {
+    const afterHdr = drawHeaderBrand(SAFE, { logoSize: 120, nameMaxFont: 72, nameMinFont: 44 });
+
+    // Circular Hero Food Photo cleanly centered below header
+    const dishR = 200;
+    const dishCy = Math.max(afterHdr + dishR + 24, 650);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, dishCy, dishR + 10, 0, Math.PI * 2);
     ctx.fillStyle = '#F59E0B';
     ctx.fill();
     ctx.beginPath();
@@ -851,219 +1001,425 @@ export async function renderPromotionPosterCanvas({
     if (heroImg) drawCoverImage(ctx, heroImg, W / 2 - dishR, dishCy - dishR, dishR * 2, dishR * 2);
     ctx.restore();
 
-    // Story Main Headlines (English + Telugu)
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 54px sans-serif';
-    ctx.fillText('NOW ORDER VIA TABLE QR!', W / 2, 920);
+    let textY = dishCy + dishR + 36;
+    const enHead = fitTextBlock(ctx, 'NOW ORDER VIA TABLE QR!', {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: 58,
+      minFontSize: 40,
+      fontWeight: '900',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.15
+    });
+    textY = drawFittedText(ctx, enHead, W / 2, textY, { fontWeight: '900', fontFamily: 'sans-serif', align: 'center', color: '#FDE68A' }) + 12;
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText('ఇప్పుడు మీ టేబుల్ నుంచే QR స్కాన్ చేసి ఆర్డర్ చేయండి!', W / 2, 985);
+    const teHead = fitTextBlock(ctx, 'ఇప్పుడు మీ టేబుల్ నుంచే QR స్కాన్ చేసి ఆర్డర్ చేయండి!', {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: 44,
+      minFontSize: 30,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.2
+    });
+    textY = drawFittedText(ctx, teHead, W / 2, textY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#FFFFFF' }) + 24;
 
-    // 3 Feature Pills
+    // 3 Feature Pills strictly inside SAFE..SAFE_RIGHT (920px wide)
     const feats = ['⚡ Instant Menu', '🍛 Hot Fresh Food', '💳 Easy UPI / Card'];
+    const pillW = 290;
+    const pillGap = 25;
     feats.forEach((ft, i) => {
-      const fx = 90 + i * 310;
+      const fx = SAFE + i * (pillW + pillGap);
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.strokeStyle = '#F59E0B';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(fx, 1040, 280, 68, 20);
+      ctx.roundRect(fx, textY, pillW, 60, 18);
       ctx.fill();
       ctx.stroke();
+      ctx.save();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillText(ft, fx + 140, 1083);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(ft, fx + pillW / 2, textY + 31, pillW - 18);
+      ctx.restore();
     });
 
-    // Large Scannable QR Card Block
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - 210, 1150, 420, 440, 34);
-    ctx.fill();
-    if (qrCanvas) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(qrCanvas, W / 2 - 165, 1185, 330, 330);
-      ctx.imageSmoothingEnabled = true;
-    }
+    // Large Scannable QR Block (260x260 QR + >=16px white padding)
+    const qrY = textY + 86;
+    const qrSize = 260;
+    const qrPad = 24;
+    const cardW = qrSize + qrPad * 2;
+    drawQrWithPad(W / 2 - cardW / 2, qrY, qrSize, qrPad, 48);
+    ctx.save();
     ctx.fillStyle = accent;
-    ctx.font = '900 28px sans-serif';
-    ctx.fillText('SCAN FOR LIVE MENU', W / 2, 1558);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 26px sans-serif';
+    ctx.fillText('SCAN FOR LIVE MENU', W / 2, qrY + qrSize + qrPad + 24, cardW - 20);
+    ctx.restore();
 
-    // Contact Strip
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(`📞 ${restPhone}   •   📍 ${restAddress.slice(0, 40)}`, W / 2, 1660);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '600 24px sans-serif';
-    ctx.fillText('స్కాన్ చేయండి • మెనూ చూడండి • ఆర్డర్ పెట్టండి', W / 2, 1715);
+    // Contact Strip inside 920px safe zone above footer
+    const contactY = qrY + qrSize + qrPad * 2 + 72;
+    const contactLine = fitTextBlock(ctx, `📞 ${restPhone}  •  📍 ${restAddress}`, {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: 26,
+      minFontSize: 20,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.2
+    });
+    const afterContact = drawFittedText(ctx, contactLine, W / 2, contactY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#FDE68A' }) + 8;
+
+    const teCta = fitTextBlock(ctx, 'స్కాన్ చేయండి • మెనూ చూడండి • ఆర్డర్ పెట్టండి', {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: 28,
+      minFontSize: 20,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif'
+    });
+    if (afterContact + 34 < footerTopY) {
+      drawFittedText(ctx, teCta, W / 2, afterContact, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#FFFFFF' });
+    }
   } else if (posterType === 'menu') {
-    const startY = drawHeaderBrand(52);
+    // MENU POSTER (1080x1080): Top Badge, 120x120 Logo, Name, 2-col (400px Food Photo Left + Specials max 4 items Right), Bottom QR 220x220 Left + CTA Right
+    const afterHdr = drawHeaderBrand(SAFE, { logoSize: 120, nameMaxFont: 72, nameMinFont: 40 });
 
-    // Circular Photo + Top 4 Menu Items Card
-    const photoX = 70, photoY = startY + 25, photoSize = 360;
+    const qrSize = 220;
+    const qrPad = 16;
+    const qrBoxSize = qrSize + qrPad * 2; // 252
+    const qrTopY = footerTopY - 14 - qrBoxSize;
+
+    const midTopY = afterHdr + 14;
+    const availMidH = qrTopY - 16 - midTopY;
+    const photoW = 400;
+    const photoH = Math.max(250, Math.min(400, availMidH));
+    const photoX = SAFE;
+    const photoY = midTopY + Math.max(0, Math.floor((availMidH - photoH) / 2));
+
+    // Left: Rounded Food Photo (400px wide, max 400px height inside safe area)
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(photoX, photoY, photoSize, photoSize, 32);
+    ctx.roundRect(photoX, photoY, photoW, photoH, 26);
     ctx.clip();
-    if (heroImg) drawCoverImage(ctx, heroImg, photoX, photoY, photoSize, photoSize);
+    if (heroImg) drawCoverImage(ctx, heroImg, photoX, photoY, photoW, photoH);
     ctx.restore();
     ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.roundRect(photoX, photoY, photoSize, photoSize, 32);
+    ctx.roundRect(photoX, photoY, photoW, photoH, 26);
     ctx.stroke();
 
-    // Right side dish list
-    const topDishes = (menuItems || []).filter(m => m.isAvailable !== false).slice(0, 5);
-    const listX = 465;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 30px sans-serif';
-    ctx.fillText('TODAY\'S SPECIALS / ప్రత్యేక వంటకాలు', listX, photoY + 34);
-
-    topDishes.forEach((d, idx) => {
-      const dy = photoY + 90 + idx * 56;
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.beginPath();
-      ctx.roundRect(listX, dy - 34, 540, 46, 12);
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`${d.isVeg ? '🟢' : '🔴'} ${(d.name || '').slice(0, 24)}`, listX + 14, dy - 3);
-      ctx.fillStyle = '#FDE68A';
-      ctx.textAlign = 'right';
-      ctx.fillText(`₹${d.price}`, listX + 522, dy - 3);
-    });
-
-    // Bottom Strip: Bilingual CTA + QR Code
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.roundRect(70, 680, 250, 250, 24);
-    ctx.fill();
-    if (qrCanvas) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(qrCanvas, 90, 700, 210, 210);
-      ctx.imageSmoothingEnabled = true;
-    }
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 38px sans-serif';
-    ctx.fillText('SCAN FOR FULL MENU!', 355, 745);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 30px sans-serif';
-    ctx.fillText('పూర్తి మెనూ కోసం QR స్కాన్ చేయండి', 355, 800);
-    ctx.fillStyle = '#E5E7EB';
-    ctx.font = '600 24px sans-serif';
-    ctx.fillText(`📞 ${restPhone}`, 355, 858);
-    ctx.fillText(`📍 ${restAddress.slice(0, 42)}`, 355, 900);
-  } else if (posterType === 'offer') {
-    const startY = drawHeaderBrand(52);
-
-    // Food Circle on Right
+    // Right: TODAY'S SPECIALS (max 4 items, each 1 line cleanly truncated inside SAFE_RIGHT)
+    const listX = photoX + photoW + 24;
+    const listW = SAFE_RIGHT - listX; // 496px
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(820, 470, 175, 0, Math.PI * 2);
-    ctx.fillStyle = '#F59E0B';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(820, 470, 165, 0, Math.PI * 2);
-    ctx.clip();
-    if (heroImg) drawCoverImage(ctx, heroImg, 655, 305, 330, 330);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FDE68A';
+    ctx.font = '900 26px sans-serif';
+    ctx.fillText("TODAY'S SPECIALS", listX, photoY, listW);
     ctx.restore();
 
-    // Offer Headline Box on Left
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#FDE047';
-    ctx.font = '900 54px sans-serif';
-    wrapCanvasText(ctx, offerHeadline.toUpperCase(), 70, startY + 80, 560, 66, 3);
+    const topDishes = (menuItems || []).filter(m => m.isAvailable !== false).slice(0, 4);
+    const rowGap = Math.max(46, Math.min(62, Math.floor((photoH - 42) / 4)));
+    topDishes.forEach((d, idx) => {
+      const dy = photoY + 40 + idx * rowGap;
+      const rowH = rowGap - 8;
+      ctx.fillStyle = 'rgba(255,255,255,0.13)';
+      ctx.beginPath();
+      ctx.roundRect(listX, dy, listW, rowH, 12);
+      ctx.fill();
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 28px sans-serif';
-    wrapCanvasText(ctx, offerSubtext, 70, startY + 290, 560, 38, 2);
+      const priceLabel = `₹${d.price}`;
+      ctx.save();
+      ctx.font = 'bold 22px sans-serif';
+      const priceW = ctx.measureText(priceLabel).width + 20;
+      const maxNameW = Math.max(120, listW - priceW - 24);
+      let labelText = `${d.isVeg ? '🟢' : '🔴'} ${d.name || 'Dish'}`;
+      while (labelText.length > 4 && ctx.measureText(labelText).width > maxNameW) {
+        labelText = `${labelText.slice(0, -2)}…`;
+      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelText, listX + 14, dy + rowH / 2);
 
-    ctx.fillStyle = '#FED7AA';
-    ctx.font = 'bold 32px sans-serif';
-    ctx.fillText('ప్రత్యేక ఆఫర్! ఇప్పుడే QR స్కాన్ చేసి ఆర్డర్ చేయండి!', 70, 625);
+      ctx.fillStyle = '#FDE68A';
+      ctx.textAlign = 'right';
+      ctx.fillText(priceLabel, listX + listW - 14, dy + rowH / 2);
+      ctx.restore();
+    });
 
-    // Bottom QR + Address
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.roundRect(70, 680, 250, 250, 24);
-    ctx.fill();
-    if (qrCanvas) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(qrCanvas, 90, 700, 210, 210);
-      ctx.imageSmoothingEnabled = true;
+    // Bottom Row: QR 220x220 LEFT (with 16px white padding) + Text RIGHT
+    drawQrWithPad(SAFE, qrTopY, qrSize, qrPad, 0);
+    const infoX = SAFE + qrBoxSize + 28;
+    const infoW = SAFE_RIGHT - infoX; // 640px
+    let infoY = qrTopY + 4;
+
+    const scanHead = fitTextBlock(ctx, 'SCAN FOR FULL MENU!', {
+      maxWidth: infoW,
+      maxLines: 2,
+      maxFontSize: 36,
+      minFontSize: 26,
+      fontWeight: '900',
+      fontFamily: 'sans-serif'
+    });
+    infoY = drawFittedText(ctx, scanHead, infoX, infoY, { fontWeight: '900', fontFamily: 'sans-serif', align: 'left', color: '#FDE68A' }) + 8;
+
+    const teMenu = fitTextBlock(ctx, 'పూర్తి మెనూ కోసం QR స్కాన్ చేయండి', {
+      maxWidth: infoW,
+      maxLines: 2,
+      maxFontSize: 36,
+      minFontSize: 24,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.2
+    });
+    infoY = drawFittedText(ctx, teMenu, infoX, infoY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'left', color: '#FFFFFF' }) + 10;
+
+    const phoneFit = fitTextBlock(ctx, `📞 ${restPhone}`, {
+      maxWidth: infoW,
+      maxLines: 1,
+      maxFontSize: 24,
+      minFontSize: 18,
+      fontWeight: '600',
+      fontFamily: 'sans-serif'
+    });
+    infoY = drawFittedText(ctx, phoneFit, infoX, infoY, { fontWeight: '600', fontFamily: 'sans-serif', align: 'left', color: '#E5E7EB' }) + 6;
+
+    const addrFit = fitTextBlock(ctx, `📍 ${restAddress}`, {
+      maxWidth: infoW,
+      maxLines: 2,
+      maxFontSize: 22,
+      minFontSize: 17,
+      fontWeight: '600',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.15
+    });
+    drawFittedText(ctx, addrFit, infoX, infoY, { fontWeight: '600', fontFamily: 'sans-serif', align: 'left', color: '#D1D5DB' });
+  } else if (posterType === 'offer') {
+    // OFFER POSTER (1080x1080): Background Food Photo w/ 72% dark overlay, Centered Offer Headline (64px, max 3 lines, 920px safe), Subtext, Telugu line, Bottom QR + Claim Offer
+    const afterHdr = drawHeaderBrand(SAFE, { logoSize: 100, nameMaxFont: 72, nameMinFont: 38 });
+
+    const qrSize = 220;
+    const qrPad = 16;
+    const qrBoxSize = qrSize + qrPad * 2; // 252
+    const qrTopY = footerTopY - 14 - qrBoxSize;
+
+    // Centered Offer Text Block inside SAFE_W (920px) — auto-fits Headline (64px) + Subtext (28px) + Telugu (40px) together cleanly
+    let centerY = afterHdr + 12;
+    const offerBudgetH = qrTopY - 12 - centerY;
+
+    let headlineMaxFs = 64;
+    let teMaxFs = 40;
+    let headlineFit, subFit, teFit;
+    for (let step = 0; step < 6; step++) {
+      headlineFit = fitTextBlock(ctx, String(offerHeadline || '20% OFF ON DINE-IN & TAKEAWAY!').toUpperCase(), {
+        maxWidth: SAFE_W,
+        maxLines: 3,
+        maxFontSize: headlineMaxFs,
+        minFontSize: 36,
+        fontWeight: '900',
+        fontFamily: 'sans-serif',
+        lineHeightRatio: 1.15
+      });
+      subFit = offerSubtext ? fitTextBlock(ctx, offerSubtext, {
+        maxWidth: SAFE_W,
+        maxLines: 2,
+        maxFontSize: 28,
+        minFontSize: 18,
+        fontWeight: 'bold',
+        fontFamily: 'sans-serif',
+        lineHeightRatio: 1.15
+      }) : { lines: [], lineHeight: 0 };
+      teFit = fitTextBlock(ctx, 'ప్రత్యేక ఆఫర్! ఇప్పుడే QR స్కాన్ చేసి ఆర్డర్ చేయండి!', {
+        maxWidth: SAFE_W,
+        maxLines: 2,
+        maxFontSize: teMaxFs,
+        minFontSize: 24,
+        fontWeight: 'bold',
+        fontFamily: 'sans-serif',
+        lineHeightRatio: 1.15
+      });
+      const neededH = headlineFit.lines.length * headlineFit.lineHeight + 8 +
+        (subFit.lines.length ? subFit.lines.length * subFit.lineHeight + 8 : 0) +
+        teFit.lines.length * teFit.lineHeight;
+      if (neededH <= offerBudgetH) break;
+      headlineMaxFs = Math.max(40, headlineMaxFs - 6);
+      teMaxFs = Math.max(26, teMaxFs - 4);
     }
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#FDE047';
-    ctx.font = '900 34px sans-serif';
-    ctx.fillText('CLAIM OFFER NOW →', 355, 745);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('Dine-In & Takeaway Available', 355, 800);
-    ctx.fillStyle = '#E5E7EB';
-    ctx.font = '600 24px sans-serif';
-    ctx.fillText(`📞 ${restPhone}`, 355, 855);
-    ctx.fillText(`📍 ${restAddress.slice(0, 42)}`, 355, 898);
+
+    centerY = drawFittedText(ctx, headlineFit, W / 2, centerY, { fontWeight: '900', fontFamily: 'sans-serif', align: 'center', color: '#FDE047' }) + 8;
+    if (subFit.lines.length) {
+      centerY = drawFittedText(ctx, subFit, W / 2, centerY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#FFFFFF' }) + 8;
+    }
+    drawFittedText(ctx, teFit, W / 2, centerY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#FED7AA' });
+
+    // Bottom Row: QR 220x220 LEFT + Claim Offer CTA RIGHT
+    drawQrWithPad(SAFE, qrTopY, qrSize, qrPad, 0);
+    const infoX = SAFE + qrBoxSize + 28;
+    const infoW = SAFE_RIGHT - infoX;
+    let infoY = qrTopY + 10;
+
+    const ctaFit = fitTextBlock(ctx, 'CLAIM OFFER NOW →', {
+      maxWidth: infoW,
+      maxLines: 1,
+      maxFontSize: 36,
+      minFontSize: 24,
+      fontWeight: '900',
+      fontFamily: 'sans-serif'
+    });
+    infoY = drawFittedText(ctx, ctaFit, infoX, infoY, { fontWeight: '900', fontFamily: 'sans-serif', align: 'left', color: '#FDE047' }) + 10;
+
+    const subCtaFit = fitTextBlock(ctx, 'Dine-In & Takeaway Available', {
+      maxWidth: infoW,
+      maxLines: 1,
+      maxFontSize: 26,
+      minFontSize: 20,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif'
+    });
+    infoY = drawFittedText(ctx, subCtaFit, infoX, infoY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'left', color: '#FFFFFF' }) + 12;
+
+    const phoneFit = fitTextBlock(ctx, `📞 ${restPhone}`, {
+      maxWidth: infoW,
+      maxLines: 1,
+      maxFontSize: 24,
+      minFontSize: 18,
+      fontWeight: '600',
+      fontFamily: 'sans-serif'
+    });
+    infoY = drawFittedText(ctx, phoneFit, infoX, infoY, { fontWeight: '600', fontFamily: 'sans-serif', align: 'left', color: '#E5E7EB' }) + 8;
+
+    const addrFit = fitTextBlock(ctx, `📍 ${restAddress}`, {
+      maxWidth: infoW,
+      maxLines: 2,
+      maxFontSize: 22,
+      minFontSize: 17,
+      fontWeight: '600',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.15
+    });
+    drawFittedText(ctx, addrFit, infoX, infoY, { fontWeight: '600', fontFamily: 'sans-serif', align: 'left', color: '#D1D5DB' });
   } else if (posterType === 'review') {
-    const startY = drawHeaderBrand(52);
+    // REVIEW POSTER (1080x1080): Top Badge, Logo, Name, 5 Stars (70px, gap 8px), Headline 48px, Telugu line 44px, Bottom QR LEFT (220x220 + 16px white pad + SCAN TO REVIEW 26px under QR) + Food Photo RIGHT (400px)
+    const afterHdr = drawHeaderBrand(SAFE, { logoSize: 96, nameMaxFont: 72, nameMinFont: 38 });
 
-    ctx.textAlign = 'center';
+    // 5 Stars centered (font 70px, gap 8px)
+    let curY = afterHdr + 4;
+    ctx.save();
     ctx.fillStyle = '#FACC15';
-    ctx.font = '900 68px sans-serif';
-    ctx.fillText('★ ★ ★ ★ ★', W / 2, startY + 82);
+    ctx.font = '900 70px sans-serif';
+    ctx.textBaseline = 'top';
+    const starW = ctx.measureText('★').width;
+    const starGap = 8;
+    const totalStarsW = starW * 5 + starGap * 4;
+    let sx = W / 2 - totalStarsW / 2;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < 5; i++) {
+      ctx.fillText('★', sx + i * (starW + starGap), curY);
+    }
+    ctx.restore();
+    curY += 68;
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 44px sans-serif';
-    ctx.fillText('LOVED OUR FOOD & SERVICE?', W / 2, startY + 152);
+    const revHead = fitTextBlock(ctx, 'LOVED OUR FOOD & SERVICE?', {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: 48,
+      minFontSize: 32,
+      fontWeight: '900',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.12
+    });
+    curY = drawFittedText(ctx, revHead, W / 2, curY, { fontWeight: '900', fontFamily: 'sans-serif', align: 'center', color: '#FFFFFF' }) + 4;
 
-    ctx.fillStyle = '#A5B4FC';
-    ctx.font = 'bold 32px sans-serif';
-    ctx.fillText('మా వంటకాలు నచ్చాయా? దయచేసి 5★ రేటింగ్ ఇవ్వండి!', W / 2, startY + 205);
+    const teRev = fitTextBlock(ctx, 'మా వంటకాలు నచ్చాయా? దయచేసి 5★ రేటింగ్ ఇవ్వండి!', {
+      maxWidth: SAFE_W,
+      maxLines: 2,
+      maxFontSize: 38,
+      minFontSize: 22,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif',
+      lineHeightRatio: 1.15
+    });
+    curY = drawFittedText(ctx, teRev, W / 2, curY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#A5B4FC' }) + 10;
 
-    // Center QR Box + Dish Photo side by side
+    // Contact strip fits cleanly right above footer
+    const contactFit = fitTextBlock(ctx, `📞 ${restPhone}  •  📍 ${restAddress}`, {
+      maxWidth: SAFE_W,
+      maxLines: 1,
+      maxFontSize: 22,
+      minFontSize: 17,
+      fontWeight: 'bold',
+      fontFamily: 'sans-serif'
+    });
+    const contactH = contactFit.lineHeight + 8;
+    const contactTopY = footerTopY - contactH - 6;
+
+    // Bottom Row: QR LEFT (220x220 + 16px white padding + SCAN TO REVIEW 26px under QR) & Food Photo RIGHT (400px wide)
+    const availBotH = contactTopY - 10 - curY;
+    const qrSize = 220;
+    const qrPad = 16;
+    const labelZoneH = 44; // room for 26px "SCAN TO REVIEW" inside white card
+    const qrCardW = Math.max(qrSize + qrPad * 2, 276); // >= 16px white padding & wide enough for "SCAN TO REVIEW" at 26px
+    const qrCardH = qrSize + qrPad * 2 + labelZoneH; // 296px
+    const botY = curY + Math.max(0, Math.floor((availBotH - qrCardH) / 2));
+
+    // White QR card with 16px+ padding around 220x220 QR and centered label below QR
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.roundRect(140, 495, 360, 360, 28);
+    ctx.roundRect(SAFE, botY, qrCardW, qrCardH, 22);
     ctx.fill();
-    if (qrCanvas) {
+    const revQrCanvas = makePosterQrCanvas(qrUrl, accent, qrSize);
+    if (revQrCanvas) {
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(qrCanvas, 175, 520, 290, 290);
+      ctx.drawImage(revQrCanvas, SAFE + Math.floor((qrCardW - qrSize) / 2), botY + qrPad, qrSize, qrSize);
       ctx.imageSmoothingEnabled = true;
     }
+    ctx.save();
     ctx.fillStyle = '#1E1B4B';
-    ctx.font = '900 24px sans-serif';
-    ctx.fillText('SCAN TO REVIEW', 320, 838);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 26px sans-serif';
+    ctx.fillText('SCAN TO REVIEW', SAFE + qrCardW / 2, botY + qrPad + qrSize + labelZoneH / 2 + 2, qrCardW - 20);
+    ctx.restore();
 
+    // Food Photo RIGHT (400px wide, height matched cleanly inside bottom safe area)
+    const rightPhotoW = 400;
+    const rightPhotoH = Math.max(qrCardH, Math.min(400, availBotH));
+    const rightPhotoX = SAFE_RIGHT - rightPhotoW; // 600..1000
+    const rightPhotoY = curY + Math.max(0, Math.floor((availBotH - rightPhotoH) / 2));
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(545, 495, 395, 360, 28);
+    ctx.roundRect(rightPhotoX, rightPhotoY, rightPhotoW, rightPhotoH, 24);
     ctx.clip();
-    if (heroImg) drawCoverImage(ctx, heroImg, 545, 495, 395, 360);
+    if (heroImg) drawCoverImage(ctx, heroImg, rightPhotoX, rightPhotoY, rightPhotoW, rightPhotoH);
     ctx.restore();
     ctx.strokeStyle = '#FACC15';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.roundRect(545, 495, 395, 360, 28);
+    ctx.roundRect(rightPhotoX, rightPhotoY, rightPhotoW, rightPhotoH, 24);
     ctx.stroke();
 
-    ctx.fillStyle = '#FDE68A';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(`📞 ${restPhone}   •   📍 ${restAddress.slice(0, 40)}`, W / 2, 922);
+    // Contact strip cleanly inside SAFE..SAFE_RIGHT above footer
+    drawFittedText(ctx, contactFit, W / 2, contactTopY, { fontWeight: 'bold', fontFamily: 'sans-serif', align: 'center', color: '#FDE68A' });
   }
 
-  // Mandatory Footer on ALL posters: Powered by MyQRorder.com - Call Super Admin Phone
+  // Mandatory Footer on ALL posters strictly inside 80px safe margins (x: 80..1000, y <= H - 80)
   ctx.fillStyle = 'rgba(0,0,0,0.72)';
-  ctx.fillRect(27, H - 96, W - 54, 70);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FDE68A';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText(`Powered by MyQRorder.com  -  Call ${superAdminPhone}`, W / 2, H - 52);
+  ctx.beginPath();
+  ctx.roundRect(SAFE, footerTopY, SAFE_W, footerH, 12);
+  ctx.fill();
+  drawFittedText(ctx, footerFitted, W / 2, footerTopY + 7, {
+    fontWeight: 'bold',
+    fontFamily: 'sans-serif',
+    align: 'center',
+    color: '#FDE68A'
+  });
 
   return canvas;
 }

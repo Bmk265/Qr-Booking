@@ -487,8 +487,8 @@
 
             <div id="po-offer-fields" class="hidden space-y-2 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs">
               <div class="font-extrabold text-amber-900">Editable Offer Text</div>
-              <input id="po-offer-headline" type="text" value="FLAT 20% OFF ON DINE-IN & TAKEAWAY!" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-bold" />
-              <input id="po-offer-subtext" type="text" value="Scan Table QR & Order Direct • Valid Today Only • Code: DINE20" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white" />
+              <input id="po-offer-headline" type="text" value="20% OFF ON DINE-IN &amp; TAKEAWAY!" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-bold" />
+              <input id="po-offer-subtext" type="text" value="Scan Table QR &amp; Order Direct • Valid Today Only • Code: DINE20" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white" />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -510,13 +510,17 @@
           </div>
 
           <!-- Poster High-Res Live Preview -->
-          <div class="lg:col-span-7 bg-card border border-warm rounded-3xl p-5 shadow-sm flex flex-col items-center space-y-3">
-            <div class="w-full flex items-center justify-between text-xs font-bold">
+          <div class="lg:col-span-7 bg-card border border-warm rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col items-center space-y-3">
+            <div class="w-full flex items-center justify-between gap-2 flex-wrap text-xs font-bold">
               <span id="poster-dim-badge" class="px-3 py-1 rounded-full bg-muted-warm text-main">Launch Poster • 1080×1920</span>
-              <span class="text-muted-warm">Telugu + English • Food Photography Style</span>
+              <span class="text-muted-warm">Telugu + English • Safe 80px Margin</span>
             </div>
-            <div class="w-full flex justify-center bg-gray-950/90 rounded-2xl p-4 overflow-hidden">
-              <canvas id="poster-preview-canvas" class="max-h-[72vh] w-auto h-auto rounded-xl shadow-2xl border border-white/15"></canvas>
+            <div class="w-full flex justify-center bg-gray-950/90 rounded-2xl p-3 sm:p-5 overflow-visible">
+              <div class="w-full max-w-[420px] mx-auto bg-white p-2 rounded-2xl shadow-2xl overflow-visible">
+                <div id="poster-preview-stage" class="relative w-full aspect-[9/16] overflow-visible">
+                  <canvas id="poster-preview-canvas" width="1080" height="1920" class="block origin-top-left rounded-lg"></canvas>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1886,9 +1890,11 @@
         qrEl.value = state.posterType === 'review' && r.googleReviewUrl ? r.googleReviewUrl : `${base}/?table=T1`;
         if (r.id) state.posterAutoFilled = true;
       }
-      const saRaw = state.saasPayments?.whatsapp || '919849000001';
+      const saRaw = state.saasPayments?.whatsapp || '';
       if (!saEl.value || !force) {
-        saEl.value = saRaw.startsWith('+') ? saRaw : `+${saRaw}`;
+        const digits = String(saRaw || '').replace(/\D/g, '');
+        if (!digits || digits === '919849000001') saEl.value = '+91 77300 48665';
+        else saEl.value = saRaw.startsWith('+') ? saRaw : `+${saRaw}`;
       }
 
       if (dishSel) {
@@ -1905,13 +1911,31 @@
       }
     }
 
-    async function generatePosterPreview() {
-      const targetCanvas = document.getElementById('poster-preview-canvas');
-      if (!targetCanvas) return;
+    function fitPosterPreviewScale() {
+      const stage = document.getElementById('poster-preview-stage');
+      const canvas = document.getElementById('poster-preview-canvas');
+      if (!stage || !canvas) return;
       const spec = POSTER_TEMPLATES.find(p => p.id === state.posterType) || POSTER_TEMPLATES[0];
-      document.getElementById('poster-dim-badge').textContent = `${spec.name} • ${spec.sizeLabel}`;
+      stage.classList.toggle('aspect-square', spec.width === spec.height);
+      stage.classList.toggle('aspect-[9/16]', spec.width !== spec.height);
 
-      const rendered = await renderPromotionPosterCanvas({
+      const stageW = stage.clientWidth || Math.min(404, (window.innerWidth || 360) - 64);
+      const scale = stageW / spec.width;
+      canvas.style.width = `${spec.width}px`;
+      canvas.style.height = `${spec.height}px`;
+      canvas.style.transformOrigin = 'top left';
+      canvas.style.transform = `scale(${scale})`;
+      stage.style.height = `${Math.round(spec.height * scale)}px`;
+    }
+
+    const posterStageEl = document.getElementById('poster-preview-stage');
+    if (posterStageEl && window.ResizeObserver) {
+      new ResizeObserver(() => fitPosterPreviewScale()).observe(posterStageEl);
+    }
+    window.addEventListener('resize', fitPosterPreviewScale);
+
+    function getCurrentPosterParams() {
+      return {
         posterType: state.posterType,
         restaurant: {
           ...state.restaurant,
@@ -1925,12 +1949,22 @@
         offerHeadline: document.getElementById('po-offer-headline').value.trim(),
         offerSubtext: document.getElementById('po-offer-subtext').value.trim(),
         qrUrl: document.getElementById('po-qr-url').value.trim() || `${getDefaultSubdomainBase()}/?table=T1`,
-        superAdminPhone: document.getElementById('po-sa-phone').value.trim() || '+91 9849000001'
-      });
+        superAdminPhone: document.getElementById('po-sa-phone').value.trim() || '+91 77300 48665'
+      };
+    }
+
+    async function generatePosterPreview() {
+      const targetCanvas = document.getElementById('poster-preview-canvas');
+      if (!targetCanvas) return;
+      const spec = POSTER_TEMPLATES.find(p => p.id === state.posterType) || POSTER_TEMPLATES[0];
+      document.getElementById('poster-dim-badge').textContent = `${spec.name} • ${spec.sizeLabel}`;
+
+      const rendered = await renderPromotionPosterCanvas(getCurrentPosterParams());
 
       targetCanvas.width = rendered.width;
       targetCanvas.height = rendered.height;
       targetCanvas.getContext('2d').drawImage(rendered, 0, 0);
+      fitPosterPreviewScale();
     }
 
     document.querySelectorAll('.poster-type-btn').forEach(btn => {
@@ -1954,19 +1988,37 @@
       document.getElementById('po-photo-url').value = e.target.value;
       generatePosterPreview();
     };
+    let posterTypingTimer = null;
+    ['po-name', 'po-phone', 'po-address', 'po-photo-url', 'po-offer-headline', 'po-offer-subtext', 'po-qr-url', 'po-sa-phone'].forEach(id => {
+      const inp = document.getElementById(id);
+      if (inp) {
+        inp.addEventListener('input', () => {
+          clearTimeout(posterTypingTimer);
+          posterTypingTimer = setTimeout(() => generatePosterPreview(), 220);
+        });
+      }
+    });
     document.getElementById('btn-poster-generate').onclick = async () => {
       await generatePosterPreview();
       showToast('Poster generated!', 'success');
     };
     document.getElementById('btn-poster-dl-png').onclick = async () => {
-      await generatePosterPreview();
-      const canvas = document.getElementById('poster-preview-canvas');
-      const slug = state.restaurant?.slug || restId || 'restaurant';
+      const rendered = await renderPromotionPosterCanvas(getCurrentPosterParams());
+      const targetCanvas = document.getElementById('poster-preview-canvas');
+      if (targetCanvas) {
+        targetCanvas.width = rendered.width;
+        targetCanvas.height = rendered.height;
+        targetCanvas.getContext('2d').drawImage(rendered, 0, 0);
+        fitPosterPreviewScale();
+      }
+      const rawName = (document.getElementById('po-name').value.trim() || state.restaurant?.name || 'Restaurant')
+        .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Restaurant';
+      const typeTitle = state.posterType.charAt(0).toUpperCase() + state.posterType.slice(1);
       const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = `${slug}-${state.posterType}-poster.png`;
+      a.href = rendered.toDataURL('image/png');
+      a.download = `${rawName}-${typeTitle}-Poster-${rendered.width}x${rendered.height}.png`;
       a.click();
-      showToast(`Downloaded ${state.posterType} poster PNG!`, 'success');
+      showToast(`Downloaded ${rendered.width}×${rendered.height} poster PNG!`, 'success');
     };
     document.getElementById('btn-poster-share-wa').onclick = () => {
       if (isDemoRestaurant(restId)) {

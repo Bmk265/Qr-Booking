@@ -30,7 +30,7 @@ export const I18N = {
     open: 'Open Now',
     closed: 'Closed',
     table: 'Table',
-    searchPlaceholder: 'Search Biryani, Paneer, Chai...',
+    searchPlaceholder: 'Search Biryani, Paneer...',
     vegOnly: 'Veg',
     nonVeg: 'Non-Veg',
     jain: 'Jain',
@@ -274,12 +274,11 @@ export function notifyBrowser(title, body, restId = null) {
   }
 }
 
-let _lastDemoSuperAdmin = null;
 let _lastDemoAdminPhone = '';
 
 function formatSaPhone(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
-  if (!digits) return '+91 98490 00001';
+  if (!digits || digits === '919849000001') return '+91 77300 48665';
   if (digits.length === 12 && digits.startsWith('91')) {
     return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
   }
@@ -295,51 +294,19 @@ export function renderDemoBanner(restOrId, options = {}) {
     if (existing) existing.remove();
     return;
   }
-  if (typeof options.isSuperAdmin === 'boolean') _lastDemoSuperAdmin = options.isSuperAdmin;
   if (options.superAdminPhone) _lastDemoAdminPhone = options.superAdminPhone;
 
-  let isSuper = _lastDemoSuperAdmin === true;
-  if (!isSuper) {
-    try {
-      const stored = JSON.parse(localStorage.getItem('annapurna_demo_user') || 'null');
-      if (stored && isSuperAdminRole(stored.role)) isSuper = true;
-    } catch (_) {}
-  }
-
-  const displayPhone = formatSaPhone(_lastDemoAdminPhone || '+91 98490 00001');
+  const displayPhone = formatSaPhone(_lastDemoAdminPhone || '+91 77300 48665');
   const telHref = `tel:${displayPhone.replace(/\s+/g, '')}`;
 
   const bar = existing || document.createElement('div');
   bar.id = 'demo-global-banner';
-  bar.className = 'bg-amber-400 text-black px-4 py-2 text-xs font-extrabold text-center border-b border-amber-500 sticky top-0 z-[60] no-print flex flex-wrap items-center justify-center gap-2.5';
+  bar.className = 'bg-amber-400 text-black px-2 py-[6px] text-[12px] leading-none font-extrabold text-center border-b border-amber-500 no-print flex items-center justify-center gap-2 flex-nowrap overflow-hidden';
   bar.innerHTML = `
-    <span>🎭 This is DEMO - Try It! Scan, Order, See Kitchen. Your real restaurant will look like this. Call <a href="${telHref}" class="underline font-black">${displayPhone}</a> to start.</span>
-    <a href="/demo" class="px-2.5 py-0.5 rounded-full bg-black text-white text-[11px] font-bold hover:opacity-90">Demo Hub →</a>
-    ${isSuper ? `<button id="demo-banner-reset-btn" type="button" class="px-2.5 py-0.5 rounded-full bg-red-700 text-white text-[11px] font-extrabold hover:bg-red-800 shadow">🔄 Reset Demo Data</button>` : ''}
+    <span class="truncate">🎭 DEMO - Try It! Call <a href="${telHref}" class="underline font-black">${displayPhone}</a></span>
+    <a href="/demo" class="btn-compact px-2 py-1 rounded-full bg-black text-white text-[11px] font-bold whitespace-nowrap shrink-0 hover:opacity-90">Demo Hub</a>
   `;
   if (!existing) document.body.prepend(bar);
-
-  const resetBtn = bar.querySelector('#demo-banner-reset-btn');
-  if (resetBtn) {
-    resetBtn.onclick = async () => {
-      resetBtn.disabled = true;
-      const prevTxt = resetBtn.textContent;
-      resetBtn.textContent = 'Resetting...';
-      try {
-        if (typeof options.onResetDemo === 'function') {
-          await options.onResetDemo();
-        } else {
-          await resetDemoRestaurant({ ordersOnly: true });
-        }
-        showToast('Demo orders & table statuses reset to fresh showcase!', 'success');
-      } catch (err) {
-        showToast(err?.message || 'Failed to reset demo data', 'error');
-      } finally {
-        resetBtn.disabled = false;
-        resetBtn.textContent = prevTxt;
-      }
-    };
-  }
 }
 
 export function getMinutesElapsed(createdAt) {

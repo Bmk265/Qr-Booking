@@ -27,11 +27,11 @@
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <div id="spark-meter-wrap"></div>
           <button id="btn-sa-install-pwa" type="button" class="hidden px-3 py-2 rounded-xl bg-white text-brand-green font-extrabold">📲 Install App</button>
-          <a href="/super-admin/handbook" class="px-3 py-2 rounded-xl bg-emerald-500 text-white font-extrabold">📖 Live Handbook</a>
-          <a href="/manager" class="px-3 py-2 rounded-xl bg-brand-terracotta font-bold">Open Active Manager →</a>
+          <a id="sa-link-handbook" href="/super-admin/handbook" class="px-3 py-2 rounded-xl bg-emerald-500 text-white font-extrabold">📖 Live Handbook</a>
+          <a id="sa-link-active-mgr" href="/manager" class="px-3 py-2 rounded-xl bg-brand-terracotta font-bold">Open Active Manager →</a>
           <a href="/demo" class="px-3 py-2 rounded-xl bg-amber-400 text-black font-extrabold">🎭 Public /demo</a>
           <button id="btn-reset-demo" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-extrabold">🔄 Reset Demo Restaurant</button>
-          <a href="/r/annapurna?table=T4" class="px-3 py-2 rounded-xl bg-white/15 font-bold">Customer QR</a>
+          <a id="sa-link-cust-qr" href="/demo" class="px-3 py-2 rounded-xl bg-white/15 font-bold">Customer QR</a>
           <button id="btn-logout" class="px-3 py-2 rounded-xl bg-black/25 font-bold">Logout</button>
         </div>
       </div>
@@ -87,7 +87,8 @@
             <option value="all">All Plans</option>
             <option value="Trial">Trial</option>
             <option value="Basic">Basic</option>
-            <option value="Pro">Pro</option>
+            <option value="Standard">Standard</option>
+            <option value="Premium">Premium</option>
             <option value="Demo">Demo</option>
           </select>
           <select id="f-status" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
@@ -138,6 +139,8 @@
               <tr class="border-b border-warm bg-muted-warm text-[11px] uppercase text-muted-warm">
                 <th class="p-3.5">Date</th>
                 <th class="p-3.5">Restaurant</th>
+                <th class="p-3.5">Plan Name</th>
+                <th class="p-3.5">Billing Type</th>
                 <th class="p-3.5">Amount</th>
                 <th class="p-3.5">Method</th>
                 <th class="p-3.5">Extended</th>
@@ -248,59 +251,142 @@
         </div>
       </section>
 
-      <!-- TAB 3: SETTINGS > PAYMENT GATEWAY -->
-      <section id="panel-gateway" class="sa-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <form id="saas-pg-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
-          <div>
-            <h2 class="font-serif-display text-xl font-bold">💳 Settings &gt; Payment Gateway (SaaS Billing)</h2>
-            <p class="text-xs text-muted-warm mt-0.5">Stored in <code>settings/saasPayments</code>. Used when Restaurant Managers pay to renew subscriptions.</p>
+      <!-- TAB 3: SETTINGS, PLANS MANAGEMENT & PAYMENT GATEWAY -->
+      <section id="panel-gateway" class="sa-panel hidden space-y-5">
+        <!-- Membership Plans Management -->
+        <div class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif-display text-xl font-bold">💎 Plans Management (SaaS Membership Tiers)</h2>
+              <p class="text-xs text-muted-warm mt-0.5">Stored in Firestore <code>plans</code> collection. Dynamically powers Create/Edit Restaurant &amp; Renewal pricing.</p>
+            </div>
+            <button id="btn-new-plan" type="button" class="px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-extrabold shadow">+ Create New Plan</button>
           </div>
-          <div class="space-y-3 text-xs">
-            <div>
-              <label class="font-bold block mb-1">Razorpay Key ID (Leave empty to hide Pay Now &amp; show Manual UPI only)</label>
-              <input id="spg-rzp-id" type="text" placeholder="rzp_live_... or rzp_test_..." class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Plans Table -->
+            <div class="lg:col-span-7 border border-warm rounded-2xl overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
+                    <th class="p-3">Plan Name</th>
+                    <th class="p-3">Monthly Price</th>
+                    <th class="p-3">Yearly Price</th>
+                    <th class="p-3 text-center">Max Tables</th>
+                    <th class="p-3">Active</th>
+                    <th class="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="plans-tbody" class="divide-y divide-warm"></tbody>
+              </table>
             </div>
-            <div>
-              <label class="font-bold block mb-1">Razorpay Key Secret</label>
-              <input id="spg-rzp-secret" type="password" placeholder="Optional server reference" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
-            </div>
-            <div>
-              <label class="font-bold block mb-1">Super Admin UPI ID (Manual Payment)</label>
-              <input id="spg-upi" type="text" required placeholder="yourname@okicici" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="font-bold block mb-1">Merchant Display Name</label>
-                <input id="spg-merch" type="text" value="Annapurna SaaS Billing" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+
+            <!-- Plan Editor Form -->
+            <form id="plan-form" class="lg:col-span-5 bg-muted-warm border border-warm rounded-2xl p-4 space-y-3 text-xs">
+              <div class="flex items-center justify-between">
+                <h3 id="pf-title" class="font-serif-display text-base font-bold">Create / Edit Plan</h3>
+                <button type="button" id="pf-reset" class="text-brand-terracotta font-bold underline">Reset</button>
+              </div>
+              <input id="pf-id" type="hidden" />
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="font-bold">Plan Name</label>
+                  <input id="pf-name" type="text" required placeholder="e.g. Gold / Standard" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-card font-bold" />
+                </div>
+                <div>
+                  <label class="font-bold">Sort Order</label>
+                  <input id="pf-sort" type="number" min="1" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-card" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="font-bold">Monthly Price (₹)</label>
+                  <input id="pf-monthly" type="number" min="0" required value="1499" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-card" />
+                </div>
+                <div>
+                  <label class="font-bold">Yearly Price (₹)</label>
+                  <input id="pf-yearly" type="number" min="0" required value="14999" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-card" />
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="font-bold">Max Tables</label>
+                  <input id="pf-tables" type="number" min="1" required value="25" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
+                </div>
+                <div>
+                  <label class="font-bold">Max Menu Items</label>
+                  <input id="pf-items" type="number" min="1" required value="150" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
+                </div>
+                <div>
+                  <label class="font-bold">Max Staff</label>
+                  <input id="pf-staff" type="number" min="1" required value="15" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
+                </div>
               </div>
               <div>
-                <label class="font-bold block mb-1">Super Admin WhatsApp (91...)</label>
-                <input id="spg-wa" type="text" placeholder="919849000001" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+                <label class="font-bold block mb-1.5">Included Features</label>
+                <div id="pf-features-wrap" class="grid grid-cols-2 gap-1.5 bg-card border border-warm rounded-xl p-2.5"></div>
+              </div>
+              <label class="flex items-center gap-2 font-bold pt-0.5">
+                <input id="pf-active" type="checkbox" checked /> Plan Active (Available in dropdowns)
+              </label>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">Save Plan</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <form id="saas-pg-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+            <div>
+              <h2 class="font-serif-display text-xl font-bold">💳 Payment Gateway (SaaS Billing)</h2>
+              <p class="text-xs text-muted-warm mt-0.5">Stored in <code>settings/saasPayments</code>. Used when Restaurant Managers pay to renew subscriptions.</p>
+            </div>
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="font-bold block mb-1">Razorpay Key ID (Leave empty to hide Pay Now &amp; show Manual UPI only)</label>
+                <input id="spg-rzp-id" type="text" placeholder="rzp_live_... or rzp_test_..." class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold block mb-1">Razorpay Key Secret</label>
+                <input id="spg-rzp-secret" type="password" placeholder="Optional server reference" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div>
+                <label class="font-bold block mb-1">Super Admin UPI ID (Manual Payment)</label>
+                <input id="spg-upi" type="text" required placeholder="yourname@okicici" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="font-bold block mb-1">Merchant Display Name</label>
+                  <input id="spg-merch" type="text" value="Annapurna SaaS Billing" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+                </div>
+                <div>
+                  <label class="font-bold block mb-1">Super Admin WhatsApp (91...)</label>
+                  <input id="spg-wa" type="text" placeholder="919849000001" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+                </div>
               </div>
             </div>
-          </div>
-          <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-xs shadow">Save SaaS Payment Gateway</button>
-        </form>
+            <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-xs shadow">Save SaaS Payment Gateway</button>
+          </form>
 
-        <form id="global-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
-          <h2 class="font-serif-display text-xl font-bold">🌐 Platform Defaults &amp; Backup</h2>
-          <div class="grid grid-cols-3 gap-2.5 items-end text-xs">
-            <div><label class="font-bold">Currency</label><input id="gl-curr" type="text" value="INR" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
-            <div><label class="font-bold">Default GST %</label><input id="gl-gst" type="number" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
-            <div><label class="font-bold">Theme Color</label><input id="gl-color" type="color" value="#0F3D2E" class="w-full h-9 mt-1 rounded" /></div>
-          </div>
-          <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Save Platform Defaults</button>
-
-          <div class="pt-3 border-t border-warm space-y-2 text-xs">
-            <p class="font-bold text-muted-warm">SaaS Data Export (CSV / JSON)</p>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <button type="button" data-exp="restaurants" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Restaurants CSV</button>
-              <button type="button" data-exp="subscriptionPayments" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Payments CSV</button>
-              <button type="button" data-exp="orders" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Orders CSV</button>
-              <button type="button" id="btn-export-json" class="col-span-2 sm:col-span-3 py-2 px-3 rounded-xl bg-brand-green text-white font-bold">⬇ Download Full Multi-Tenant JSON</button>
+          <form id="global-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+            <h2 class="font-serif-display text-xl font-bold">🌐 Platform Defaults &amp; Backup</h2>
+            <div class="grid grid-cols-3 gap-2.5 items-end text-xs">
+              <div><label class="font-bold">Currency</label><input id="gl-curr" type="text" value="INR" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
+              <div><label class="font-bold">Default GST %</label><input id="gl-gst" type="number" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
+              <div><label class="font-bold">Theme Color</label><input id="gl-color" type="color" value="#0F3D2E" class="w-full h-9 mt-1 rounded" /></div>
             </div>
-          </div>
-        </form>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Save Platform Defaults</button>
+
+            <div class="pt-3 border-t border-warm space-y-2 text-xs">
+              <p class="font-bold text-muted-warm">SaaS Data Export (CSV / JSON)</p>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button type="button" data-exp="restaurants" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Restaurants CSV</button>
+                <button type="button" data-exp="subscriptionPayments" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Payments CSV</button>
+                <button type="button" data-exp="orders" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Orders CSV</button>
+                <button type="button" id="btn-export-json" class="col-span-2 sm:col-span-3 py-2 px-3 rounded-xl bg-brand-green text-white font-bold">⬇ Download Full Multi-Tenant JSON</button>
+              </div>
+            </div>
+          </form>
+        </div>
       </section>
 
       <!-- TAB 4: FIREBASE CONFIG & USER ROLES -->
@@ -433,15 +519,18 @@
         </div>
         <div>
           <label class="font-bold">Plan</label>
-          <select id="rf-plan" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream">
-            <option value="Trial">Trial</option>
-            <option value="Basic">Basic (₹1,499/mo)</option>
-            <option value="Pro">Pro (₹2,999/mo)</option>
+          <select id="rf-plan" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-semibold"></select>
+        </div>
+        <div>
+          <label class="font-bold">Billing Type</label>
+          <select id="rf-billing-type" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-semibold">
+            <option value="monthly">Monthly (+30 days)</option>
+            <option value="yearly">Yearly (+365 days)</option>
           </select>
         </div>
         <div>
-          <label class="font-bold">Price / Month (₹)</label>
-          <input id="rf-price" type="number" value="0" min="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
+          <label class="font-bold" id="rf-price-label">Price (₹ / month)</label>
+          <input id="rf-price" type="number" value="0" min="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-bold" />
         </div>
         <div>
           <label class="font-bold">Status</label>
@@ -457,7 +546,7 @@
           <input id="rf-start" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
         </div>
         <div>
-          <label class="font-bold">Expiry Date</label>
+          <label class="font-bold">Expiry Date (Auto: +30d / +365d)</label>
           <input id="rf-expiry" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
         </div>
         <div class="sm:col-span-2 pt-2">
@@ -467,19 +556,37 @@
     </div>
   </div>
 
-  <!-- MODAL: RENEW SUBSCRIPTION (30/90/365 DAYS) -->
+  <!-- MODAL: RENEW SUBSCRIPTION (PLAN + BILLING TYPE OR QUICK DAYS) -->
   <div id="renew-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-card border border-warm rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+    <div class="bg-card border border-warm rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="font-serif-display text-lg font-bold">🔄 Renew Subscription</h3>
         <button id="rn-close" class="w-8 h-8 rounded-full bg-muted-warm font-bold">✕</button>
       </div>
       <p id="rn-rest-name" class="text-sm font-bold text-brand-green"></p>
       <p id="rn-cur-exp" class="text-xs text-muted-warm"></p>
+      <div class="grid grid-cols-2 gap-2.5 text-xs bg-muted-warm p-3 rounded-2xl border border-warm">
+        <div>
+          <label class="font-bold">Plan</label>
+          <select id="rn-plan" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card font-semibold"></select>
+        </div>
+        <div>
+          <label class="font-bold">Billing Type</label>
+          <select id="rn-billing-type" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card font-semibold">
+            <option value="monthly">Monthly (+30 days)</option>
+            <option value="yearly">Yearly (+365 days)</option>
+          </select>
+        </div>
+        <div class="col-span-2 flex items-center justify-between pt-1">
+          <span class="font-bold text-muted-warm">Renewal Price:</span>
+          <span id="rn-price-preview" class="text-sm font-extrabold text-brand-green">₹0</span>
+        </div>
+        <button id="rn-apply-plan" type="button" class="col-span-2 py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">✓ Renew with Selected Plan &amp; Record Payment</button>
+      </div>
       <div class="grid grid-cols-3 gap-2">
-        <button data-rn-days="30" class="py-3 rounded-xl bg-brand-green text-white font-bold text-xs">+30 Days</button>
-        <button data-rn-days="90" class="py-3 rounded-xl bg-indigo-600 text-white font-bold text-xs">+90 Days</button>
-        <button data-rn-days="365" class="py-3 rounded-xl bg-brand-terracotta text-white font-bold text-xs">+365 Days</button>
+        <button data-rn-days="30" class="py-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-bold text-xs">+30 Days</button>
+        <button data-rn-days="90" class="py-2.5 rounded-xl bg-indigo-100 text-indigo-800 font-bold text-xs">+90 Days</button>
+        <button data-rn-days="365" class="py-2.5 rounded-xl bg-orange-100 text-orange-900 font-bold text-xs">+365 Days</button>
       </div>
     </div>
   </div>
@@ -502,10 +609,21 @@
             <span class="font-bold uppercase text-brand-green">✓ Record Manual Payment (Mark as Paid)</span>
             <a id="ph-wa-btn" target="_blank" rel="noopener" href="#" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">💬 Send Payment Reminder on WhatsApp</a>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+            <div>
+              <label class="font-bold">Plan</label>
+              <select id="mp-plan" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card font-semibold"></select>
+            </div>
+            <div>
+              <label class="font-bold">Billing Type</label>
+              <select id="mp-billing" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card font-semibold">
+                <option value="monthly">Monthly (+30d)</option>
+                <option value="yearly">Yearly (+365d)</option>
+              </select>
+            </div>
             <div>
               <label class="font-bold">Amount (₹)</label>
-              <input id="mp-amt" type="number" min="1" required class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
+              <input id="mp-amt" type="number" min="0" required class="w-full mt-1 px-2.5 py-2 rounded-xl border border-warm bg-card" />
             </div>
             <div>
               <label class="font-bold">Method</label>
@@ -538,6 +656,8 @@
             <thead>
               <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
                 <th class="p-2.5">Date</th>
+                <th class="p-2.5">Plan Name</th>
+                <th class="p-2.5">Billing</th>
                 <th class="p-2.5">Amount</th>
                 <th class="p-2.5">Method</th>
                 <th class="p-2.5">Extended</th>
@@ -589,9 +709,10 @@
       initBackend, isFirebaseActive, getSavedFirebaseConfig, saveFirebaseConfig, clearFirebaseConfig,
       parseFirebaseConfigSnippet, seedSampleDataToFirestore, subscribeCollection, subscribeDoc,
       setDocument, addDocument, updateDocument, deleteDocument, onAuthStateChangedListener,
-      createRestaurantTenant, startImpersonatingRestaurant, isSuperAdminRole,
+      createRestaurantTenant, startImpersonatingRestaurant, getActiveRestaurantId, isSuperAdminRole,
       getEffectiveRestaurantStatus, getTodayYYYYMMDD, addDaysYYYYMMDD, hashSecret,
-      SAAS_MAIN_DOMAIN, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant
+      SAAS_MAIN_DOMAIN, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant,
+      PLAN_FEATURE_OPTIONS, ensureDefaultPlansSeeded
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, handleLogout, showToast, downloadFile, toCsv, getSparkLimitWarningHtml, formatINR
@@ -618,6 +739,7 @@
 
     const state = {
       user: null,
+      plans: [],
       restaurants: [],
       orders: [],
       takeawayOrders: [],
@@ -662,7 +784,7 @@
       };
     });
 
-    function startSuperAdmin(user) {
+    async function startSuperAdmin(user) {
       state.user = user;
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('sa-app').classList.remove('hidden');
@@ -681,7 +803,22 @@
         });
       }
 
-      subscribeCollection('restaurants', (l) => { state.restaurants = l; renderDashboard(); renderDomainsTable(); populateCityAndUserDropdowns(); renderSaCoupons(); });
+      renderPlanFeatureCheckboxes([]);
+      await ensureDefaultPlansSeeded();
+      subscribeCollection('plans', (l) => {
+        state.plans = [...l].sort((a, b) => (Number(a.sortOrder) || 99) - (Number(b.sortOrder) || 99));
+        renderPlansTable();
+        populatePlanFilterDropdown();
+      });
+
+      subscribeCollection('restaurants', (l) => {
+        state.restaurants = l;
+        syncHeaderLinks();
+        renderDashboard();
+        renderDomainsTable();
+        populateCityAndUserDropdowns();
+        renderSaCoupons();
+      });
       subscribeCollection('orders', (l) => { state.orders = l; renderDashboard(); if (state.billsTargetRestId) renderSaBillsList(); });
       subscribeCollection('takeawayOrders', (l) => { state.takeawayOrders = l; renderDashboard(); if (state.billsTargetRestId) renderSaBillsList(); });
       subscribeCollection('subscriptionPayments', (l) => {
@@ -708,6 +845,7 @@
         document.getElementById('gl-gst').value = g.defaultGst ?? 5;
         document.getElementById('gl-color').value = g.defaultThemeColor || '#0F3D2E';
       });
+      resetPlanForm();
       resetSaCouponForm();
     }
 
@@ -717,6 +855,203 @@
     document.getElementById('pay-filter-rest').onchange = () => renderGlobalPayments();
     document.getElementById('sac-search').oninput = () => renderSaCoupons();
     document.getElementById('sac-filter-rest').onchange = () => renderSaCoupons();
+
+    function formatDisplayDate(dateStr) {
+      if (!dateStr || String(dateStr).toLowerCase() === 'never') return dateStr || '-';
+      const dt = new Date(`${dateStr}T00:00:00`);
+      if (Number.isNaN(dt.getTime())) return dateStr;
+      return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function syncHeaderLinks() {
+      const activeId = getActiveRestaurantId();
+      const targetRest = state.restaurants.find(r => r.id === activeId)
+        || state.restaurants.find(r => !isDemoRestaurant(r) && r.isActive !== false)
+        || state.restaurants[0];
+      const mgrLink = document.getElementById('sa-link-active-mgr');
+      const qrLink = document.getElementById('sa-link-cust-qr');
+      if (targetRest) {
+        const slugVal = targetRest.slug || slugify(targetRest.name);
+        if (mgrLink) {
+          mgrLink.href = `/manager.html?restaurant=${encodeURIComponent(slugVal)}&impersonate=${encodeURIComponent(targetRest.id)}`;
+          mgrLink.textContent = `Manage ${targetRest.name.split(' ')[0]} →`;
+        }
+        if (qrLink) {
+          qrLink.href = `/r/${encodeURIComponent(slugVal)}?table=T4`;
+        }
+      }
+    }
+
+    function findPlanObj(planIdOrName) {
+      if (!planIdOrName) return null;
+      const needle = String(planIdOrName).trim().toLowerCase();
+      return state.plans.find(p => p.id === planIdOrName || String(p.planName || '').trim().toLowerCase() === needle) || null;
+    }
+
+    function getPlanPriceForBilling(planObj, billingType = 'monthly') {
+      if (!planObj) return 0;
+      return billingType === 'yearly' ? (Number(planObj.yearlyPrice) || 0) : (Number(planObj.monthlyPrice) || 0);
+    }
+
+    function populatePlanFilterDropdown() {
+      const fSel = document.getElementById('f-plan');
+      if (!fSel) return;
+      const cur = fSel.value || 'all';
+      const names = Array.from(new Set([
+        ...state.plans.map(p => p.planName).filter(Boolean),
+        ...state.restaurants.map(r => r.plan).filter(Boolean)
+      ]));
+      fSel.innerHTML = `<option value="all">All Plans</option>` +
+        names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    }
+
+    function populatePlanSelectEl(selectEl, currentPlanIdOrName = '') {
+      if (!selectEl) return;
+      const activePlans = state.plans.filter(p => p.isActive !== false);
+      const matchedCurrent = findPlanObj(currentPlanIdOrName);
+      const list = [...activePlans];
+      if (matchedCurrent && !list.some(p => p.id === matchedCurrent.id)) {
+        list.push(matchedCurrent);
+      }
+      selectEl.innerHTML = list.map(p => {
+        const inactiveNote = p.isActive === false ? ' [Inactive]' : '';
+        return `<option value="${esc(p.id)}" data-plan-name="${esc(p.planName)}">${esc(p.planName)} (${formatINR(p.monthlyPrice || 0)}/mo • ${formatINR(p.yearlyPrice || 0)}/yr)${inactiveNote}</option>`;
+      }).join('');
+      if (!list.length) {
+        selectEl.innerHTML = `<option value="plan_trial" data-plan-name="Trial">Trial (₹0)</option>`;
+      }
+      if (matchedCurrent) {
+        selectEl.value = matchedCurrent.id;
+      } else if (list.length) {
+        selectEl.value = list[0].id;
+      }
+    }
+
+    function renderPlanFeatureCheckboxes(selected = []) {
+      const wrap = document.getElementById('pf-features-wrap');
+      if (!wrap) return;
+      const selSet = new Set(selected || []);
+      wrap.innerHTML = PLAN_FEATURE_OPTIONS.map(feat => `
+        <label class="flex items-center gap-1.5 font-semibold cursor-pointer">
+          <input type="checkbox" name="pf-feature" value="${esc(feat)}" ${selSet.has(feat) ? 'checked' : ''} />
+          <span>${esc(feat)}</span>
+        </label>
+      `).join('');
+    }
+
+    function resetPlanForm() {
+      const f = document.getElementById('plan-form');
+      if (!f) return;
+      f.reset();
+      document.getElementById('pf-id').value = '';
+      document.getElementById('pf-title').textContent = 'Create New Plan';
+      document.getElementById('pf-sort').value = (state.plans.length || 4) + 1;
+      document.getElementById('pf-monthly').value = 1499;
+      document.getElementById('pf-yearly').value = 14999;
+      document.getElementById('pf-tables').value = 25;
+      document.getElementById('pf-items').value = 150;
+      document.getElementById('pf-staff').value = 15;
+      document.getElementById('pf-active').checked = true;
+      renderPlanFeatureCheckboxes(['QR Ordering', 'KDS', 'Bills', 'Coupons']);
+    }
+
+    function renderPlansTable() {
+      const tbody = document.getElementById('plans-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = state.plans.map(p => {
+        const active = p.isActive !== false;
+        const feats = Array.isArray(p.features) ? p.features.join(', ') : '';
+        return `
+          <tr class="${!active ? 'opacity-60 bg-muted-warm/40' : ''}">
+            <td class="p-3">
+              <div class="font-extrabold text-sm">${esc(p.planName)}</div>
+              <div class="text-[10px] text-muted-warm">${esc(feats || 'Basic ordering')}</div>
+            </td>
+            <td class="p-3 font-bold text-brand-green">${formatINR(p.monthlyPrice || 0)}</td>
+            <td class="p-3 font-bold text-indigo-700">${formatINR(p.yearlyPrice || 0)}</td>
+            <td class="p-3 text-center font-bold">${Number(p.maxTables) || '-'}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}">
+                ${active ? 'ACTIVE' : 'INACTIVE'}
+              </span>
+            </td>
+            <td class="p-3 text-right">
+              <div class="flex flex-wrap justify-end gap-1">
+                <button type="button" data-plan-edit="${esc(p.id)}" class="px-2 py-1 rounded bg-muted-warm font-bold">Edit</button>
+                <button type="button" data-plan-tog="${esc(p.id)}" class="px-2 py-1 rounded font-bold ${active ? 'bg-amber-100 text-amber-900' : 'bg-emerald-600 text-white'}">${active ? 'Deactivate' : 'Activate'}</button>
+                <button type="button" data-plan-del="${esc(p.id)}" class="px-2 py-1 rounded bg-red-100 text-red-700 font-bold">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="6" class="p-6 text-center text-muted-warm">No plans configured yet.</td></tr>`;
+
+      tbody.querySelectorAll('[data-plan-edit]').forEach(b => b.onclick = () => {
+        const p = state.plans.find(x => x.id === b.dataset.planEdit);
+        if (!p) return;
+        document.getElementById('pf-id').value = p.id;
+        document.getElementById('pf-title').textContent = `Edit Plan: ${p.planName}`;
+        document.getElementById('pf-name').value = p.planName || '';
+        document.getElementById('pf-sort').value = p.sortOrder ?? 1;
+        document.getElementById('pf-monthly').value = p.monthlyPrice ?? 0;
+        document.getElementById('pf-yearly').value = p.yearlyPrice ?? 0;
+        document.getElementById('pf-tables').value = p.maxTables ?? 10;
+        document.getElementById('pf-items').value = p.maxMenuItems ?? 50;
+        document.getElementById('pf-staff').value = p.maxStaff ?? 5;
+        document.getElementById('pf-active').checked = p.isActive !== false;
+        renderPlanFeatureCheckboxes(p.features || []);
+      });
+
+      tbody.querySelectorAll('[data-plan-tog]').forEach(b => b.onclick = async () => {
+        const p = state.plans.find(x => x.id === b.dataset.planTog);
+        if (!p) return;
+        const nextActive = p.isActive === false;
+        await updateDocument('plans', p.id, { isActive: nextActive });
+        showToast(`${p.planName} is now ${nextActive ? 'ACTIVE' : 'INACTIVE'}`, 'info');
+      });
+
+      tbody.querySelectorAll('[data-plan-del]').forEach(b => b.onclick = async () => {
+        const p = state.plans.find(x => x.id === b.dataset.planDel);
+        if (!p) return;
+        if (!confirm(`Delete plan "${p.planName}"? Existing restaurants will keep their current name.`)) return;
+        await deleteDocument('plans', p.id);
+        showToast(`Deleted plan ${p.planName}`, 'info');
+      });
+    }
+
+    document.getElementById('btn-new-plan').onclick = () => {
+      resetPlanForm();
+      document.getElementById('pf-name')?.focus();
+    };
+    document.getElementById('pf-reset').onclick = resetPlanForm;
+
+    document.getElementById('plan-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('pf-id').value;
+      const planName = document.getElementById('pf-name').value.trim();
+      if (!planName) return showToast('Enter plan name', 'error');
+      const features = Array.from(document.querySelectorAll('#pf-features-wrap input[name="pf-feature"]:checked')).map(cb => cb.value);
+      const payload = {
+        planName,
+        monthlyPrice: Number(document.getElementById('pf-monthly').value) || 0,
+        yearlyPrice: Number(document.getElementById('pf-yearly').value) || 0,
+        features,
+        maxTables: Number(document.getElementById('pf-tables').value) || 10,
+        maxMenuItems: Number(document.getElementById('pf-items').value) || 50,
+        maxStaff: Number(document.getElementById('pf-staff').value) || 5,
+        isActive: document.getElementById('pf-active').checked,
+        sortOrder: Number(document.getElementById('pf-sort').value) || 1
+      };
+      if (editId) {
+        await updateDocument('plans', editId, payload);
+        showToast(`Plan "${planName}" updated!`, 'success');
+      } else {
+        const newId = `plan_${slugify(planName).replace(/-/g, '_')}_${Date.now().toString(36).slice(-4)}`;
+        await setDocument('plans', newId, { id: newId, ...payload, createdAt: Date.now() }, false);
+        showToast(`Plan "${planName}" created!`, 'success');
+      }
+      resetPlanForm();
+    };
 
     function populateCityAndUserDropdowns() {
       const cities = Array.from(new Set(state.restaurants.map(r => r.city).filter(Boolean))).sort();
@@ -754,7 +1089,8 @@
         if (isDemoRestaurant(r)) return; // Exclude Demo restaurant from MRR & billing counts
         if (eff === 'active') {
           activeCnt++;
-          mrr += Number(r.pricePerMonth) || 0;
+          const rawPrice = Number(r.pricePerMonth) || 0;
+          mrr += (r.billingType === 'yearly' ? Math.round(rawPrice / 12) : rawPrice);
         } else if (eff === 'trial') {
           trialCnt++;
         } else {
@@ -778,7 +1114,7 @@
         if (fPlan !== 'all' && (r.plan || 'Trial') !== fPlan) return false;
         if (fStatus !== 'all' && eff !== fStatus) return false;
         if (fCity !== 'all' && (r.city || '') !== fCity) return false;
-        if (q && !(`${r.name} ${r.city || ''} ${r.ownerName || ''} ${r.phone || ''} ${r.email || ''}`).toLowerCase().includes(q)) return false;
+        if (q && !(`${r.name} ${r.slug || ''} ${r.city || ''} ${r.ownerName || ''} ${r.phone || ''} ${r.email || ''}`).toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -795,8 +1131,10 @@
         const ordToday = getTodayOrdersCount(r.id);
         const isPaused = eff === 'paused';
         const isDemo = isDemoRestaurant(r);
+        const isYearly = r.billingType === 'yearly';
+        const planUnit = isYearly ? '/yr' : '/mo';
         const waPhone = (r.phone || r.whatsapp || '').replace(/\D/g, '');
-        const waMsg = `Hi ${r.ownerName || r.name}, your ${r.plan || 'Monthly'} SaaS plan for ${r.name} (${formatINR(r.pricePerMonth || 0)}/mo) is ${eff === 'expired' ? 'expired' : `expiring on ${r.expiryDate}`}. Please pay via UPI (${state.saasPayments.upiId || 'superadmin@okicici'}) to renew your QR Menu & Table Ordering.`;
+        const waMsg = `Hi ${r.ownerName || r.name}, your ${r.plan || 'Monthly'} SaaS plan for ${r.name} (${formatINR(r.pricePerMonth || 0)}${planUnit}) is ${eff === 'expired' ? 'expired' : `expiring on ${formatDisplayDate(r.expiryDate)}`}. Please pay via UPI (${state.saasPayments.upiId || 'superadmin@okicici'}) to renew your QR Menu & Table Ordering.`;
         const waUrl = (!isDemo && waPhone) ? `https://wa.me/${waPhone.startsWith('91') ? waPhone : '91' + waPhone}?text=${encodeURIComponent(waMsg)}` : '#';
 
         const slugVal = r.slug || slugify(r.name);
@@ -808,7 +1146,7 @@
               <div class="text-muted-warm">📍 ${esc(r.city || 'India')} • <code>${esc(r.id)}</code></div>
               <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                 <span class="px-2 py-0.5 rounded bg-muted-warm font-mono font-bold">${esc(slugVal)}.${SAAS_MAIN_DOMAIN}</span>
-                <a href="${pathLink}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:underline">/r/${esc(slugVal)} ↗</a>
+                <a href="${pathLink}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:underline">Open /r/${esc(slugVal)} ↗</a>
                 ${r.customDomain ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">🌐 ${esc(r.customDomain)}</span>` : ''}
               </div>
             </td>
@@ -817,12 +1155,12 @@
               <div class="text-muted-warm">${esc(r.phone || '')}</div>
             </td>
             <td class="p-3.5">
-              <span class="px-2 py-0.5 rounded bg-muted-warm font-bold">${esc(r.plan || 'Trial')}</span>
-              <div class="font-extrabold text-brand-green mt-0.5">${isDemo ? 'Excluded (Demo)' : `${formatINR(r.pricePerMonth || 0)}/mo`}</div>
+              <div class="font-extrabold text-brand-green">${esc(r.plan || 'Trial')} - ${isDemo ? 'Demo' : `${formatINR(r.pricePerMonth || 0)}${planUnit}`}</div>
+              <div class="text-[10px] text-muted-warm uppercase font-bold mt-0.5">${isDemo ? 'Excluded from MRR' : `${isYearly ? 'Yearly' : 'Monthly'} Billing`}</div>
             </td>
             <td class="p-3.5">
-              <div>Start: ${esc(r.startDate || '-')}</div>
-              <div class="font-bold ${eff === 'expired' ? 'text-red-600' : ''}">Exp: ${isDemo ? 'NEVER' : esc(r.expiryDate || '-')}</div>
+              <div>Start: ${esc(formatDisplayDate(r.startDate))}</div>
+              <div class="font-bold ${eff === 'expired' ? 'text-red-600' : ''}">Exp: ${isDemo ? 'NEVER' : esc(formatDisplayDate(r.expiryDate))}</div>
             </td>
             <td class="p-3.5">
               <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${badgeStyle(eff)}">${eff}</span>
@@ -832,7 +1170,8 @@
             </td>
             <td class="p-3.5 text-right">
               <div class="flex flex-wrap justify-end gap-1.5">
-                <button data-manage="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-brand-green text-white font-bold">Manage</button>
+                <button data-manage="${esc(r.id)}" data-slug="${esc(slugVal)}" class="px-2.5 py-1.5 rounded-lg bg-brand-green text-white font-bold">Manage</button>
+                <a href="${pathLink}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-teal-700 text-white font-bold">Open ↗</a>
                 <button data-bills="${esc(r.id)}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white font-bold">🧾 Bills</button>
                 ${isDemo ? `
                   <button data-reset-row="1" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Reset Demo</button>
@@ -852,8 +1191,10 @@
 
       tbody.querySelectorAll('[data-reset-row]').forEach(b => b.onclick = () => document.getElementById('btn-reset-demo').click());
       tbody.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => {
-        startImpersonatingRestaurant(b.dataset.manage);
-        window.location.href = `manager.html?impersonate=${encodeURIComponent(b.dataset.manage)}`;
+        const targetId = b.dataset.manage;
+        const targetSlug = b.dataset.slug || '';
+        startImpersonatingRestaurant(targetId);
+        window.location.href = `manager.html?restaurant=${encodeURIComponent(targetSlug)}&impersonate=${encodeURIComponent(targetId)}`;
       });
       tbody.querySelectorAll('[data-bills]').forEach(b => b.onclick = () => openSaBillsModal(b.dataset.bills));
 
@@ -861,18 +1202,11 @@
         const r = state.restaurants.find(x => x.id === b.dataset.pause);
         if (!r) return;
         const nextSt = r.status === 'paused' ? 'active' : 'paused';
-        await updateDocument('restaurants', r.id, { status: nextSt });
+        await updateDocument('restaurants', r.id, { status: nextSt, isActive: nextSt === 'active' });
         showToast(`${r.name} is now ${nextSt.toUpperCase()}`, 'info');
       });
 
-      tbody.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => {
-        const r = state.restaurants.find(x => x.id === b.dataset.renew);
-        if (!r) return;
-        state.renewTargetId = r.id;
-        document.getElementById('rn-rest-name').textContent = r.name;
-        document.getElementById('rn-cur-exp').textContent = `Current Expiry: ${r.expiryDate || 'None'} • Status: ${getEffectiveRestaurantStatus(r).toUpperCase()}`;
-        document.getElementById('renew-modal').classList.remove('hidden');
-      });
+      tbody.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => openRenewModal(b.dataset.renew));
 
       tbody.querySelectorAll('[data-payhist]').forEach(b => b.onclick = () => openPayHistModal(b.dataset.payhist));
       tbody.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEditModal(b.dataset.edit));
@@ -1072,12 +1406,27 @@
     }
 
     // Create / Edit Restaurant Modal
-    const planPrices = { Trial: 0, Basic: 1499, Pro: 2999 };
     let slugManuallyEdited = false;
     function refreshSlugPreview() {
       const s = slugify(document.getElementById('rf-slug').value || document.getElementById('rf-name').value || 'slug');
       document.getElementById('rf-slug-preview').textContent = `https://${s}.${SAAS_MAIN_DOMAIN} • /r/${s}`;
     }
+    function syncRestFormPricingAndExpiry({ updateExpiry = true, updateStatus = true } = {}) {
+      const planId = document.getElementById('rf-plan').value;
+      const billingType = document.getElementById('rf-billing-type').value === 'yearly' ? 'yearly' : 'monthly';
+      const planObj = findPlanObj(planId);
+      const price = getPlanPriceForBilling(planObj, billingType);
+      document.getElementById('rf-price-label').textContent = billingType === 'yearly' ? 'Price (₹ / year)' : 'Price (₹ / month)';
+      document.getElementById('rf-price').value = price;
+      if (updateStatus) {
+        document.getElementById('rf-status').value = (planObj?.planName || '').toLowerCase() === 'trial' ? 'trial' : 'active';
+      }
+      if (updateExpiry) {
+        const start = document.getElementById('rf-start').value || getTodayYYYYMMDD();
+        document.getElementById('rf-expiry').value = addDaysYYYYMMDD(start, billingType === 'yearly' ? 365 : 30);
+      }
+    }
+
     document.getElementById('rf-name').oninput = (e) => {
       if (!document.getElementById('rf-id').value && !slugManuallyEdited) {
         document.getElementById('rf-slug').value = slugify(e.target.value);
@@ -1088,13 +1437,16 @@
       slugManuallyEdited = true;
       refreshSlugPreview();
     };
-    document.getElementById('rf-plan').onchange = (e) => {
-      if (!document.getElementById('rf-id').value) {
-        document.getElementById('rf-price').value = planPrices[e.target.value] ?? 1499;
-        document.getElementById('rf-status').value = e.target.value === 'Trial' ? 'trial' : 'active';
-        const today = getTodayYYYYMMDD();
-        document.getElementById('rf-expiry').value = addDaysYYYYMMDD(today, e.target.value === 'Trial' ? 14 : 30);
-      }
+    document.getElementById('rf-plan').onchange = () => {
+      syncRestFormPricingAndExpiry({ updateExpiry: true, updateStatus: !document.getElementById('rf-id').value });
+    };
+    document.getElementById('rf-billing-type').onchange = () => {
+      syncRestFormPricingAndExpiry({ updateExpiry: true, updateStatus: false });
+    };
+    document.getElementById('rf-start').onchange = () => {
+      const billingType = document.getElementById('rf-billing-type').value === 'yearly' ? 'yearly' : 'monthly';
+      const start = document.getElementById('rf-start').value || getTodayYYYYMMDD();
+      document.getElementById('rf-expiry').value = addDaysYYYYMMDD(start, billingType === 'yearly' ? 365 : 30);
     };
 
     document.getElementById('btn-open-create').onclick = () => {
@@ -1106,11 +1458,10 @@
       document.getElementById('rf-slug').value = '';
       document.getElementById('rf-domain').value = '';
       document.getElementById('rf-pass-wrap').classList.remove('hidden');
-      document.getElementById('rf-plan').value = 'Trial';
-      document.getElementById('rf-price').value = 0;
-      document.getElementById('rf-status').value = 'trial';
+      populatePlanSelectEl(document.getElementById('rf-plan'), 'plan_trial');
+      document.getElementById('rf-billing-type').value = 'monthly';
       document.getElementById('rf-start').value = today;
-      document.getElementById('rf-expiry').value = addDaysYYYYMMDD(today, 14);
+      syncRestFormPricingAndExpiry({ updateExpiry: true, updateStatus: true });
       refreshSlugPreview();
       document.getElementById('rest-modal').classList.remove('hidden');
     };
@@ -1129,11 +1480,15 @@
       document.getElementById('rf-phone').value = r.phone || '';
       document.getElementById('rf-email').value = r.email || '';
       document.getElementById('rf-pass-wrap').classList.add('hidden');
-      document.getElementById('rf-plan').value = r.plan || 'Basic';
-      document.getElementById('rf-price').value = r.pricePerMonth ?? 1499;
+      populatePlanSelectEl(document.getElementById('rf-plan'), r.planId || r.plan || 'Trial');
+      const bType = r.billingType === 'yearly' ? 'yearly' : 'monthly';
+      document.getElementById('rf-billing-type').value = bType;
+      document.getElementById('rf-price-label').textContent = bType === 'yearly' ? 'Price (₹ / year)' : 'Price (₹ / month)';
+      const matchedPlan = findPlanObj(document.getElementById('rf-plan').value);
+      document.getElementById('rf-price').value = r.pricePerMonth ?? getPlanPriceForBilling(matchedPlan, bType);
       document.getElementById('rf-status').value = r.status || 'active';
       document.getElementById('rf-start').value = r.startDate || getTodayYYYYMMDD();
-      document.getElementById('rf-expiry').value = r.expiryDate || addDaysYYYYMMDD(getTodayYYYYMMDD(), 30);
+      document.getElementById('rf-expiry').value = r.expiryDate || addDaysYYYYMMDD(getTodayYYYYMMDD(), bType === 'yearly' ? 365 : 30);
       refreshSlugPreview();
       document.getElementById('rest-modal').classList.remove('hidden');
     }
@@ -1151,6 +1506,11 @@
         const dupDom = state.restaurants.find(r => r.id !== editId && sanitizeDomain(r.customDomain) === cleanDomain);
         if (dupDom) return showToast(`Custom domain "${cleanDomain}" is already used by ${dupDom.name}`, 'error');
       }
+      const planId = document.getElementById('rf-plan').value;
+      const planObj = findPlanObj(planId);
+      const planName = planObj?.planName || document.getElementById('rf-plan').selectedOptions[0]?.dataset?.planName || 'Trial';
+      const billingType = document.getElementById('rf-billing-type').value === 'yearly' ? 'yearly' : 'monthly';
+      const status = document.getElementById('rf-status').value;
       const payload = {
         name: document.getElementById('rf-name').value.trim(),
         slug: cleanSlug,
@@ -1159,29 +1519,95 @@
         ownerName: document.getElementById('rf-owner').value.trim(),
         phone: document.getElementById('rf-phone').value.trim(),
         email: document.getElementById('rf-email').value.trim().toLowerCase(),
-        plan: document.getElementById('rf-plan').value,
+        planId,
+        plan: planName,
+        billingType,
         pricePerMonth: Number(document.getElementById('rf-price').value) || 0,
-        status: document.getElementById('rf-status').value,
+        status,
+        isActive: status !== 'paused' && status !== 'expired',
         startDate: document.getElementById('rf-start').value || getTodayYYYYMMDD(),
-        expiryDate: document.getElementById('rf-expiry').value || addDaysYYYYMMDD(getTodayYYYYMMDD(), 30)
+        expiryDate: document.getElementById('rf-expiry').value || addDaysYYYYMMDD(getTodayYYYYMMDD(), billingType === 'yearly' ? 365 : 30)
       };
 
       if (editId) {
         await updateDocument('restaurants', editId, payload);
         showToast(`${payload.name} updated!`, 'success');
       } else {
-        await createRestaurantTenant({
+        const created = await createRestaurantTenant({
           ...payload,
           managerPassword: document.getElementById('rf-pass').value || '123456',
           createdBy: state.user?.email || 'super_admin'
         });
-        showToast(`${payload.name} created with Main Branch, T1–T10 & Manager account!`, 'success');
+        startImpersonatingRestaurant(created.id);
+        showToast(`${payload.name} created! Opening /r/${cleanSlug} & Manage links are ready.`, 'success');
       }
       document.getElementById('rest-modal').classList.add('hidden');
     };
 
-    // Renew Modal (+30 / +90 / +365 Days)
+    // Renew Modal (Selected Plan + Billing Type OR +30/+90/+365 Days)
+    function updateRenewPricePreview() {
+      const planObj = findPlanObj(document.getElementById('rn-plan').value);
+      const bType = document.getElementById('rn-billing-type').value === 'yearly' ? 'yearly' : 'monthly';
+      const amt = getPlanPriceForBilling(planObj, bType);
+      document.getElementById('rn-price-preview').textContent = `${formatINR(amt)} (${bType === 'yearly' ? 'Yearly • +365d' : 'Monthly • +30d'})`;
+    }
+
+    function openRenewModal(restId) {
+      const r = state.restaurants.find(x => x.id === restId);
+      if (!r) return;
+      state.renewTargetId = r.id;
+      document.getElementById('rn-rest-name').textContent = r.name;
+      document.getElementById('rn-cur-exp').textContent = `Plan: ${r.plan || 'Trial'} (${r.billingType === 'yearly' ? 'Yearly' : 'Monthly'}) • Expiry: ${formatDisplayDate(r.expiryDate)} • Status: ${getEffectiveRestaurantStatus(r).toUpperCase()}`;
+      populatePlanSelectEl(document.getElementById('rn-plan'), r.planId || r.plan || 'Trial');
+      document.getElementById('rn-billing-type').value = r.billingType === 'yearly' ? 'yearly' : 'monthly';
+      updateRenewPricePreview();
+      document.getElementById('renew-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('rn-plan').onchange = updateRenewPricePreview;
+    document.getElementById('rn-billing-type').onchange = updateRenewPricePreview;
     document.getElementById('rn-close').onclick = () => document.getElementById('renew-modal').classList.add('hidden');
+
+    document.getElementById('rn-apply-plan').onclick = async () => {
+      const r = state.restaurants.find(x => x.id === state.renewTargetId);
+      if (!r) return;
+      const planId = document.getElementById('rn-plan').value;
+      const planObj = findPlanObj(planId);
+      const planName = planObj?.planName || r.plan || 'Standard';
+      const billingType = document.getElementById('rn-billing-type').value === 'yearly' ? 'yearly' : 'monthly';
+      const days = billingType === 'yearly' ? 365 : 30;
+      const amt = getPlanPriceForBilling(planObj, billingType);
+      const today = getTodayYYYYMMDD();
+      const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
+      const newExp = addDaysYYYYMMDD(base, days);
+
+      await addDocument('subscriptionPayments', {
+        restaurantId: r.id,
+        restaurantName: r.name,
+        planId,
+        planName,
+        billingType,
+        date: today,
+        amount: amt,
+        method: 'UPI',
+        status: 'paid',
+        extendDays: days,
+        note: `Renewed ${planName} (${billingType})`,
+        createdAt: Date.now()
+      });
+      await updateDocument('restaurants', r.id, {
+        planId,
+        plan: planName,
+        billingType,
+        pricePerMonth: amt,
+        expiryDate: newExp,
+        status: 'active',
+        isActive: true
+      });
+      document.getElementById('renew-modal').classList.add('hidden');
+      showToast(`${r.name} renewed on ${planName} (${billingType}) until ${formatDisplayDate(newExp)}!`, 'success');
+    };
+
     document.querySelectorAll('[data-rn-days]').forEach(btn => {
       btn.onclick = async () => {
         const r = state.restaurants.find(x => x.id === state.renewTargetId);
@@ -1190,24 +1616,36 @@
         const today = getTodayYYYYMMDD();
         const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
         const newExp = addDaysYYYYMMDD(base, days);
-        await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active' });
+        await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active', isActive: true });
         document.getElementById('renew-modal').classList.add('hidden');
-        showToast(`${r.name} renewed +${days} days (until ${newExp})!`, 'success');
+        showToast(`${r.name} renewed +${days} days (until ${formatDisplayDate(newExp)})!`, 'success');
       };
     });
 
     // Payment History + Mark as Paid + WhatsApp Reminder
+    function syncManualPayInputs() {
+      const planObj = findPlanObj(document.getElementById('mp-plan').value);
+      const bType = document.getElementById('mp-billing').value === 'yearly' ? 'yearly' : 'monthly';
+      document.getElementById('mp-amt').value = getPlanPriceForBilling(planObj, bType);
+      document.getElementById('mp-days').value = bType === 'yearly' ? '365' : '30';
+    }
+    document.getElementById('mp-plan').onchange = syncManualPayInputs;
+    document.getElementById('mp-billing').onchange = syncManualPayInputs;
+
     function openPayHistModal(restId) {
       const r = state.restaurants.find(x => x.id === restId);
       if (!r) return;
       state.payHistTargetId = restId;
       document.getElementById('ph-title').textContent = `${r.name} — Payment History`;
-      document.getElementById('ph-sub').textContent = `Plan: ${r.plan || 'Trial'} (${formatINR(r.pricePerMonth || 0)}/mo) • Expiry: ${r.expiryDate || '-'}`;
-      document.getElementById('mp-amt').value = r.pricePerMonth || 1499;
+      document.getElementById('ph-sub').textContent = `Plan: ${r.plan || 'Trial'} (${formatINR(r.pricePerMonth || 0)}/${r.billingType === 'yearly' ? 'yr' : 'mo'}) • Expiry: ${formatDisplayDate(r.expiryDate)}`;
+      populatePlanSelectEl(document.getElementById('mp-plan'), r.planId || r.plan || 'Trial');
+      document.getElementById('mp-billing').value = r.billingType === 'yearly' ? 'yearly' : 'monthly';
+      syncManualPayInputs();
+      if (r.pricePerMonth != null) document.getElementById('mp-amt').value = r.pricePerMonth;
       document.getElementById('mp-note').value = '';
 
       const waPhone = (r.phone || r.whatsapp || '').replace(/\D/g, '');
-      const waMsg = `Hi ${r.ownerName || r.name}, friendly reminder: Your subscription for ${r.name} (${r.plan} - ${formatINR(r.pricePerMonth || 0)}/mo) is ${getEffectiveRestaurantStatus(r) === 'expired' ? 'expired' : `expiring on ${r.expiryDate}`}. Pay via UPI: ${state.saasPayments.upiId || 'superadmin@okicici'} and share screenshot.`;
+      const waMsg = `Hi ${r.ownerName || r.name}, friendly reminder: Your subscription for ${r.name} (${r.plan} - ${formatINR(r.pricePerMonth || 0)}/${r.billingType === 'yearly' ? 'yr' : 'mo'}) is ${getEffectiveRestaurantStatus(r) === 'expired' ? 'expired' : `expiring on ${formatDisplayDate(r.expiryDate)}`}. Pay via UPI: ${state.saasPayments.upiId || 'superadmin@okicici'} and share screenshot.`;
       document.getElementById('ph-wa-btn').href = waPhone
         ? `https://wa.me/${waPhone.startsWith('91') ? waPhone : '91' + waPhone}?text=${encodeURIComponent(waMsg)}`
         : '#';
@@ -1222,26 +1660,37 @@
     };
 
     function renderRestPayHistory() {
+      const r = state.restaurants.find(x => x.id === state.payHistTargetId);
       const list = state.subscriptionPayments.filter(p => p.restaurantId === state.payHistTargetId);
-      document.getElementById('ph-tbody').innerHTML = list.map(p => `
-        <tr>
-          <td class="p-2.5">${esc(p.date)}</td>
-          <td class="p-2.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
-          <td class="p-2.5 font-bold">${esc(p.method)}</td>
-          <td class="p-2.5">+${Number(p.extendDays || 30)}d</td>
-          <td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
-          <td class="p-2.5 text-muted-warm">${esc(p.note || '')}</td>
-        </tr>
-      `).join('') || `<tr><td colspan="6" class="p-4 text-center text-muted-warm">No payments recorded yet for this restaurant.</td></tr>`;
+      document.getElementById('ph-tbody').innerHTML = list.map(p => {
+        const pName = p.planName || r?.plan || '-';
+        const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : 'monthly');
+        return `
+          <tr>
+            <td class="p-2.5">${esc(formatDisplayDate(p.date))}</td>
+            <td class="p-2.5 font-bold">${esc(pName)}</td>
+            <td class="p-2.5 capitalize">${esc(bType)}</td>
+            <td class="p-2.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
+            <td class="p-2.5 font-bold">${esc(p.method)}</td>
+            <td class="p-2.5">+${Number(p.extendDays || 30)}d</td>
+            <td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
+            <td class="p-2.5 text-muted-warm">${esc(p.note || '')}</td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="8" class="p-4 text-center text-muted-warm">No payments recorded yet for this restaurant.</td></tr>`;
     }
 
     document.getElementById('manual-pay-form').onsubmit = async (e) => {
       e.preventDefault();
       const r = state.restaurants.find(x => x.id === state.payHistTargetId);
       if (!r) return;
+      const planId = document.getElementById('mp-plan').value;
+      const planObj = findPlanObj(planId);
+      const planName = planObj?.planName || r.plan || 'Standard';
+      const billingType = document.getElementById('mp-billing').value === 'yearly' ? 'yearly' : 'monthly';
       const amount = Number(document.getElementById('mp-amt').value) || 0;
       const method = document.getElementById('mp-method').value;
-      const extendDays = Number(document.getElementById('mp-days').value) || 30;
+      const extendDays = Number(document.getElementById('mp-days').value) || (billingType === 'yearly' ? 365 : 30);
       const note = document.getElementById('mp-note').value.trim() || `Manual ${method} renewal`;
       const today = getTodayYYYYMMDD();
       const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
@@ -1250,6 +1699,9 @@
       await addDocument('subscriptionPayments', {
         restaurantId: r.id,
         restaurantName: r.name,
+        planId,
+        planName,
+        billingType,
         date: today,
         amount,
         method,
@@ -1258,11 +1710,18 @@
         note,
         createdAt: Date.now()
       });
-      await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active' });
-      document.getElementById('ph-sub').textContent = `Plan: ${r.plan || 'Basic'} • New Expiry: ${newExp}`;
-      e.target.reset();
-      document.getElementById('mp-amt').value = r.pricePerMonth || 1499;
-      showToast(`Marked PAID (${formatINR(amount)}) & extended to ${newExp}!`, 'success');
+      await updateDocument('restaurants', r.id, {
+        planId,
+        plan: planName,
+        billingType,
+        pricePerMonth: amount,
+        expiryDate: newExp,
+        status: 'active',
+        isActive: true
+      });
+      document.getElementById('ph-sub').textContent = `Plan: ${planName} (${billingType}) • New Expiry: ${formatDisplayDate(newExp)}`;
+      document.getElementById('mp-note').value = '';
+      showToast(`Marked PAID (${formatINR(amount)}) & extended to ${formatDisplayDate(newExp)}!`, 'success');
     };
 
     function renderGlobalPayments() {
@@ -1271,17 +1730,25 @@
         ? state.subscriptionPayments
         : state.subscriptionPayments.filter(p => p.restaurantId === fRest);
 
-      document.getElementById('sub-payments-tbody').innerHTML = list.map(p => `
-        <tr>
-          <td class="p-3.5">${esc(p.date)}</td>
-          <td class="p-3.5 font-bold">${esc(p.restaurantName || p.restaurantId)}</td>
-          <td class="p-3.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
-          <td class="p-3.5 font-bold">${esc(p.method)}</td>
-          <td class="p-3.5">+${Number(p.extendDays || 30)} days</td>
-          <td class="p-3.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
-          <td class="p-3.5 text-muted-warm">${esc(p.note || '')}</td>
-        </tr>
-      `).join('') || `<tr><td colspan="7" class="p-6 text-center text-muted-warm">No subscription payments found.</td></tr>`;
+      const restMap = new Map(state.restaurants.map(r => [r.id, r]));
+      document.getElementById('sub-payments-tbody').innerHTML = list.map(p => {
+        const rest = restMap.get(p.restaurantId);
+        const pName = p.planName || rest?.plan || '-';
+        const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : 'monthly');
+        return `
+          <tr>
+            <td class="p-3.5">${esc(formatDisplayDate(p.date))}</td>
+            <td class="p-3.5 font-bold">${esc(p.restaurantName || rest?.name || p.restaurantId)}</td>
+            <td class="p-3.5 font-bold">${esc(pName)}</td>
+            <td class="p-3.5 capitalize">${esc(bType)}</td>
+            <td class="p-3.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
+            <td class="p-3.5 font-bold">${esc(p.method)}</td>
+            <td class="p-3.5">+${Number(p.extendDays || 30)} days</td>
+            <td class="p-3.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
+            <td class="p-3.5 text-muted-warm">${esc(p.note || '')}</td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="9" class="p-6 text-center text-muted-warm">No subscription payments found.</td></tr>`;
     }
 
     // Global & Restaurant Coupons Directory + Moderation

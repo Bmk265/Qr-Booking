@@ -168,7 +168,102 @@ async function queryRestaurantByField(field, value) {
   return null;
 }
 
-export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {}) {
+export function clearRestaurantSwitchCache(nextRestaurantId = '') {
+  try {
+    const prevId = localStorage.getItem(LS_KEYS.ACTIVE_RESTAURANT) || '';
+    if (!nextRestaurantId || (prevId && prevId !== nextRestaurantId)) {
+      localStorage.removeItem(LS_KEYS.ACTIVE_BRANCH);
+    }
+    if (nextRestaurantId) {
+      localStorage.setItem(LS_KEYS.ACTIVE_RESTAURANT, nextRestaurantId);
+    } else {
+      localStorage.removeItem(LS_KEYS.ACTIVE_RESTAURANT);
+    }
+    sessionStorage.removeItem(LS_KEYS.IMPERSONATE_REST);
+  } catch (_) {}
+}
+
+export function subscribeRestaurantBySlug(slug, callback) {
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  if (!cleanSlug) {
+    callback(null);
+    return () => {};
+  }
+
+  const isDocUsable = (d) => !!d && d.isActive !== false;
+
+  if (fb) {
+    const { db, fs } = fb;
+    let fallbackUnsub = null;
+    let resolvedDirect = false;
+
+    const q = fs.query(
+      fs.collection(db, 'restaurants'),
+      fs.where('slug', '==', cleanSlug),
+      fs.where('isActive', '==', true)
+    );
+    const unsubPrimary = fs.onSnapshot(q, async (snap) => {
+      trackSparkOp('read', Math.max(1, snap.size));
+      if (!snap.empty) {
+        resolvedDirect = true;
+        if (fallbackUnsub) { try { fallbackUnsub(); } catch (_) {} fallbackUnsub = null; }
+        const d = snap.docs[0];
+        callback({ id: d.id, ...d.data() });
+        return;
+      }
+      if (resolvedDirect) {
+        callback(null);
+        return;
+      }
+      // Fallback: match existing docs where isActive wasn't populated yet OR slugify(name) === cleanSlug
+      try {
+        const all = await fetchAllRestaurants();
+        const match = all.find(r =>
+          isDocUsable(r) && (
+            String(r.slug || '').trim().toLowerCase() === cleanSlug ||
+            String(r.id || '').trim().toLowerCase() === cleanSlug ||
+            slugify(r.name) === cleanSlug
+          )
+        );
+        if (!match) {
+          callback(null);
+          return;
+        }
+        if (fallbackUnsub) { try { fallbackUnsub(); } catch (_) {} }
+        fallbackUnsub = fs.onSnapshot(fs.doc(db, 'restaurants', match.id), (docSnap) => {
+          trackSparkOp('read', 1);
+          if (!docSnap.exists()) return callback(null);
+          const data = { id: docSnap.id, ...docSnap.data() };
+          callback(isDocUsable(data) ? data : null);
+        }, () => callback(null));
+      } catch (_) {
+        callback(null);
+      }
+    }, () => callback(null));
+
+    return () => {
+      try { unsubPrimary(); } catch (_) {}
+      if (fallbackUnsub) { try { fallbackUnsub(); } catch (_) {} }
+    };
+  }
+
+  const emit = (localDb) => {
+    const list = Object.values(localDb.restaurants || {});
+    const match = list.find(r =>
+      isDocUsable(r) && (
+        String(r.slug || '').trim().toLowerCase() === cleanSlug ||
+        String(r.id || '').trim().toLowerCase() === cleanSlug ||
+        slugify(r.name) === cleanSlug
+      )
+    );
+    callback(match || null);
+  };
+  localListeners.add(emit);
+  emit(getLocalDb());
+  return () => localListeners.delete(emit);
+}
+
+export async function resolveTenantContext({ allowDefaultOnPlatform = false } = {}) {
   const hint = detectTenantFromLocation();
   const norm = (v) => String(v || '').trim().toLowerCase();
 
@@ -179,8 +274,8 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   // 1. Custom domain match (strict priority #1)
   if (hint.host && hint.type === 'customDomain') {
     const directDomain = await queryRestaurantByField('customDomain', hint.host);
-    if (directDomain) {
-      setActiveRestaurantId(directDomain.id);
+    if (directDomain && directDomain.isActive !== false) {
+      clearRestaurantSwitchCache(directDomain.id);
       return { found: true, restaurant: directDomain, matchedBy: 'customDomain', hint };
     }
   }
@@ -188,8 +283,8 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   // 2. Subdomain match: {slug}.myqrorder.com (strict priority #2)
   if (hint.type === 'subdomain' && hint.slug) {
     const directSub = await queryRestaurantByField('slug', hint.slug);
-    if (directSub) {
-      setActiveRestaurantId(directSub.id);
+    if (directSub && directSub.isActive !== false) {
+      clearRestaurantSwitchCache(directSub.id);
       return { found: true, restaurant: directSub, matchedBy: 'subdomain', hint };
     }
   }
@@ -197,21 +292,21 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   // 3. Path fallback match: /r/{restaurantSlug} (strict priority #3)
   if (hint.type === 'path' && hint.slug) {
     const directPath = await queryRestaurantByField('slug', hint.slug);
-    if (directPath) {
-      setActiveRestaurantId(directPath.id);
+    if (directPath && directPath.isActive !== false) {
+      clearRestaurantSwitchCache(directPath.id);
       return { found: true, restaurant: directPath, matchedBy: 'path', hint };
     }
   }
 
   const restaurants = await fetchAllRestaurants();
   const matchSlugOrName = (r, target) =>
-    norm(r.slug) === target || norm(r.id) === target || slugify(r.name) === target;
+    r.isActive !== false && (norm(r.slug) === target || norm(r.id) === target || slugify(r.name) === target);
 
   // 1. Custom domain match fallback (normalized comparison across restaurants)
   if (hint.host) {
-    const byDomain = restaurants.find(r => r.customDomain && sanitizeDomain(r.customDomain) === hint.host);
+    const byDomain = restaurants.find(r => r.isActive !== false && r.customDomain && sanitizeDomain(r.customDomain) === hint.host);
     if (byDomain) {
-      setActiveRestaurantId(byDomain.id);
+      clearRestaurantSwitchCache(byDomain.id);
       return { found: true, restaurant: byDomain, matchedBy: 'customDomain', hint };
     }
   }
@@ -220,7 +315,7 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   if (hint.type === 'subdomain') {
     const bySub = restaurants.find(r => matchSlugOrName(r, hint.slug));
     if (bySub) {
-      setActiveRestaurantId(bySub.id);
+      clearRestaurantSwitchCache(bySub.id);
       return { found: true, restaurant: bySub, matchedBy: 'subdomain', hint };
     }
     return { found: false, restaurant: null, matchedBy: 'subdomain', hint, reason: `Subdomain "${hint.slug}.${SAAS_MAIN_DOMAIN}" is not registered.` };
@@ -230,7 +325,7 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
   if (hint.type === 'path') {
     const byPath = restaurants.find(r => matchSlugOrName(r, hint.slug));
     if (byPath) {
-      setActiveRestaurantId(byPath.id);
+      clearRestaurantSwitchCache(byPath.id);
       return { found: true, restaurant: byPath, matchedBy: 'path', hint };
     }
     return { found: false, restaurant: null, matchedBy: 'path', hint, reason: `No restaurant found at /r/${hint.slug}.` };
@@ -238,9 +333,9 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
 
   // 4. Query param match: ?restaurant= or ?restaurantId=
   if (hint.type === 'query') {
-    const byQuery = restaurants.find(r => matchSlugOrName(r, hint.slug) || r.id === hint.query);
+    const byQuery = restaurants.find(r => matchSlugOrName(r, hint.slug) || (r.isActive !== false && r.id === hint.query));
     if (byQuery) {
-      setActiveRestaurantId(byQuery.id);
+      clearRestaurantSwitchCache(byQuery.id);
       return { found: true, restaurant: byQuery, matchedBy: 'query', hint };
     }
     return { found: false, restaurant: null, matchedBy: 'query', hint, reason: `No restaurant found for "${hint.query}".` };
@@ -256,10 +351,10 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = true } = {
     return { found: false, restaurant: null, matchedBy: 'mainRoot', hint, reason: 'Specify a restaurant subdomain, /r/{slug}, or ?restaurant= parameter.' };
   }
 
-  // 7. Local / preview fallback (Android WebView, localhost, *.run.app)
+  // 7. Platform root (/) only: NEVER override an explicit slug/subdomain/query/customDomain
   if (allowDefaultOnPlatform) {
     const activeId = getActiveRestaurantId();
-    const byActive = restaurants.find(r => r.id === activeId) || restaurants[0] || null;
+    const byActive = restaurants.find(r => r.id === activeId && r.isActive !== false) || restaurants.find(r => r.isActive !== false) || restaurants[0] || null;
     if (byActive) {
       setActiveRestaurantId(byActive.id);
       return { found: true, restaurant: byActive, matchedBy: 'default', hint };
@@ -530,10 +625,12 @@ export function buildDemoRestaurantSeed() {
       phone: '+91 90000 00000',
       email: 'demo@demo.com',
       plan: 'Demo',
+      billingType: 'monthly',
       pricePerMonth: 0,
       startDate: today,
       expiryDate: 'never',
       status: 'active',
+      isActive: true,
       createdBy: 'system',
       logo: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=200&q=80',
       address: 'Interactive Live Sandbox • Data Resets Daily',
@@ -618,6 +715,65 @@ export function buildDemoRestaurantSeed() {
   };
 }
 
+export const PLAN_FEATURE_OPTIONS = ['QR Ordering', 'KDS', 'Bills', 'Coupons', 'Posters', 'Custom Domain'];
+
+export function buildDefaultPlans(now = Date.now()) {
+  return {
+    plan_trial: {
+      id: 'plan_trial',
+      planName: 'Trial',
+      monthlyPrice: 0,
+      yearlyPrice: 0,
+      features: ['QR Ordering', 'KDS', 'Bills'],
+      maxTables: 10,
+      maxMenuItems: 30,
+      maxStaff: 4,
+      isActive: true,
+      sortOrder: 1,
+      createdAt: now
+    },
+    plan_basic: {
+      id: 'plan_basic',
+      planName: 'Basic',
+      monthlyPrice: 899,
+      yearlyPrice: 8999,
+      features: ['QR Ordering', 'KDS', 'Bills', 'Coupons'],
+      maxTables: 15,
+      maxMenuItems: 100,
+      maxStaff: 8,
+      isActive: true,
+      sortOrder: 2,
+      createdAt: now + 1
+    },
+    plan_standard: {
+      id: 'plan_standard',
+      planName: 'Standard',
+      monthlyPrice: 1499,
+      yearlyPrice: 14999,
+      features: ['QR Ordering', 'KDS', 'Bills', 'Coupons', 'Posters'],
+      maxTables: 40,
+      maxMenuItems: 300,
+      maxStaff: 20,
+      isActive: true,
+      sortOrder: 3,
+      createdAt: now + 2
+    },
+    plan_premium: {
+      id: 'plan_premium',
+      planName: 'Premium',
+      monthlyPrice: 2499,
+      yearlyPrice: 24999,
+      features: ['QR Ordering', 'KDS', 'Bills', 'Coupons', 'Posters', 'Custom Domain'],
+      maxTables: 200,
+      maxMenuItems: 1000,
+      maxStaff: 100,
+      isActive: true,
+      sortOrder: 4,
+      createdAt: now + 3
+    }
+  };
+}
+
 // Multi-Tenant Default Seed Dataset (Live Tenants + Sandbox Demo Restaurant)
 function buildDefaultSeedDataBase() {
   const r1 = 'rest_annapurna_hyd';
@@ -634,6 +790,7 @@ function buildDefaultSeedDataBase() {
     : 'https://shree-annapurna.web.app';
 
   return {
+    plans: buildDefaultPlans(now),
     restaurants: {
       [r1]: {
         id: r1,
@@ -644,11 +801,14 @@ function buildDefaultSeedDataBase() {
         ownerName: 'Karthik Rao',
         phone: '+91 98490 12345',
         email: 'manager@annapurna.in',
-        plan: 'Pro',
-        pricePerMonth: 2999,
+        planId: 'plan_premium',
+        plan: 'Premium',
+        billingType: 'monthly',
+        pricePerMonth: 2499,
         startDate: addDaysYYYYMMDD(today, -15),
         expiryDate: plus30,
         status: 'active',
+        isActive: true,
         createdBy: 'super_admin',
         logo: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=200&q=80',
         address: 'Road No. 12, Banjara Hills, Hyderabad, Telangana 500034',
@@ -683,11 +843,14 @@ function buildDefaultSeedDataBase() {
         ownerName: 'Lakshmi Narayana',
         phone: '+91 98480 44556',
         email: 'dakshin@spice.in',
+        planId: 'plan_trial',
         plan: 'Trial',
-        pricePerMonth: 1499,
+        billingType: 'monthly',
+        pricePerMonth: 0,
         startDate: today,
         expiryDate: addDaysYYYYMMDD(today, 2),
         status: 'trial',
+        isActive: true,
         createdBy: 'super_admin',
         logo: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=200&q=80',
         address: 'MG Road, Vijayawada, AP',
@@ -718,11 +881,14 @@ function buildDefaultSeedDataBase() {
         ownerName: 'Harpreet Singh',
         phone: '+91 99123 77889',
         email: 'royal@tandoor.in',
+        planId: 'plan_basic',
         plan: 'Basic',
-        pricePerMonth: 1499,
+        billingType: 'monthly',
+        pricePerMonth: 899,
         startDate: addDaysYYYYMMDD(today, -35),
         expiryDate: minus5,
         status: 'expired',
+        isActive: false,
         createdBy: 'super_admin',
         logo: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=200&q=80',
         address: 'Jubilee Hills Checkpost, Hyderabad',
@@ -752,11 +918,14 @@ function buildDefaultSeedDataBase() {
         ownerName: 'Vikram Aditya',
         phone: '+91 98490 22334',
         email: 'manager@modernrestaurant.in',
-        plan: 'Pro',
-        pricePerMonth: 2999,
+        planId: 'plan_standard',
+        plan: 'Standard',
+        billingType: 'monthly',
+        pricePerMonth: 1499,
         startDate: addDaysYYYYMMDD(today, -10),
         expiryDate: plus30,
         status: 'active',
+        isActive: true,
         createdBy: 'super_admin',
         logo: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=200&q=80',
         address: 'Hitech City Main Road, Madhapur, Hyderabad 500081',
@@ -1143,20 +1312,24 @@ function buildDefaultSeedDataBase() {
         id: 'sp_1',
         restaurantId: r1,
         restaurantName: 'Shree Annapurna - Hyderabad',
+        planName: 'Premium',
+        billingType: 'monthly',
         date: addDaysYYYYMMDD(today, -15),
-        amount: 2999,
+        amount: 2499,
         method: 'UPI',
         status: 'paid',
         extendDays: 30,
-        note: 'Pro Monthly Renewal',
+        note: 'Premium Monthly Renewal',
         createdAt: now - 15 * 86400 * 1000
       },
       sp_2: {
         id: 'sp_2',
         restaurantId: r3,
         restaurantName: 'Royal Tandoor Express',
+        planName: 'Basic',
+        billingType: 'monthly',
         date: addDaysYYYYMMDD(today, -35),
-        amount: 1499,
+        amount: 899,
         method: 'Cash',
         status: 'paid',
         extendDays: 30,
@@ -1349,7 +1522,15 @@ function getLocalDb() {
             r.billFormat = 'a4';
             dirty = true;
           }
+          if (r.isActive === undefined) {
+            r.isActive = r.status !== 'paused' && r.status !== 'expired';
+            dirty = true;
+          }
         }
+      }
+      if (!parsed.plans || !Object.keys(parsed.plans).length) {
+        parsed.plans = buildDefaultPlans();
+        dirty = true;
       }
       if (!parsed.handbook || !parsed.handbook.main) {
         parsed.handbook = { main: buildDefaultHandbookDoc() };
@@ -1367,6 +1548,35 @@ function getLocalDb() {
   const seeded = buildSeedWithDemo();
   localStorage.setItem(LS_KEYS.LOCAL_DB, JSON.stringify(seeded));
   return seeded;
+}
+
+export async function ensureDefaultPlansSeeded() {
+  const defaults = buildDefaultPlans();
+  if (!fb) {
+    const db = getLocalDb();
+    if (!db.plans || !Object.keys(db.plans).length) {
+      db.plans = defaults;
+      saveLocalDb(db);
+      notifyLocalListeners();
+    }
+    return Object.values(db.plans || {});
+  }
+  try {
+    const { db, fs } = fb;
+    const snap = await fs.getDocs(fs.collection(db, 'plans'));
+    trackSparkOp('read', Math.max(1, snap.size));
+    if (snap.empty) {
+      for (const [id, plan] of Object.entries(defaults)) {
+        await setDocument('plans', id, plan, false);
+      }
+      return Object.values(defaults);
+    }
+    const list = [];
+    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+    return list;
+  } catch (_) {
+    return Object.values(defaults);
+  }
 }
 
 function saveLocalDb(db) {
@@ -1468,8 +1678,11 @@ export function subscribeCollection(colName, callback, filterRestaurantId = null
     }
     return fs.onSnapshot(q, (snap) => {
       trackSparkOp('read', Math.max(1, snap.size));
-      const list = [];
+      let list = [];
       snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      if (filterRestaurantId && RESTAURANT_SCOPED_COLS.includes(colName)) {
+        list = list.filter(x => x.restaurantId === filterRestaurantId);
+      }
       callback(filterByBranch(list, colName, filterBranchId));
     }, (err) => {
       console.warn(`Firestore listen error on ${colName}:`, err);
@@ -1620,8 +1833,9 @@ export async function resetDemoRestaurant() {
 
 // Create a complete Multi-Tenant Restaurant with Slug, Custom Domain, default Branch, 10 Tables (T1-T10), Categories, Manager User & Settings
 export async function createRestaurantTenant({
-  name, slug = '', customDomain = '', city = '', ownerName, phone, email, managerPassword, plan = 'Trial',
-  pricePerMonth = 1499, startDate, expiryDate, status = 'trial', createdBy = 'super_admin'
+  name, slug = '', customDomain = '', city = '', ownerName, phone, email, managerPassword,
+  planId = 'plan_trial', plan = 'Trial', billingType = 'monthly',
+  pricePerMonth = 0, startDate, expiryDate, status = 'trial', createdBy = 'super_admin'
 }) {
   const rId = `rest_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const brId = `br_${Date.now()}_main`;
@@ -1632,6 +1846,9 @@ export async function createRestaurantTenant({
     cleanSlug = `${cleanSlug}-${Math.random().toString(36).slice(2, 5)}`;
   }
   const cleanDomain = sanitizeDomain(customDomain);
+  const cleanBilling = billingType === 'yearly' ? 'yearly' : 'monthly';
+  const durationDays = cleanBilling === 'yearly' ? 365 : 30;
+  const sDate = startDate || today;
 
   const restDoc = {
     id: rId,
@@ -1642,11 +1859,14 @@ export async function createRestaurantTenant({
     ownerName: (ownerName || '').trim(),
     phone: (phone || '').trim(),
     email: (email || '').trim().toLowerCase(),
+    planId,
     plan,
+    billingType: cleanBilling,
     pricePerMonth: Number(pricePerMonth) || 0,
-    startDate: startDate || today,
-    expiryDate: expiryDate || addDaysYYYYMMDD(today, plan === 'Trial' ? 14 : 30),
+    startDate: sDate,
+    expiryDate: expiryDate || addDaysYYYYMMDD(sDate, durationDays),
     status,
+    isActive: status !== 'paused' && status !== 'expired',
     createdBy,
     logo: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=200&q=80',
     address: city ? `${city}` : '',

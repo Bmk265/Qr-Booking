@@ -47,7 +47,7 @@
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <div>
-            <h1 id="mgr-rest-title" class="font-serif-display text-lg sm:text-xl font-bold">Shree Annapurna - Manager (Branch: Banjara Hills)</h1>
+            <h1 id="mgr-rest-title" class="font-serif-display text-lg sm:text-xl font-bold">Manager Dashboard</h1>
             <p id="mgr-user-label" class="text-xs text-emerald-100"></p>
           </div>
           <select id="branch-selector" aria-label="Select Branch" class="bg-white/15 text-white text-xs font-bold rounded-xl px-3 py-2 border border-white/25 outline-none cursor-pointer"></select>
@@ -525,7 +525,7 @@
           <p class="text-xs text-muted-warm">Saved to Firestore <code>settings/payments</code>. Controls Bill UPI QR, Table Card Scan-To-Pay, and Customer Checkout.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="text-xs font-bold">UPI ID (VPA)</label><input id="ps-upi" type="text" required placeholder="annapurna@okhdfcbank" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm font-mono" /></div>
-            <div><label class="text-xs font-bold">UPI Payee Name (upiName)</label><input id="ps-upi-name" type="text" required placeholder="Shree Annapurna" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
+            <div><label class="text-xs font-bold">UPI Payee Name (upiName)</label><input id="ps-upi-name" type="text" required placeholder="Restaurant Name" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div>
               <label class="text-xs font-bold">UPI QR Payment Mode</label>
               <select id="ps-pay-mode" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm font-semibold">
@@ -727,7 +727,7 @@
       setDocument, addDocument, updateDocument, deleteDocument, uploadImageAsset, onAuthStateChangedListener,
       startImpersonatingRestaurant, stopImpersonatingRestaurant, isSuperAdminRole, isSubscriptionBlocked,
       getTodayYYYYMMDD, addDaysYYYYMMDD, SAAS_MAIN_DOMAIN, sanitizeDomain, getRestaurantPublicBaseUrl, DEMO_RESTAURANT_ID, isDemoRestaurant,
-      resolveTenantContext
+      resolveTenantContext, clearRestaurantSwitchCache
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, getDaysUntilExpiry, handleLogout, formatINR, showToast,
@@ -765,8 +765,12 @@
     const urlParams = new URLSearchParams(location.search);
     const impersonateParam = urlParams.get('impersonate');
     const urlRestParam = urlParams.get('restaurant');
-    if (urlRestParam === 'demo' || urlRestParam === DEMO_RESTAURANT_ID) setActiveRestaurantId(DEMO_RESTAURANT_ID);
-    let restId = getActiveRestaurantId();
+    if (impersonateParam) {
+      clearRestaurantSwitchCache(impersonateParam);
+    } else if (urlRestParam === 'demo' || urlRestParam === DEMO_RESTAURANT_ID) {
+      clearRestaurantSwitchCache(DEMO_RESTAURANT_ID);
+    }
+    let restId = impersonateParam || getActiveRestaurantId();
     const allowed = ['manager', 'super_admin', 'superAdmin', 'admin'];
 
     const state = {
@@ -803,6 +807,7 @@
     const resolvedTenant = await resolveTenantContext({ allowDefaultOnPlatform: false });
     if (resolvedTenant.found && resolvedTenant.restaurant && !impersonateParam) {
       restId = resolvedTenant.restaurant.id;
+      clearRestaurantSwitchCache(restId);
     }
 
     onAuthStateChangedListener((user) => {
@@ -922,22 +927,34 @@
     function paySubscriptionViaRazorpay(r, pg) {
       if (!window.Razorpay) return showToast('Razorpay SDK offline — use Manual UPI above', 'error');
       const amt = Number(r.pricePerMonth) || 1499;
+      const bType = r.billingType === 'yearly' ? 'yearly' : 'monthly';
+      const extendDays = bType === 'yearly' ? 365 : 30;
       const rzp = new window.Razorpay({
         key: pg.razorpayKeyId,
         amount: amt * 100,
         currency: 'INR',
         name: pg.merchantName || 'Annapurna SaaS Billing',
-        description: `30-Day Renewal — ${r.name} (${r.plan || 'Pro'})`,
+        description: `${extendDays}-Day Renewal — ${r.name} (${r.plan || 'Standard'})`,
         prefill: { name: r.ownerName || '', email: r.email || '', contact: r.phone || '' },
         handler: async () => {
           const today = getTodayYYYYMMDD();
           const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
-          const newExp = addDaysYYYYMMDD(base, 30);
+          const newExp = addDaysYYYYMMDD(base, extendDays);
           await addDocument('subscriptionPayments', {
-            restaurantId: r.id, restaurantName: r.name, date: today, amount: amt,
-            method: 'Razorpay', status: 'paid', extendDays: 30, note: 'Self-service Razorpay renewal', createdAt: Date.now()
+            restaurantId: r.id,
+            restaurantName: r.name,
+            planId: r.planId || '',
+            planName: r.plan || 'Standard',
+            billingType: bType,
+            date: today,
+            amount: amt,
+            method: 'Razorpay',
+            status: 'paid',
+            extendDays,
+            note: `Self-service Razorpay (${bType}) renewal`,
+            createdAt: Date.now()
           });
-          await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active' });
+          await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active', isActive: true });
           showToast(`Subscription renewed until ${newExp}!`, 'success');
         }
       });
@@ -960,25 +977,33 @@
       state.user = user;
       const superMode = isSuperAdminRole(user.role);
       if (superMode) {
-        if (impersonateParam) startImpersonatingRestaurant(impersonateParam);
-        restId = impersonateParam || getActiveRestaurantId();
+        if (impersonateParam) {
+          startImpersonatingRestaurant(impersonateParam);
+          restId = impersonateParam;
+        } else if (resolvedTenant.found && resolvedTenant.restaurant) {
+          restId = resolvedTenant.restaurant.id;
+          setActiveRestaurantId(restId);
+        } else {
+          restId = getActiveRestaurantId();
+        }
       } else {
         // Strict tenant isolation: Manager is locked to user.restaurantId
         stopImpersonatingRestaurant();
         if (user.restaurantId && user.restaurantId !== '*') {
           restId = user.restaurantId;
-          setActiveRestaurantId(restId);
+          clearRestaurantSwitchCache(restId);
         }
       }
 
       document.getElementById('mgr-link-sa').classList.toggle('hidden', !superMode);
-      document.getElementById('mgr-link-menu').href = `index.html?restaurantId=${encodeURIComponent(restId)}`;
+      const initialSlug = resolvedTenant.found && resolvedTenant.restaurant?.id === restId ? (resolvedTenant.restaurant.slug || restId) : restId;
+      document.getElementById('mgr-link-menu').href = `/r/${encodeURIComponent(initialSlug)}`;
 
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('mgr-app').classList.remove('hidden');
       document.getElementById('mgr-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
       document.getElementById('spark-meter-wrap').innerHTML = getSparkLimitWarningHtml();
-      document.getElementById('qr-base-url').value = `https://annapurna.${SAAS_MAIN_DOMAIN}`;
+      document.getElementById('qr-base-url').value = `https://${initialSlug}.${SAAS_MAIN_DOMAIN}`;
       document.getElementById('res-filter-date').value = getTodayYYYYMMDD();
       renderDemoBanner(restId);
 

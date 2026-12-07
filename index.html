@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="MyQRorder" />
-  <title>Shree Annapurna — QR Menu & Table Ordering</title>
+  <title>QR Menu &amp; Table Ordering</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -21,18 +21,26 @@
   <div id="offline-banner" class="hidden bg-amber-500 text-black text-center text-xs font-bold py-2 px-4 sticky top-0 z-50 no-print"></div>
   <div id="sub-blocked-gate" class="hidden"></div>
 
+  <!-- Loading Gate (prevents stale restaurant header flash before Firestore resolves) -->
+  <div id="route-loading" class="min-h-screen flex items-center justify-center p-6 bg-cream text-center no-print">
+    <div class="space-y-3">
+      <div class="w-10 h-10 border-4 border-brand-green border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <p class="text-xs font-bold text-muted-warm">Loading restaurant menu...</p>
+    </div>
+  </div>
+
   <!-- Restaurant Header -->
-  <header id="cust-header" class="bg-brand-green text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg no-print">
+  <header id="cust-header" class="hidden bg-brand-green text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg no-print">
     <div class="max-w-3xl mx-auto">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
-          <img id="rest-logo" src="https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=160&q=80" alt="Restaurant Logo" class="w-12 h-12 rounded-2xl object-cover border-2 border-white/25 bg-white" />
+          <img id="rest-logo" src="" alt="Restaurant Logo" class="hidden w-12 h-12 rounded-2xl object-cover border-2 border-white/25 bg-white" />
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 id="rest-name" class="font-serif-display text-xl sm:text-2xl font-bold leading-tight">Shree Annapurna - Hyderabad</h1>
+              <h1 id="rest-name" class="font-serif-display text-xl sm:text-2xl font-bold leading-tight"></h1>
             </div>
             <div class="flex items-center gap-2 mt-1 flex-wrap text-xs">
-              <span id="table-pill" class="px-2.5 py-0.5 rounded-full bg-brand-terracotta text-white font-bold">Table T4</span>
+              <span id="table-pill" class="px-2.5 py-0.5 rounded-full bg-brand-terracotta text-white font-bold">Table</span>
               <span id="branch-pill" class="hidden px-2 py-0.5 rounded-full bg-white/15 text-white font-semibold"></span>
               <span id="open-pill" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 font-semibold">● Open Now</span>
               <span id="wifi-pill" class="px-2 py-0.5 rounded-full bg-white/15 text-white/90 cursor-pointer" title="Tap to copy WiFi password">📶 WiFi</span>
@@ -67,7 +75,7 @@
     </div>
   </header>
 
-  <main id="cust-main" class="max-w-3xl mx-auto px-4 mt-4 space-y-6 no-print">
+  <main id="cust-main" class="hidden max-w-3xl mx-auto px-4 mt-4 space-y-6 no-print">
 
     <!-- Dynamic Homepage Theme Hero Banner -->
     <section id="hero-banner-slot"></section>
@@ -365,9 +373,10 @@
 
   <script type="module">
     import {
-      initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId, subscribeCollection, subscribeDoc,
+      initBackend, setActiveRestaurantId, setActiveBranchId, subscribeCollection, subscribeDoc,
       setDocument, updateDocument, addDocument, queueOfflineOrder, getNextKotNo, isSubscriptionBlocked,
-      sendPhoneOtp, verifyPhoneOtp, resolveTenantContext, isDemoRestaurant, incrementCouponUsage, reserveNextBillNo
+      sendPhoneOtp, verifyPhoneOtp, resolveTenantContext, subscribeRestaurantBySlug, clearRestaurantSwitchCache,
+      detectTenantFromLocation, isDemoRestaurant, incrementCouponUsage, reserveNextBillNo
     } from '/firebase-config.js';
     import {
       t, getLang, setLang, formatINR, applyThemeFromStorage, toggleDarkMode,
@@ -387,7 +396,6 @@
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    initPwaFeatures({ mode: 'customer', showSplash: true });
     const custInstallBtn = document.getElementById('btn-cust-install-pwa');
     const syncCustInstallBtn = () => {
       if (custInstallBtn) custInstallBtn.classList.toggle('hidden', !canInstallPwa());
@@ -396,16 +404,29 @@
     if (custInstallBtn) custInstallBtn.onclick = () => promptInstallPwa();
     syncCustInstallBtn();
 
-    const params = new URLSearchParams(location.search);
-    const rawTableParam = (params.get('table') || '').toUpperCase();
-    const isTakeawayTableQr = rawTableParam === 'TAKEAWAY';
-    const tableNo = isTakeawayTableQr ? 'T4' : (rawTableParam || localStorage.getItem('annapurna_last_table') || 'T4');
-    if (!isTakeawayTableQr) localStorage.setItem('annapurna_last_table', tableNo);
-    let restId = getActiveRestaurantId();
-    const branchParam = params.get('branch');
-    if (branchParam) setActiveBranchId(branchParam);
-    let branchId = branchParam || getActiveBranchId();
-    const initialMode = (params.get('mode') === 'takeaway' || isTakeawayTableQr) ? 'takeaway' : 'dine_in';
+    let tableNo = 'T4';
+    let branchParam = '';
+    let restId = '';
+    let branchId = '';
+    let activeBoundRestId = '';
+    let unsubSlug = null;
+    let unsubRestDoc = null;
+    let unsubBranchList = null;
+    let unsubDataList = [];
+    let routeLoadToken = 0;
+
+    function parseUrlRouteParams() {
+      const p = new URLSearchParams(location.search);
+      const rawTableParam = (p.get('table') || '').toUpperCase();
+      const isTakeawayTableQr = rawTableParam === 'TAKEAWAY';
+      tableNo = isTakeawayTableQr ? 'T4' : (rawTableParam || localStorage.getItem('annapurna_last_table') || 'T4');
+      if (!isTakeawayTableQr) localStorage.setItem('annapurna_last_table', tableNo);
+      branchParam = (p.get('branch') || '').trim();
+      const initialMode = (p.get('mode') === 'takeaway' || isTakeawayTableQr) ? 'takeaway' : 'dine_in';
+      return { initialMode };
+    }
+
+    const { initialMode } = parseUrlRouteParams();
 
     const state = {
       restaurant: null,
@@ -421,8 +442,8 @@
       couponFeedbackOk: false,
       orderMode: initialMode,
       pickupType: 'asap',
-      paymentSettings: { upiId: 'annapurnahyd@okicici', merchantName: 'Shree Annapurna', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5 },
-      hoursSettings: { openTime: '11:00', closeTime: '23:00', happyHoursEnabled: true, happyHours: '15:00-17:00', happyHourDiscountPct: 15 },
+      paymentSettings: { upiId: '', merchantName: '', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5 },
+      hoursSettings: { openTime: '11:00', closeTime: '23:00', happyHoursEnabled: false, happyHours: '', happyHourDiscountPct: 0 },
       tableCart: { items: [], orderType: initialMode },
       selectedCategory: 'all',
       dietFilter: 'all',
@@ -520,50 +541,67 @@
 
     await initBackend();
 
-    const tenantRes = await resolveTenantContext({ allowDefaultOnPlatform: true });
-    if (!tenantRes.found || !tenantRes.restaurant) {
+    function cleanupTenantDataListeners() {
+      if (unsubBranchList) { try { unsubBranchList(); } catch (_) {} unsubBranchList = null; }
+      unsubDataList.forEach(u => { try { u(); } catch (_) {} });
+      unsubDataList = [];
+    }
+
+    function cleanupAllTenantListeners() {
+      if (unsubSlug) { try { unsubSlug(); } catch (_) {} unsubSlug = null; }
+      if (unsubRestDoc) { try { unsubRestDoc(); } catch (_) {} unsubRestDoc = null; }
+      cleanupTenantDataListeners();
+      restId = '';
+      branchId = '';
+      activeBoundRestId = '';
+      state.restaurant = null;
+      state.categories = [];
+      state.menuItems = [];
+      state.tables = [];
+      state.orders = [];
+      state.takeawayOrders = [];
+      state.coupons = [];
+      state.appliedCouponCode = '';
+      state.couponFeedbackMsg = '';
+      state.couponFeedbackOk = false;
+      state.selectedCategory = 'all';
+      state.otpVerified = false;
+      state.paymentSettings = { upiId: '', merchantName: '', enableUPI: true, enableCard: true, enableCash: true, gstPercent: 5 };
+      state.hoursSettings = { openTime: '11:00', closeTime: '23:00', happyHoursEnabled: false, happyHours: '', happyHourDiscountPct: 0 };
+      state.tableCart = { items: [], orderType: state.orderMode };
+      const resetIds = ['menu-list', 'popular-grid', 'specials-carousel', 'category-tabs', 'hero-banner-slot', 'offers-carousel'];
+      resetIds.forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+      document.getElementById('rest-name').textContent = '';
+      const logoEl = document.getElementById('rest-logo');
+      if (logoEl) { logoEl.src = ''; logoEl.classList.add('hidden'); }
+      document.getElementById('branch-pill').classList.add('hidden');
+      document.getElementById('sticky-cart-bar').classList.add('hidden');
+      document.getElementById('active-order-section').classList.add('hidden');
+      renderDemoBanner(null);
+    }
+
+    function showNotFoundView(reason = '', host = '', slug = '') {
+      cleanupTenantDataListeners();
+      activeBoundRestId = '';
+      restId = '';
+      document.title = 'Restaurant Not Found — MyQRorder';
+      document.getElementById('route-loading').classList.add('hidden');
       document.getElementById('cust-header').classList.add('hidden');
       document.getElementById('cust-main').classList.add('hidden');
       document.getElementById('sticky-cart-bar').classList.add('hidden');
       const blk = document.getElementById('sub-blocked-gate');
       blk.classList.remove('hidden');
-      renderRestaurantNotFound(blk, {
-        reason: tenantRes.reason,
-        host: tenantRes.hint?.host,
-        slug: tenantRes.hint?.slug
-      });
-    } else {
-    restId = tenantRes.restaurant.id;
-    setActiveRestaurantId(restId);
-    renderDemoBanner(tenantRes.restaurant);
-    initPwaFeatures({ restaurant: tenantRes.restaurant, mode: 'customer', showSplash: true });
+      renderRestaurantNotFound(blk, { reason, host, slug });
+      hidePwaSplash();
+    }
 
-    // Ensure branchId actually belongs to the resolved restaurant
-    await new Promise((resolveBranch) => {
-      let unsubTmp = null;
-      unsubTmp = subscribeCollection('branches', (brList) => {
-        const activeBranches = brList.filter(b => b.isActive !== false);
-        const preferred = branchParam && activeBranches.find(b => b.id === branchParam);
-        const storedValid = activeBranches.find(b => b.id === branchId);
-        if (preferred) {
-          branchId = preferred.id;
-        } else if (storedValid) {
-          branchId = storedValid.id;
-        } else if (activeBranches.length) {
-          branchId = activeBranches[0].id;
-        }
-        setActiveBranchId(branchId);
-        const slugOrId = tenantRes.restaurant.slug || restId;
-        const bookLink = document.getElementById('nav-book-table');
-        if (bookLink) bookLink.href = `/book.html?restaurant=${encodeURIComponent(slugOrId)}&branch=${encodeURIComponent(branchId)}`;
-        if (unsubTmp) unsubTmp();
-        resolveBranch();
-      }, restId);
-    });
-
-    subscribeDoc('restaurants', restId, (doc) => {
-      if (!doc) return;
+    function onRestaurantDocUpdate(doc) {
+      if (!doc || doc.isActive === false) {
+        showNotFoundView('This restaurant is inactive or could not be found.', location.hostname, detectTenantFromLocation().slug);
+        return;
+      }
       state.restaurant = doc;
+      document.getElementById('route-loading').classList.add('hidden');
       const subChk = isSubscriptionBlocked(doc);
       if (subChk.blocked) {
         document.getElementById('cust-header').classList.add('hidden');
@@ -572,16 +610,25 @@
         const blk = document.getElementById('sub-blocked-gate');
         blk.classList.remove('hidden');
         renderSubscriptionBlocked(blk, doc, { isCustomer: true });
+        hidePwaSplash();
         return;
-      } else {
-        document.getElementById('sub-blocked-gate').classList.add('hidden');
-        document.getElementById('cust-header').classList.remove('hidden');
-        document.getElementById('cust-main').classList.remove('hidden');
       }
+      document.getElementById('sub-blocked-gate').classList.add('hidden');
+      document.getElementById('cust-header').classList.remove('hidden');
+      document.getElementById('cust-main').classList.remove('hidden');
 
-      document.getElementById('rest-name').textContent = doc.name;
-      if (doc.logo) document.getElementById('rest-logo').src = doc.logo;
-      document.getElementById('rest-address-footer').textContent = `${doc.address || ''} • ${doc.phone || ''}`;
+      document.title = `${doc.name || 'Menu'} — QR Menu & Table Ordering`;
+      document.getElementById('rest-name').textContent = doc.name || '';
+      const logoEl = document.getElementById('rest-logo');
+      if (doc.logo) {
+        logoEl.src = doc.logo;
+        logoEl.alt = `${doc.name || 'Restaurant'} Logo`;
+        logoEl.classList.remove('hidden');
+      } else {
+        logoEl.src = '';
+        logoEl.classList.add('hidden');
+      }
+      document.getElementById('rest-address-footer').textContent = `${doc.address || ''} ${doc.phone ? `• ${doc.phone}` : ''}`;
       const openPill = document.getElementById('open-pill');
       openPill.textContent = doc.isOpen !== false ? `● ${t('open')}` : `● ${t('closed')}`;
       openPill.className = doc.isOpen !== false
@@ -604,58 +651,155 @@
       renderAll();
       renderCartModalItems();
       hidePwaSplash();
-    });
+    }
 
-    subscribeDoc('branches', branchId, (br) => {
-      const bp = document.getElementById('branch-pill');
-      if (br?.name) {
-        bp.textContent = `📍 ${br.name}`;
-        bp.classList.remove('hidden');
+    function subscribeTenantCollections(targetRestId, resolvedBranchId, filterBranchId) {
+      cleanupTenantDataListeners();
+      const bKey = resolvedBranchId || 'main';
+      if (resolvedBranchId) {
+        unsubDataList.push(subscribeDoc('branches', resolvedBranchId, (br) => {
+          const bp = document.getElementById('branch-pill');
+          if (br?.name) {
+            bp.textContent = `📍 ${br.name}`;
+            bp.classList.remove('hidden');
+          } else {
+            bp.classList.add('hidden');
+          }
+        }));
       }
-    });
-    subscribeDoc('settings', `payments_${restId}`, (d) => { if (d) { state.paymentSettings = d; renderCartBar(); renderCartModalItems(); } });
-    subscribeDoc('settings', `hours_${restId}`, (d) => { if (d) { state.hoursSettings = d; renderAll(); renderCartBar(); renderCartModalItems(); } });
-    subscribeCollection('coupons', (list) => {
-      state.coupons = list;
-      renderOffersSection();
-      renderCartBar();
-      renderCartModalItems();
-    }, restId);
-    subscribeCollection('categories', (list) => {
-      state.categories = list.filter(c => c.isActive !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
-      renderCategoryTabs();
-      renderMenu();
-    }, restId, branchId);
+      unsubDataList.push(
+        subscribeDoc('settings', `payments_${targetRestId}`, (d) => { if (d) { state.paymentSettings = d; renderCartBar(); renderCartModalItems(); } }),
+        subscribeDoc('settings', `hours_${targetRestId}`, (d) => { if (d) { state.hoursSettings = d; renderAll(); renderCartBar(); renderCartModalItems(); } }),
+        subscribeCollection('coupons', (list) => {
+          state.coupons = list;
+          renderOffersSection();
+          renderCartBar();
+          renderCartModalItems();
+        }, targetRestId),
+        subscribeCollection('categories', (list) => {
+          state.categories = list.filter(c => c.isActive !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
+          renderCategoryTabs();
+          renderMenu();
+        }, targetRestId, filterBranchId),
+        subscribeCollection('menuItems', (list) => {
+          state.menuItems = list;
+          renderAll();
+        }, targetRestId, filterBranchId),
+        subscribeCollection('tables', (list) => { state.tables = list; }, targetRestId, filterBranchId),
+        subscribeCollection('orders', (list) => {
+          state.orders = list;
+          renderActiveOrder();
+        }, targetRestId, filterBranchId),
+        subscribeCollection('takeawayOrders', (list) => {
+          state.takeawayOrders = list;
+          renderActiveOrder();
+        }, targetRestId, filterBranchId),
+        subscribeDoc('tableCarts', `${targetRestId}_${bKey}_${tableNo}`, (cartDoc) => {
+          if (state.orderMode === 'dine_in') {
+            state.tableCart = cartDoc ? { items: cartDoc.items || [], orderType: cartDoc.orderType || 'dine_in' } : { items: [], orderType: 'dine_in' };
+            renderCartBar();
+            renderCartModalItems();
+          }
+        })
+      );
+    }
 
-    subscribeCollection('menuItems', (list) => {
-      state.menuItems = list;
-      renderAll();
-    }, restId, branchId);
+    function bindActiveRestaurant(doc, token) {
+      if (token !== routeLoadToken || !doc) return;
+      const switchedRestaurant = activeBoundRestId !== doc.id;
+      activeBoundRestId = doc.id;
+      restId = doc.id;
+      clearRestaurantSwitchCache(restId);
+      setActiveRestaurantId(restId);
+      renderDemoBanner(doc);
+      onRestaurantDocUpdate(doc);
 
-    subscribeCollection('tables', (list) => { state.tables = list; }, restId, branchId);
-    subscribeCollection('orders', (list) => {
-      state.orders = list;
-      renderActiveOrder();
-    }, restId, branchId);
-    subscribeCollection('takeawayOrders', (list) => {
-      state.takeawayOrders = list;
-      renderActiveOrder();
-    }, restId, branchId);
+      if (!switchedRestaurant && unsubDataList.length > 0) return;
 
-    // Shared Table Cart merged by tableNo (or per-phone takeaway cart)
-    subscribeDoc('tableCarts', `${restId}_${branchId}_${tableNo}`, (cartDoc) => {
-      if (state.orderMode === 'dine_in') {
-        state.tableCart = cartDoc ? { items: cartDoc.items || [], orderType: cartDoc.orderType || 'dine_in' } : { items: [], orderType: 'dine_in' };
-        renderCartBar();
-        renderCartModalItems();
+      cleanupTenantDataListeners();
+      let lastFilterBranchKey = '__init__';
+      unsubBranchList = subscribeCollection('branches', (brList) => {
+        if (token !== routeLoadToken || activeBoundRestId !== doc.id) return;
+        const activeBranches = brList.filter(b => b.isActive !== false);
+        const preferred = branchParam && activeBranches.find(b => b.id === branchParam);
+        const nextBranchId = preferred ? preferred.id : (activeBranches[0]?.id || '');
+        branchId = nextBranchId;
+        if (branchId) setActiveBranchId(branchId);
+        const slugOrId = doc.slug || restId;
+        const bookLink = document.getElementById('nav-book-table');
+        if (bookLink) bookLink.href = `/book.html?restaurant=${encodeURIComponent(slugOrId)}${branchId ? `&branch=${encodeURIComponent(branchId)}` : ''}`;
+
+        // Only filter by branchId when URL specifies ?branch= or restaurant has multiple branches;
+        // single-branch restaurants load all menu items/categories/tables matching restaurantId == doc.id.
+        const filterBranchId = (branchParam && preferred)
+          ? branchParam
+          : (activeBranches.length > 1 ? branchId : null);
+        const branchKey = `${branchId}::${filterBranchId || '*'}`;
+        if (branchKey !== lastFilterBranchKey) {
+          lastFilterBranchKey = branchKey;
+          subscribeTenantCollections(restId, branchId, filterBranchId);
+        }
+      }, restId);
+    }
+
+    async function loadTenantRoute() {
+      const token = ++routeLoadToken;
+      const { initialMode: nextMode } = parseUrlRouteParams();
+      state.orderMode = nextMode;
+      syncTopModeUI();
+      applyTranslations();
+
+      cleanupAllTenantListeners();
+      document.getElementById('sub-blocked-gate').classList.add('hidden');
+      document.getElementById('cust-header').classList.add('hidden');
+      document.getElementById('cust-main').classList.add('hidden');
+      document.getElementById('route-loading').classList.remove('hidden');
+
+      const hint = detectTenantFromLocation();
+      if (hint.explicit) {
+        clearRestaurantSwitchCache('');
       }
-    });
+
+      if ((hint.type === 'path' || hint.type === 'subdomain') && hint.slug) {
+        unsubSlug = subscribeRestaurantBySlug(hint.slug, (doc) => {
+          if (token !== routeLoadToken) return;
+          if (!doc) {
+            showNotFoundView(`No active restaurant found for "${hint.slug}".`, hint.host, hint.slug);
+          } else {
+            bindActiveRestaurant(doc, token);
+          }
+        });
+        return;
+      }
+
+      const tenantRes = await resolveTenantContext({ allowDefaultOnPlatform: !hint.explicit });
+      if (token !== routeLoadToken) return;
+      if (!tenantRes.found || !tenantRes.restaurant) {
+        showNotFoundView(tenantRes.reason, tenantRes.hint?.host, tenantRes.hint?.slug);
+        return;
+      }
+
+      bindActiveRestaurant(tenantRes.restaurant, token);
+      unsubRestDoc = subscribeDoc('restaurants', tenantRes.restaurant.id, (freshDoc) => {
+        if (token !== routeLoadToken) return;
+        onRestaurantDocUpdate(freshDoc);
+      });
+    }
+
+    window.navigateToRestaurant = (url) => {
+      history.pushState({}, '', url);
+      loadTenantRoute();
+    };
+
+    await loadTenantRoute();
 
     async function saveTableCart(nextCart) {
+      if (!restId) return;
+      const bKey = branchId || 'main';
       state.tableCart = nextCart;
       renderCartBar();
       renderCartModalItems();
-      await setDocument('tableCarts', `${restId}_${branchId}_${tableNo}`, { ...nextCart, restaurantId: restId, branchId, updatedAt: Date.now() }, false);
+      await setDocument('tableCarts', `${restId}_${bKey}_${tableNo}`, { ...nextCart, restaurantId: restId, branchId: bKey, updatedAt: Date.now() }, false);
     }
 
     function getEffectivePrice(item) {
@@ -1360,7 +1504,7 @@
     function buildWhatsAppTrackUrl(ord) {
       const waPhone = (state.restaurant?.whatsapp || state.restaurant?.phone || '919849012345').replace(/\D/g, '');
       const label = ord.orderId ? `Takeaway ${ord.orderId}` : `Table ${ord.tableNo} (KOT #${ord.kotNo})`;
-      const msg = `Hi ${state.restaurant?.name || 'Shree Annapurna'}! Tracking my order ${label} • Bill ${getOrderBillNo(ord)} • Total ${formatINR(ord.total)} • Status: ${(ord.status || '').toUpperCase()}. Name: ${ord.customerName || ''}`;
+      const msg = `Hi ${state.restaurant?.name || 'Restaurant'}! Tracking my order ${label} • Bill ${getOrderBillNo(ord)} • Total ${formatINR(ord.total)} • Status: ${(ord.status || '').toUpperCase()}. Name: ${ord.customerName || ''}`;
       return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
     }
 
@@ -1581,7 +1725,7 @@
         key: ps.razorpayKeyId,
         amount: Math.round(currentBillOrder.total * 100),
         currency: 'INR',
-        name: ps.merchantName || state.restaurant?.name || 'Shree Annapurna',
+        name: ps.merchantName || state.restaurant?.name || 'Restaurant',
         description: `Bill ${getOrderBillNo(currentBillOrder)} • Table ${currentBillOrder.tableNo || 'Takeaway'}`,
         prefill: { name: currentBillOrder.customerName, contact: currentBillOrder.customerPhone },
         theme: { color: state.restaurant?.themeColor || '#0F3D2E' },
@@ -1719,8 +1863,7 @@
     };
     document.getElementById('close-my-orders-btn').onclick = () => document.getElementById('my-orders-modal').classList.add('hidden');
     document.getElementById('my-orders-phone-filter').oninput = () => renderMyOrdersList();
-    }
-    window.addEventListener('popstate', () => window.location.reload());
+    window.addEventListener('popstate', () => loadTenantRoute());
   </script>
 </body>
 </html>

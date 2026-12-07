@@ -1,0 +1,57 @@
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/super-admin/handbook"
+  to = "/handbook.html"
+  status = 200
+
+[[redirects]]
+  from = "/super-admin"
+  to = "/super-admin.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/super-admin.html"
+  status = 200
+
+[[redirects]]
+  from = "/manager"
+  to = "/manager.html"
+  status = 200
+
+[[redirects]]
+  from = "/kitchen"
+  to = "/kitchen.html"
+  status = 200
+
+[[redirects]]
+  from = "/counter"
+  to = "/counter.html"
+  status = 200
+
+[[redirects]]
+  from = "/book"
+  to = "/book.html"
+  status = 200
+
+[[redirects]]
+  from = "/demo"
+  to = "/demo.html"
+  status = 200
+
+[[redirects]]
+  from = "/r/*/book"
+  to = "/book.html"
+  status = 200
+
+[[redirects]]
+  from = "/r/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

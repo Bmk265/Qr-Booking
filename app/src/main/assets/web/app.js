@@ -321,14 +321,16 @@ export function renderRestaurantNotFound(containerEl, { reason = '', host = '', 
     <div class="min-h-screen flex items-center justify-center p-5 bg-cream">
       <div class="max-w-md w-full bg-card border-2 border-amber-300 rounded-3xl shadow-xl p-6 text-center space-y-4">
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 text-3xl">🔍</div>
-        <h1 class="font-serif-display text-2xl font-bold text-main">Restaurant Not Found</h1>
+        <h1 class="font-serif-display text-2xl font-bold text-main">Restaurant Not Found - Call Support</h1>
         <p class="text-xs text-muted-warm">
           ${esc(reason || 'We could not find a restaurant matching this URL, subdomain, or custom domain.')}
-          ${host ? `<br/><span class="inline-block mt-1 font-mono bg-muted-warm px-2 py-0.5 rounded">${esc(host)}${slug ? ` / ${esc(slug)}` : ''}</span>` : ''}
+          ${(host || slug) ? `<br/><span class="inline-block mt-1 font-mono bg-muted-warm px-2 py-0.5 rounded">${esc(host)}${slug ? ` / ${esc(slug)}` : ''}</span>` : ''}
         </p>
         <div class="flex flex-wrap gap-2 justify-center pt-2">
+          <a href="tel:+919849000001" class="px-4 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">📞 Call Support</a>
+          <a href="https://wa.me/919849000001?text=${encodeURIComponent(`Hi Support, restaurant not found for slug: ${slug || host || 'unknown'}`)}" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">💬 WhatsApp Support</a>
           <a href="/r/annapurna?table=T4" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Open Demo Menu</a>
-          <a href="/super-admin" class="px-4 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">Super Admin</a>
+          <a href="/super-admin" class="px-4 py-2.5 rounded-xl bg-muted-warm text-main text-xs font-bold">Super Admin</a>
         </div>
       </div>
     </div>

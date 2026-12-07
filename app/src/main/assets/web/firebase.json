@@ -1,0 +1,46 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "firestore.rules",
+      "README.md",
+      "**/.*",
+      "**/node_modules/**",
+      "app/**",
+      "gradle/**",
+      "*.kts",
+      "gradle.properties",
+      "metadata.json",
+      "local.properties",
+      "netlify.toml",
+      "_redirects",
+      "public/**"
+    ],
+    "rewrites": [
+      { "source": "/super-admin/handbook", "destination": "/handbook.html" },
+      { "source": "/super-admin", "destination": "/super-admin.html" },
+      { "source": "/manager", "destination": "/manager.html" },
+      { "source": "/kitchen", "destination": "/kitchen.html" },
+      { "source": "/counter", "destination": "/counter.html" },
+      { "source": "/admin", "destination": "/super-admin.html" },
+      { "source": "/book", "destination": "/book.html" },
+      { "source": "/demo", "destination": "/demo.html" },
+      { "source": "/r/*/book", "destination": "/book.html" },
+      { "source": "/r/*", "destination": "/index.html" },
+      { "source": "/r/**", "destination": "/index.html" },
+      { "source": "**", "destination": "/index.html" }
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|css)",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=3600" }
+        ]
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

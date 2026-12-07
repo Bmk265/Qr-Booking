@@ -57,11 +57,17 @@ service cloud.firestore {
         );
     }
 
-    // Branches (Scoped to restaurantId)
+    // Branches (Public read for customer branch pill, scoped writes)
     match /branches/{id} {
-      allow read: if canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow create, update: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(request.resource.data.restaurantId));
       allow delete: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(resource.data.restaurantId));
+    }
+
+    // Membership Plans (Readable by all, writable by Super Admin)
+    match /plans/{planId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
     }
 
     // Subscription Payments Ledger
@@ -72,21 +78,21 @@ service cloud.firestore {
     }
 
     match /categories/{id} {
-      allow read: if canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow create: if isManagerOrAdmin() && belongsToRestaurant(request.resource.data.restaurantId);
       allow update: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId) && belongsToRestaurant(request.resource.data.restaurantId);
       allow delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
     }
 
     match /menuItems/{id} {
-      allow read: if canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow update: if isStaff() && belongsToRestaurant(resource.data.restaurantId) && belongsToRestaurant(request.resource.data.restaurantId);
       allow create: if isManagerOrAdmin() && belongsToRestaurant(request.resource.data.restaurantId);
       allow delete: if isManagerOrAdmin() && belongsToRestaurant(resource.data.restaurantId);
     }
 
     match /tables/{id} {
-      allow read: if canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow update: if (isStaff() && belongsToRestaurant(resource.data.restaurantId)) || (
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'currentOrderId'])
         && request.resource.data.status in ['occupied', 'needs_help', 'bill_requested']
@@ -97,7 +103,7 @@ service cloud.firestore {
 
     // Shared Table Cart merged by restaurantId + branchId + tableNo
     match /tableCarts/{cartId} {
-      allow read: if !('restaurantId' in resource.data) || canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow create, update: if request.resource.data.restaurantId is string;
       allow delete: if isStaff() && (!('restaurantId' in resource.data) || belongsToRestaurant(resource.data.restaurantId));
     }
@@ -143,9 +149,7 @@ service cloud.firestore {
 
     // Settings (SaaS Billing, Global Defaults, & Per-Restaurant Payment/Hours)
     match /settings/{docId} {
-      allow read: if docId in ['saasPayments', 'global']
-                  || !('restaurantId' in resource.data)
-                  || canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow write: if isSuperAdmin() || (
         hasRole(['manager'])
         && docId != 'saasPayments'
@@ -177,7 +181,7 @@ service cloud.firestore {
 
     // Customer Reviews
     match /reviews/{id} {
-      allow read: if canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow create: if request.resource.data.restaurantId is string
                     && request.resource.data.rating >= 1
                     && request.resource.data.rating <= 5;
@@ -192,7 +196,7 @@ service cloud.firestore {
 
     // Coupons & Discounts (restaurantId == null for Super Admin global coupons, or scoped to restaurantId)
     match /coupons/{couponId} {
-      allow read: if resource.data.restaurantId == null || canReadTenant(resource.data.restaurantId);
+      allow read: if true;
       allow create: if isSuperAdmin() || (
         hasRole(['manager'])
         && request.resource.data.restaurantId is string

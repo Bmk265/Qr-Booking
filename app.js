@@ -210,12 +210,12 @@ export function showToast(msg, type = 'info') {
   if (!container) {
     container = document.createElement('div');
     container.id = 'toast-container';
-    container.className = 'fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-xs w-full pointer-events-none px-2';
+    container.className = 'fixed top-4 left-3 right-3 mx-auto w-auto max-w-[420px] z-[9999] flex flex-col items-center gap-2 pointer-events-none';
     document.body.appendChild(container);
   }
   const el = document.createElement('div');
   const bg = type === 'error' ? 'bg-red-600' : type === 'success' ? 'bg-emerald-700' : 'bg-[#0F3D2E]';
-  el.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium pointer-events-auto animate-slide-up border border-white/15`;
+  el.className = `${bg} w-full text-center text-white px-4 py-3 rounded-xl shadow-xl text-[14px] font-semibold pointer-events-auto animate-slide-up border border-white/15`;
   el.textContent = msg;
   container.appendChild(el);
   setTimeout(() => {
@@ -608,7 +608,8 @@ export function toCsv(rows) {
 export function mountBranchSelector({ selectEl, headerTitleEl, roleLabel, branches, restaurantName, onBranchChange }) {
   if (!selectEl) return;
   const activeList = (branches || []).filter(b => b.isActive !== false);
-  let activeId = getActiveBranchId();
+  const prevId = getActiveBranchId();
+  let activeId = prevId;
   if (activeList.length && !activeList.some(b => b.id === activeId)) {
     activeId = activeList[0].id;
     setActiveBranchId(activeId);
@@ -622,6 +623,10 @@ export function mountBranchSelector({ selectEl, headerTitleEl, roleLabel, branch
   if (headerTitleEl) {
     const rName = restaurantName || 'Shree Annapurna';
     headerTitleEl.textContent = `${rName} - ${roleLabel} (Branch: ${activeBranch.name})`;
+  }
+
+  if (prevId !== activeId && typeof onBranchChange === 'function') {
+    onBranchChange(activeId, activeBranch);
   }
 
   selectEl.onchange = () => {

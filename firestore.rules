@@ -120,7 +120,11 @@ service cloud.firestore {
         && request.resource.data.paymentMethod in ['upi', 'card', 'cash']
         && request.resource.data.paymentStatus in ['pending', 'unpaid', 'payment_pending', 'paid']
       );
-      allow delete: if false;
+      allow delete: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && belongsToRestaurant(resource.data.restaurantId)
+        && (!(resource.data.createdAt is number) || (request.time.toMillis() - resource.data.createdAt) <= 129600000)
+      );
     }
 
     // Takeaway Orders
@@ -135,7 +139,11 @@ service cloud.firestore {
         && request.resource.data.paymentMethod in ['upi', 'card', 'cash']
         && request.resource.data.paymentStatus in ['pending', 'unpaid', 'payment_pending', 'paid']
       );
-      allow delete: if false;
+      allow delete: if isSuperAdmin() || (
+        hasRole(['manager'])
+        && belongsToRestaurant(resource.data.restaurantId)
+        && (!(resource.data.createdAt is number) || (request.time.toMillis() - resource.data.createdAt) <= 129600000)
+      );
     }
 
     // Table Reservations
@@ -156,6 +164,7 @@ service cloud.firestore {
         && docId != 'global'
         && belongsToRestaurant(request.resource.data.restaurantId)
       );
+      allow delete: if isSuperAdmin();
     }
 
     // Staff Users & Roles (PIN login lookups supported)
@@ -223,6 +232,35 @@ service cloud.firestore {
         && resource.data.restaurantId is string
         && belongsToRestaurant(resource.data.restaurantId)
       );
+    }
+
+    // Super Admin Data Cleanup Audit Log
+    match /cleanupLogs/{id} {
+      allow read, create: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    match /bills/{id} {
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create, update: if isStaff() && belongsToRestaurant(request.resource.data.restaurantId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /kots/{id} {
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create, update: if isStaff() && belongsToRestaurant(request.resource.data.restaurantId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /payments/{id} {
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create, update: if isStaff() && belongsToRestaurant(request.resource.data.restaurantId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /posters/{id} {
+      allow read: if canReadTenant(resource.data.restaurantId);
+      allow create, update, delete: if isSuperAdmin() || (hasRole(['manager']) && belongsToRestaurant(resource.data.restaurantId));
     }
   }
 }

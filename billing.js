@@ -74,34 +74,87 @@ export function buildUpiUri({ upiId, upiName = 'Restaurant', paymentMode = 'dyna
   return `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(pn)}&am=${amt}&tn=${encodeURIComponent(tn)}&cu=INR`;
 }
 
-export function computeBillBreakdown(order = {}, paymentSettings = {}) {
+import { resolveTaxConfig } from '/coupons.js';
+
+export function computeBillBreakdown(order = {}, paymentSettings = {}, restaurant = {}) {
   const items = Array.isArray(order.items) ? order.items : [];
+  const cfg = resolveTaxConfig(restaurant || {}, paymentSettings || {});
   const rawSub = Number(order.subtotal);
-  const subtotal = Number.isFinite(rawSub)
-    ? rawSub
-    : items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+  const itemsSum = items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+  const subtotal = Number.isFinite(rawSub) ? rawSub : itemsSum;
   const couponDiscount = Number(order.couponDiscount) || 0;
   const happyHourDiscount = Number(order.happyHourDiscount) || 0;
   const discount = Number(order.discount) || (couponDiscount + happyHourDiscount);
   const packingCharge = Number(order.packingCharge) || 0;
-  const gstPct = Number(order.gstPercent ?? paymentSettings?.gstPercent ?? 5);
-  const gstAmount = Number(order.gstAmount) || 0;
-  const cgst = +(gstAmount / 2).toFixed(2);
-  const sgst = +(gstAmount - cgst).toFixed(2);
-  const halfGstPct = +(gstPct / 2).toFixed(2);
-  const total = Number(order.total ?? Math.max(0, subtotal - discount + gstAmount + packingCharge));
+  const serviceChargePercent = Number(order.serviceChargePercent ?? cfg.serviceChargePercent ?? 0);
+  const serviceChargeAmount = Number(order.serviceChargeAmount ?? 0);
+
+  const gstType = ['registered', 'composition', 'unregistered'].includes(order.gstType)
+    ? order.gstType
+    : (Number(order.gstAmount) > 0 ? 'registered' : cfg.gstType);
+  const taxCalculation = order.taxCalculation || cfg.taxCalculation || 'inclusive';
+  const isOutOfState = !!order.isOutOfState;
+  const showTaxOnBill = (order.showTaxOnBill !== undefined ? order.showTaxOnBill !== false : cfg.showTaxOnBill)
+    && gstType === 'registered';
+
+  const hasExplicitParts = order.cgstAmount !== undefined || order.sgstAmount !== undefined || order.igstAmount !== undefined;
+  let cgst = 0;
+  let sgst = 0;
+  let igst = 0;
+  let cgstPct = Number(order.cgstPercent ?? cfg.cgstPercent ?? 2.5);
+  let sgstPct = Number(order.sgstPercent ?? cfg.sgstPercent ?? 2.5);
+  let igstPct = Number(order.igstPercent ?? cfg.igstPercent ?? 5);
+  let gstAmount = Number(order.gstAmount) || 0;
+
+  if (gstType !== 'registered') {
+    gstAmount = 0;
+    cgstPct = 0;
+    sgstPct = 0;
+    igstPct = 0;
+  } else if (hasExplicitParts) {
+    cgst = Number(order.cgstAmount) || 0;
+    sgst = Number(order.sgstAmount) || 0;
+    igst = Number(order.igstAmount) || 0;
+    gstAmount = Number.isFinite(Number(order.gstAmount)) ? Number(order.gstAmount) : +(cgst + sgst + igst).toFixed(2);
+  } else if (isOutOfState) {
+    igst = gstAmount;
+    cgstPct = 0;
+    sgstPct = 0;
+  } else {
+    const legacyPct = Number(order.gstPercent ?? paymentSettings?.gstPercent ?? +(cgstPct + sgstPct).toFixed(2));
+    cgstPct = +(legacyPct / 2).toFixed(2);
+    sgstPct = +(legacyPct / 2).toFixed(2);
+    cgst = +(gstAmount / 2).toFixed(2);
+    sgst = +(gstAmount - cgst).toFixed(2);
+  }
+
+  const gstPct = isOutOfState ? igstPct : +(cgstPct + sgstPct).toFixed(2);
+  const total = Number.isFinite(Number(order.total))
+    ? Number(order.total)
+    : Math.max(0, subtotal - discount + gstAmount + serviceChargeAmount + packingCharge);
+
   return {
     items,
     subtotal,
     couponDiscount,
     happyHourDiscount,
     discount,
+    serviceChargePercent,
+    serviceChargeAmount,
     packingCharge,
+    gstType,
+    taxCalculation,
+    isOutOfState,
+    showTaxOnBill,
     gstPct,
-    halfGstPct,
+    cgstPct,
+    sgstPct,
+    igstPct,
+    halfGstPct: cgstPct,
     gstAmount,
     cgst,
     sgst,
+    igst,
     total
   };
 }
@@ -155,7 +208,7 @@ export function renderBillPreviewHtml({
 }) {
   const fmt = format || restaurant?.billFormat || 'a4';
   const billNo = getOrderBillNo(order);
-  const b = computeBillBreakdown(order, paymentSettings);
+  const b = computeBillBreakdown(order, paymentSettings, restaurant);
   const payMeta = getPaymentStatusMeta(order.paymentStatus);
   const upiCfg = resolveUpiConfig(restaurant, paymentSettings);
   const upiUri = upiCfg.showUPIQRonBill
@@ -170,7 +223,7 @@ export function renderBillPreviewHtml({
   const custPhone = order.customerPhone || order.phone || '';
   const payMethod = String(order.paymentMethod || 'upi').toUpperCase();
   const createdStr = order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN') : new Date().toLocaleString('en-IN');
-  const footerMsg = restaurant?.billFooterMessage || 'Thank you for dining with us! Visit again.';
+  const footerMsg = restaurant?.billFooterMessage || 'Thank you, Visit Again';
   const isThermal = fmt === 'thermal_58' || fmt === 'thermal_80';
 
   const discLabelParts = [];
@@ -182,16 +235,20 @@ export function renderBillPreviewHtml({
     ? ['1. Scan in GPay / PhonePe', '2. Enter Amount ₹' + b.total.toFixed(0), '3. Pay & Show Screenshot']
     : ['1. Scan in GPay / PhonePe', '2. Confirm Amount ₹' + b.total.toFixed(2), '3. Pay & Show Screenshot'];
 
+  const showTaxRows = b.showTaxOnBill && b.gstType === 'registered' && (b.gstAmount > 0 || b.cgstPct > 0 || b.sgstPct > 0 || b.igstPct > 0);
+  const gstFssaiLine = [
+    restaurant?.gstin ? `GSTIN: ${escBill(restaurant.gstin)}` : '',
+    restaurant?.fssai ? `FSSAI: ${escBill(restaurant.fssai)}` : ''
+  ].filter(Boolean).join(' | ');
+
   const html = `
     <div class="bg-white text-black ${isThermal ? 'p-3 font-mono text-[11px]' : 'p-4 rounded-2xl border border-gray-200 text-xs'} space-y-2.5">
       <div class="text-center border-b border-dashed border-gray-400 pb-2.5 space-y-0.5">
         <div class="${isThermal ? 'text-sm' : 'font-serif-display text-lg'} font-extrabold">${escBill(restaurant?.name || 'MyQRorder Restaurant')}</div>
         ${restaurant?.address ? `<div class="text-[11px] text-gray-700">${escBill(restaurant.address)}</div>` : ''}
         ${restaurant?.phone ? `<div class="text-[11px] text-gray-700">Ph: ${escBill(restaurant.phone)}</div>` : ''}
-        <div class="flex flex-wrap justify-center gap-x-3 text-[10px] font-bold text-gray-800 pt-0.5">
-          ${restaurant?.gstin ? `<span>GSTIN: ${escBill(restaurant.gstin)}</span>` : ''}
-          ${restaurant?.fssai ? `<span>FSSAI: ${escBill(restaurant.fssai)}</span>` : ''}
-        </div>
+        ${gstFssaiLine ? `<div class="text-[10px] font-bold text-gray-800 pt-0.5">${gstFssaiLine}</div>` : ''}
+        ${b.gstType === 'composition' ? `<div class="text-[9px] font-bold uppercase text-gray-600">Composition Taxable Person (Not Eligible to Collect GST)</div>` : ''}
       </div>
 
       <div class="grid grid-cols-2 gap-1 text-[11px] border-b border-dashed border-gray-300 pb-2">
@@ -222,12 +279,17 @@ export function renderBillPreviewHtml({
       <div class="space-y-1">
         <div class="flex justify-between"><span>Subtotal</span><span>${formatMoney(b.subtotal)}</span></div>
         ${b.discount > 0 ? `<div class="flex justify-between text-emerald-700 font-bold"><span>${escBill(discLabel)}</span><span>-${formatMoney(b.discount)}</span></div>` : ''}
-        <div class="flex justify-between"><span>CGST (${b.halfGstPct}%)</span><span>₹${b.cgst.toFixed(2)}</span></div>
-        <div class="flex justify-between"><span>SGST (${b.halfGstPct}%)</span><span>₹${b.sgst.toFixed(2)}</span></div>
-        ${b.packingCharge > 0 ? `<div class="flex justify-between"><span>Parcel Charge</span><span>${formatMoney(b.packingCharge)}</span></div>` : ''}
+        ${b.serviceChargeAmount > 0 ? `<div class="flex justify-between"><span>Service Charge (${b.serviceChargePercent}%)</span><span>₹${b.serviceChargeAmount.toFixed(2)}</span></div>` : ''}
+        ${showTaxRows ? (
+          b.isOutOfState
+            ? `<div class="flex justify-between"><span>IGST (${b.igstPct}%)</span><span>₹${b.igst.toFixed(2)}</span></div>`
+            : `<div class="flex justify-between"><span>CGST (${b.cgstPct}%)</span><span>₹${b.cgst.toFixed(2)}</span></div>
+               <div class="flex justify-between"><span>SGST (${b.sgstPct}%)</span><span>₹${b.sgst.toFixed(2)}</span></div>`
+        ) : ''}
+        ${b.packingCharge > 0 ? `<div class="flex justify-between"><span>Packing Charge</span><span>${formatMoney(b.packingCharge)}</span></div>` : ''}
         ${order.freeItemNote ? `<div class="text-[11px] font-bold text-indigo-700">🎁 ${escBill(order.freeItemNote)}</div>` : ''}
         <div class="flex justify-between font-extrabold ${isThermal ? 'text-sm' : 'text-base'} pt-1.5 border-t border-gray-400">
-          <span>GRAND TOTAL</span>
+          <span>TOTAL</span>
           <span>${formatMoney(b.total)}</span>
         </div>
       </div>
@@ -263,6 +325,7 @@ export function renderBillPreviewHtml({
 
       <div class="text-center text-[10px] text-gray-600 pt-1 border-t border-dashed border-gray-300 space-y-0.5">
         <div class="font-semibold text-gray-800">${escBill(footerMsg)}</div>
+        ${restaurant?.fssai ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-gray-300 text-[9px] font-extrabold text-gray-800"><span>FSSAI</span><span>Lic. No. ${escBill(restaurant.fssai)}</span></div>` : ''}
         <div>Powered by MyQRorder.com</div>
       </div>
     </div>
@@ -297,7 +360,7 @@ export function mountBillQrCodes(renderMeta) {
 }
 
 function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {}, format = 'a4' }) {
-  const b = computeBillBreakdown(order, paymentSettings);
+  const b = computeBillBreakdown(order, paymentSettings, restaurant);
   const billNo = getOrderBillNo(order);
   const payMeta = getPaymentStatusMeta(order.paymentStatus);
   const upiCfg = resolveUpiConfig(restaurant, paymentSettings);
@@ -310,7 +373,7 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
   const custName = order.customerName || '';
   const custPhone = order.customerPhone || order.phone || '';
   const createdStr = order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN') : new Date().toLocaleString('en-IN');
-  const footerMsg = restaurant?.billFooterMessage || 'Thank you for dining with us! Visit again.';
+  const footerMsg = restaurant?.billFooterMessage || 'Thank you, Visit Again';
 
   const pageW = pdf.internal.pageSize.getWidth();
   const isNarrow = pageW <= 85;
@@ -332,20 +395,27 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(isNarrow ? 7 : 9.5);
-  if (restaurant?.address) {
-    const addrLines = pdf.splitTextToSize(String(restaurant.address), maxW);
+  const addrPhoneLine = [restaurant?.address || '', restaurant?.phone ? `Ph: ${restaurant.phone}` : ''].filter(Boolean).join(' • ');
+  if (addrPhoneLine) {
+    const addrLines = pdf.splitTextToSize(addrPhoneLine, maxW);
     pdf.text(addrLines, pageW / 2, y, { align: 'center' });
     y += addrLines.length * (isNarrow ? 3 : 4.2);
   }
   const taxMeta = [
-    restaurant?.phone ? `Ph: ${restaurant.phone}` : '',
     restaurant?.gstin ? `GSTIN: ${restaurant.gstin}` : '',
     restaurant?.fssai ? `FSSAI: ${restaurant.fssai}` : ''
-  ].filter(Boolean).join('  |  ');
+  ].filter(Boolean).join(' | ');
   if (taxMeta) {
+    pdf.setFont('helvetica', 'bold');
     const tmLines = pdf.splitTextToSize(taxMeta, maxW);
     pdf.text(tmLines, pageW / 2, y, { align: 'center' });
     y += tmLines.length * (isNarrow ? 3 : 4.2);
+    pdf.setFont('helvetica', 'normal');
+  }
+  if (b.gstType === 'composition') {
+    pdf.setFontSize(isNarrow ? 6.5 : 8);
+    pdf.text('Composition Taxable Person (Not Eligible to Collect GST)', pageW / 2, y, { align: 'center' });
+    y += isNarrow ? 3 : 4;
   }
 
   y += 1.5;
@@ -408,12 +478,22 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
     const discTag = order.couponCode ? ` (${order.couponCode})` : (order.happyHourDiscount > 0 ? ' (Happy Hour)' : '');
     addTotalRow(`Discount${discTag}`, `-Rs.${b.discount.toFixed(2)}`);
   }
-  addTotalRow(`CGST (${b.halfGstPct}%)`, `Rs.${b.cgst.toFixed(2)}`);
-  addTotalRow(`SGST (${b.halfGstPct}%)`, `Rs.${b.sgst.toFixed(2)}`);
-  if (b.packingCharge > 0) {
-    addTotalRow('Parcel Charge', `Rs.${b.packingCharge.toFixed(2)}`);
+  if (b.serviceChargeAmount > 0) {
+    addTotalRow(`Service Charge (${b.serviceChargePercent}%)`, `Rs.${b.serviceChargeAmount.toFixed(2)}`);
   }
-  addTotalRow('GRAND TOTAL', `Rs.${b.total.toFixed(2)}`, true);
+  const showTaxRows = b.showTaxOnBill && b.gstType === 'registered' && (b.gstAmount > 0 || b.cgstPct > 0 || b.sgstPct > 0 || b.igstPct > 0);
+  if (showTaxRows) {
+    if (b.isOutOfState) {
+      addTotalRow(`IGST (${b.igstPct}%)`, `Rs.${b.igst.toFixed(2)}`);
+    } else {
+      addTotalRow(`CGST (${b.cgstPct}%)`, `Rs.${b.cgst.toFixed(2)}`);
+      addTotalRow(`SGST (${b.sgstPct}%)`, `Rs.${b.sgst.toFixed(2)}`);
+    }
+  }
+  if (b.packingCharge > 0) {
+    addTotalRow('Packing Charge', `Rs.${b.packingCharge.toFixed(2)}`);
+  }
+  addTotalRow('TOTAL', `Rs.${b.total.toFixed(2)}`, true);
 
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(isNarrow ? 7.5 : 9.5);
@@ -428,7 +508,6 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
   if (upiCanvas || revCanvas) {
     const qrMm = isNarrow ? 22 : 34;
     if (!isNarrow && upiCanvas && revCanvas) {
-      // Side by side on A4
       const leftX = margin + 10;
       const rightX = pageW - margin - qrMm - 16;
 
@@ -488,6 +567,12 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
   const footLines = pdf.splitTextToSize(String(footerMsg), maxW);
   pdf.text(footLines, pageW / 2, y, { align: 'center' });
   y += footLines.length * (isNarrow ? 3 : 4.2);
+  if (restaurant?.fssai) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(isNarrow ? 6.5 : 8);
+    pdf.text(`FSSAI Lic. No. ${restaurant.fssai}`, pageW / 2, y, { align: 'center' });
+    y += isNarrow ? 3 : 4;
+  }
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(isNarrow ? 6.5 : 8);
   pdf.text('Powered by MyQRorder.com', pageW / 2, y, { align: 'center' });
@@ -539,11 +624,11 @@ export function downloadBillsDateRangePdf({ orders = [], restaurant = {}, paymen
   return { ok: true, count: list.length };
 }
 
-export function buildBillsExcelCsvContent(orders = [], paymentSettings = {}) {
+export function buildBillsExcelCsvContent(orders = [], paymentSettings = {}, restaurant = {}) {
   const headers = [
     'Bill No', 'KOT No', 'Date', 'Time', 'Order Type', 'Table / Ref',
     'Customer Name', 'Customer Phone', 'Items', 'Subtotal', 'Coupon Code',
-    'Discount', 'CGST', 'SGST', 'GST Total', 'Parcel Charge', 'Grand Total',
+    'Discount', 'Service Charge', 'CGST', 'SGST', 'IGST', 'GST Total', 'Packing Charge', 'Grand Total',
     'Payment Method', 'Payment Status', 'Order Status'
   ];
   const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -551,7 +636,7 @@ export function buildBillsExcelCsvContent(orders = [], paymentSettings = {}) {
 
   for (const o of orders) {
     const dt = o.createdAt ? new Date(o.createdAt) : new Date();
-    const b = computeBillBreakdown(o, paymentSettings);
+    const b = computeBillBreakdown(o, paymentSettings, restaurant);
     const itemsText = b.items.map(i => `${i.qty}x ${i.name}`).join('; ');
     const payLabel = getPaymentStatusMeta(o.paymentStatus).label;
     const isTk = o.orderType === 'takeaway' || !!o.orderId;
@@ -568,8 +653,10 @@ export function buildBillsExcelCsvContent(orders = [], paymentSettings = {}) {
       b.subtotal.toFixed(2),
       o.couponCode || '',
       b.discount.toFixed(2),
+      b.serviceChargeAmount.toFixed(2),
       b.cgst.toFixed(2),
       b.sgst.toFixed(2),
+      b.igst.toFixed(2),
       b.gstAmount.toFixed(2),
       b.packingCharge.toFixed(2),
       b.total.toFixed(2),
@@ -585,19 +672,24 @@ export function buildBillsExcelCsvContent(orders = [], paymentSettings = {}) {
 
 export function buildWhatsAppBillShareUrl(order = {}, restaurant = {}, paymentSettings = {}) {
   const billNo = getOrderBillNo(order);
-  const b = computeBillBreakdown(order, paymentSettings);
+  const b = computeBillBreakdown(order, paymentSettings, restaurant);
   const payMeta = getPaymentStatusMeta(order.paymentStatus);
   const rName = restaurant?.name || 'MyQRorder Restaurant';
   const menuLink = buildMenuQrFallbackUrl(restaurant);
   const itemsLines = b.items.map(i => `• ${i.qty}x ${i.name} - Rs.${(Number(i.price) * Number(i.qty)).toFixed(0)}`).join('\n');
+  const taxLine = (b.showTaxOnBill && b.gstType === 'registered' && b.gstAmount > 0)
+    ? (b.isOutOfState ? `IGST (${b.igstPct}%): Rs.${b.igst.toFixed(2)}` : `CGST (${b.cgstPct}%): Rs.${b.cgst.toFixed(2)} | SGST (${b.sgstPct}%): Rs.${b.sgst.toFixed(2)}`)
+    : '';
   const msg = [
     `*${rName}* — Tax Invoice`,
+    [restaurant?.gstin ? `GSTIN: ${restaurant.gstin}` : '', restaurant?.fssai ? `FSSAI: ${restaurant.fssai}` : ''].filter(Boolean).join(' | '),
     `Bill No: *${billNo}* | ${order.orderId ? `Takeaway ${order.orderId}` : `Table ${order.tableNo || '-'}`}`,
     itemsLines,
     `Subtotal: Rs.${b.subtotal.toFixed(2)}`,
     b.discount > 0 ? `Discount: -Rs.${b.discount.toFixed(2)}` : '',
-    `GST (CGST+SGST): Rs.${b.gstAmount.toFixed(2)}`,
-    b.packingCharge > 0 ? `Parcel: Rs.${b.packingCharge.toFixed(2)}` : '',
+    b.serviceChargeAmount > 0 ? `Service Charge: Rs.${b.serviceChargeAmount.toFixed(2)}` : '',
+    taxLine,
+    b.packingCharge > 0 ? `Packing Charge: Rs.${b.packingCharge.toFixed(2)}` : '',
     `*Grand Total: Rs.${b.total.toFixed(2)}*`,
     `Payment Status: *${payMeta.label}* (${String(order.paymentMethod || 'upi').toUpperCase()})`,
     `View Menu / Re-order: ${menuLink}`,

@@ -250,8 +250,11 @@
             </div>
             <textarea id="d-desc" rows="2" placeholder="Dish description..." class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-sm"></textarea>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="d-img-url" type="url" placeholder="Image URL (or upload file ->)" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
-              <input id="d-img-file" type="file" accept="image/*" class="px-3 py-1.5 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="d-img-url" type="url" placeholder="Image URL (or upload below)" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <label for="d-img-file" class="w-full px-3 py-2 rounded-xl border border-warm bg-muted-warm text-xs font-bold text-center cursor-pointer flex items-center justify-center">
+                📁 Choose Dish Photo
+                <input id="d-img-file" type="file" accept="image/*" class="sr-only" />
+              </label>
             </div>
             <input id="d-addons" type="text" placeholder="Addons (e.g. Half:-80, Extra Cheese:45)" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
             <div class="flex flex-wrap gap-4 text-xs font-semibold">
@@ -380,10 +383,10 @@
       </section>
 
       <!-- TAB 4: PRINTABLE QR CARD GENERATOR + 12 TEMPLATE GALLERY -->
-      <section id="panel-tables" class="mgr-panel hidden space-y-5">
-        <div class="bg-card border border-warm rounded-2xl p-4 space-y-4 no-print">
+      <section id="panel-tables" class="mgr-panel hidden space-y-5 w-full overflow-x-hidden">
+        <div class="bg-card border border-warm rounded-2xl p-3 sm:p-4 space-y-4 no-print w-full overflow-x-hidden">
           <div class="flex flex-wrap items-end gap-3">
-            <div class="flex-1 min-w-[230px]">
+            <div class="flex-1 min-w-[200px] w-full">
               <label class="text-xs font-bold text-muted-warm">QR Subdomain / Base URL (&#123;subdomain&#125;/?table=&#123;tableNo&#125;)</label>
               <input id="qr-base-url" type="url" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm font-mono" />
             </div>
@@ -399,18 +402,18 @@
           </div>
 
           <!-- 12 QR Card Templates Gallery -->
-          <div class="pt-3 border-t border-warm space-y-2.5">
+          <div class="pt-3 border-t border-warm space-y-2.5 w-full">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-xs font-extrabold uppercase text-brand-green">🖼️ QR Template Gallery (12 Templates — Click to Apply to All Tables)</span>
-                <span id="qr-selected-tpl-badge" class="ml-2 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Classic White</span>
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="text-xs font-extrabold uppercase text-brand-green">🖼️ QR Template Gallery (12 Templates)</span>
+                <span id="qr-selected-tpl-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Classic White</span>
               </div>
             </div>
-            <div id="qr-template-gallery" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+            <div id="qr-template-gallery" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 w-full"></div>
           </div>
 
           <!-- Color Theme Picker + Export Actions -->
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warm">
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warm w-full">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-muted-warm mr-1">🎨 Color Theme Picker:</span>
               <button type="button" data-qr-theme="#0F3D2E" class="qr-theme-btn px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#0F3D2E] bg-[#0F3D2E] text-white">Green</button>
@@ -425,14 +428,14 @@
               </label>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btn-dl-all-pdf" class="px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs shadow">📄 Download All QR PDF (A5 / Page)</button>
-              <button id="btn-print-all-qrs" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-xs shadow">🖨️ Print (A5 1/Page)</button>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button id="btn-dl-all-pdf" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs shadow">📄 Download All QR PDF (A5)</button>
+              <button id="btn-print-all-qrs" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-xs shadow">🖨️ Print (A5)</button>
             </div>
           </div>
         </div>
 
-        <div id="qr-print-sheet" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+        <div id="qr-print-sheet" class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full overflow-x-hidden"></div>
       </section>
 
       <!-- TAB 4B: PROMOTE MY RESTAURANT — POSTER GENERATOR -->
@@ -578,52 +581,53 @@
       </section>
 
       <!-- TAB 7: RESTAURANT, HOMEPAGE THEME & TAKEAWAY SETTINGS -->
-      <section id="panel-settings" class="mgr-panel hidden space-y-6 no-print">
+      <section id="panel-settings" class="mgr-panel hidden space-y-6 no-print w-full overflow-x-hidden">
         <!-- HOMEPAGE THEME SECTION -->
-        <div class="bg-card border border-warm rounded-3xl p-5 max-w-5xl space-y-4 shadow-sm">
+        <div class="bg-card border border-warm rounded-3xl p-3 sm:p-5 max-w-5xl w-full space-y-4 shadow-sm overflow-x-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-serif-display text-xl font-bold">🎨 Settings &gt; Homepage Theme (Customer Menu Design)</h3>
-              <p class="text-xs text-muted-warm mt-0.5">Preview all 10 layouts, choose a color theme (6 presets), upload a Hero Banner photo, and publish live to your Customer QR Menu.</p>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-serif-display text-lg sm:text-xl font-bold break-words">🎨 Settings &gt; Homepage Theme</h3>
+              <p class="text-xs text-muted-warm mt-0.5">Preview all 10 layouts, choose a color theme (6 presets), upload a Hero Banner photo, and publish live.</p>
             </div>
-            <button id="btn-save-hp-theme" type="button" class="px-5 py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">Save Homepage Theme</button>
+            <button id="btn-save-hp-theme" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">Save Homepage Theme</button>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 pt-1 w-full">
             <!-- 6-Color Theme Picker -->
-            <div class="bg-muted-warm border border-warm rounded-2xl p-3.5 space-y-2">
+            <div class="bg-muted-warm border border-warm rounded-2xl p-3 space-y-2 w-full overflow-x-hidden">
               <label class="text-xs font-bold uppercase text-muted-warm block">Color Theme Picker (6 Presets)</label>
               <div id="hp-color-picker" class="flex flex-wrap gap-2"></div>
             </div>
 
-            <!-- Banner Photo Upload -->
-            <div class="bg-muted-warm border border-warm rounded-2xl p-3.5 space-y-2">
+            <!-- Banner Photo Upload (Vertical Stack on Mobile) -->
+            <div class="bg-muted-warm border border-warm rounded-2xl p-3 space-y-2 w-full overflow-x-hidden">
               <label class="text-xs font-bold uppercase text-muted-warm block">Hero Banner Photo Upload</label>
-              <div class="flex items-center gap-3">
-                <img id="hp-banner-preview" src="" alt="Banner Preview" class="w-24 h-14 rounded-xl object-cover border border-warm bg-card shrink-0" />
-                <div class="flex-1 min-w-0 space-y-1.5">
-                  <input id="hp-banner-file" type="file" accept="image/*" class="w-full text-xs" />
-                  <div class="flex items-center gap-2">
-                    <input id="hp-banner-url" type="url" placeholder="Or paste banner photo URL..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-warm bg-card text-xs" />
-                    <button id="hp-banner-clear" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold">Reset</button>
-                  </div>
+              <div class="flex flex-col gap-2.5 w-full">
+                <img id="hp-banner-preview" src="" alt="Banner Preview" class="w-full h-[90px] rounded-xl object-cover border border-warm bg-card" />
+                <label for="hp-banner-file" class="w-full py-2.5 px-3 rounded-xl bg-brand-green text-white text-xs font-extrabold text-center cursor-pointer shadow-sm block">
+                  📁 Choose File (Upload Banner Image)
+                  <input id="hp-banner-file" type="file" accept="image/*" class="sr-only" />
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2 w-full">
+                  <input id="hp-banner-url" type="url" placeholder="Or paste banner photo URL..." class="w-full sm:flex-1 px-3 py-2 rounded-xl border border-warm bg-card text-xs" />
+                  <button id="hp-banner-clear" type="button" class="w-full sm:w-auto px-3 py-2 rounded-xl bg-red-100 text-red-700 text-xs font-bold shrink-0">Reset</button>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- 10 Homepage Templates Preview Grid -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
+          <div class="w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span class="text-xs font-bold uppercase text-muted-warm">Select 1 of 10 Homepage Templates</span>
               <span id="hp-selected-badge" class="text-xs font-extrabold text-brand-green">Classic List</span>
             </div>
-            <div id="hp-template-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+            <div id="hp-template-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 w-full"></div>
           </div>
         </div>
 
-        <form id="rest-settings-form" class="bg-card border border-warm rounded-2xl p-5 max-w-3xl space-y-4">
-          <h3 class="font-serif-display text-xl font-bold">Restaurant, Hours & Takeaway Settings</h3>
+        <form id="rest-settings-form" class="bg-card border border-warm rounded-2xl p-3 sm:p-5 max-w-3xl w-full space-y-4 overflow-x-hidden">
+          <h3 class="font-serif-display text-xl font-bold">Restaurant, Hours &amp; Takeaway Settings</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="text-xs font-bold">Restaurant Name</label><input id="rs-name" type="text" required class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div><label class="text-xs font-bold">Phone</label><input id="rs-phone" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
@@ -642,7 +646,13 @@
             <div class="sm:col-span-2"><label class="text-xs font-bold">Address</label><input id="rs-addr" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div><label class="text-xs font-bold">WiFi Password</label><input id="rs-wifi" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div><label class="text-xs font-bold">Google Review URL</label><input id="rs-review" type="url" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
-            <div><label class="text-xs font-bold">Upload New Logo</label><input id="rs-logo-file" type="file" accept="image/*" class="w-full mt-1 text-xs" /></div>
+            <div>
+              <label class="text-xs font-bold block">Upload New Logo</label>
+              <label for="rs-logo-file" class="mt-1 w-full py-2.5 px-3 rounded-xl border border-warm bg-muted-warm text-xs font-bold text-center cursor-pointer block">
+                📁 Choose Logo File
+                <input id="rs-logo-file" type="file" accept="image/*" class="sr-only" />
+              </label>
+            </div>
             <div><label class="text-xs font-bold">Theme Color (Hex)</label><input id="rs-color" type="color" value="#0F3D2E" class="w-20 h-10 mt-1 rounded" /></div>
           </div>
 
@@ -723,21 +733,21 @@
   </div>
 
   <!-- Manager Order Detail + UPI QR + Invoice Reprint Modal -->
-  <div id="mgr-order-detail-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 no-print">
-    <div class="bg-card border border-warm rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="p-4 border-b border-warm flex items-center justify-between">
-        <div>
-          <h3 id="mod-title" class="font-serif-display text-lg font-bold">Order Invoice &amp; UPI QR</h3>
-          <p id="mod-subtitle" class="text-xs text-muted-warm"></p>
+  <div id="mgr-order-detail-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center pt-16 sm:p-4 px-3 pb-3 no-print">
+    <div class="bg-card border border-warm rounded-t-[20px] sm:rounded-[20px] w-full max-w-[420px] sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+      <div class="p-4 border-b border-warm flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <h3 id="mod-title" class="font-serif-display text-lg font-bold break-words">Order Invoice &amp; UPI QR</h3>
+          <p id="mod-subtitle" class="text-xs text-muted-warm break-words"></p>
         </div>
-        <button id="mod-close" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+        <button id="mod-close" type="button" class="btn-compact w-9 h-9 rounded-full bg-muted-warm font-bold shrink-0">✕</button>
       </div>
       <div id="mod-body" class="p-4 overflow-y-auto flex-1"></div>
-      <div class="p-4 border-t border-warm grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <button id="mod-dl-pdf" type="button" class="py-2.5 px-2 rounded-xl bg-gray-900 text-white text-xs font-bold">📄 Bill PDF</button>
-        <button id="mod-print-80" type="button" class="py-2.5 px-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">🖨️ 80mm</button>
-        <button id="mod-print-58" type="button" class="py-2.5 px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🖨️ 58mm</button>
-        <button id="mod-confirm-pay" type="button" class="py-2.5 px-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">✓ Mark Paid</button>
+      <div class="p-4 border-t border-warm grid grid-cols-2 gap-[10px]">
+        <button id="mod-dl-pdf" type="button" class="h-[48px] px-2 rounded-xl bg-gray-900 text-white text-[14px] font-bold">📄 Bill PDF</button>
+        <button id="mod-print-80" type="button" class="h-[48px] px-2 rounded-xl bg-indigo-700 text-white text-[14px] font-bold">🖨️ 80mm</button>
+        <button id="mod-print-58" type="button" class="h-[48px] px-2 rounded-xl bg-indigo-600 text-white text-[14px] font-bold">🖨️ 58mm</button>
+        <button id="mod-confirm-pay" type="button" class="h-[48px] px-2 rounded-xl bg-emerald-600 text-white text-[14px] font-bold">✓ Mark Paid</button>
       </div>
     </div>
   </div>
@@ -1076,6 +1086,10 @@
       subscribeCollection('users', (l) => { state.users = l; renderStaff(); }, restId);
       subscribeBranchData(getActiveBranchId());
       resetCouponForm();
+      const tabParam = new URLSearchParams(location.search).get('tab');
+      if (tabParam && document.getElementById(`panel-${tabParam}`)) {
+        switchMgrTab(tabParam);
+      }
     }
 
     // REPORTS & COMBINED HOME

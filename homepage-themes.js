@@ -557,11 +557,11 @@ export function renderHomepageTemplatePickerHtml(selectedId, customColor = '') {
     const hdrBg = (active && customColor) ? customColor : tpl.defaultColor;
     return `
       <button type="button" data-hp-tpl="${esc(tpl.id)}"
-        class="text-left rounded-2xl p-2.5 border-2 transition flex flex-col gap-2 ${active ? 'border-brand-green ring-2 ring-emerald-500/30 bg-emerald-50/40' : 'border-warm bg-card hover:border-amber-400'}">
+        class="w-full text-left rounded-2xl p-3 border-2 transition flex flex-col gap-2 ${active ? 'border-brand-green ring-2 ring-emerald-500/30 bg-emerald-50/40' : 'border-warm bg-card hover:border-amber-400'}">
         <div class="w-full rounded-xl overflow-hidden border" style="background:${tpl.bg}; border-color:${tpl.border}; color:${tpl.text}">
-          <div class="px-2.5 py-1.5 text-white text-[10px] font-bold flex items-center justify-between" style="background:${hdrBg}">
-            <span class="truncate" style="font-family:${tpl.displayFont}">${esc(tpl.name)}</span>
-            <span class="px-1.5 py-0.2 rounded text-[8px] font-extrabold" style="background:${tpl.accent}">${esc(tpl.badge)}</span>
+          <div class="px-2.5 py-1.5 text-white text-[10px] font-bold flex items-center justify-between gap-1.5" style="background:${hdrBg}">
+            <span class="leading-snug break-words flex-1 min-w-0" style="font-family:${tpl.displayFont}">${esc(tpl.name)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[8px] font-extrabold shrink-0" style="background:${tpl.accent}">${esc(tpl.badge)}</span>
           </div>
           <div class="p-2 space-y-1.5">
             <div class="h-6 rounded-md opacity-90 bg-cover bg-center" style="background-image:url('${esc(tpl.defaultBanner)}')"></div>
@@ -578,12 +578,12 @@ export function renderHomepageTemplatePickerHtml(selectedId, customColor = '') {
             `}
           </div>
         </div>
-        <div class="px-0.5">
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-xs text-main truncate">${esc(tpl.name)}</span>
-            ${active ? '<span class="text-[10px] font-extrabold text-emerald-700">✓ Active</span>' : ''}
+        <div class="px-0.5 w-full min-w-0">
+          <div class="flex items-start justify-between gap-1.5">
+            <span class="font-bold text-[13px] text-main leading-snug break-words flex-1 min-w-0">${esc(tpl.name)}</span>
+            ${active ? '<span class="text-[10px] font-extrabold text-emerald-700 shrink-0">✓ Active</span>' : ''}
           </div>
-          <p class="text-[10px] text-muted-warm line-clamp-2 mt-0.5">${esc(tpl.desc)}</p>
+          <p class="text-[11px] text-muted-warm line-clamp-2 mt-0.5 leading-snug">${esc(tpl.desc)}</p>
         </div>
       </button>
     `;

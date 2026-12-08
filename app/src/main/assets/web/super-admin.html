@@ -11,6 +11,13 @@
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/style.css" />
+  <style>
+    .restaurants-cards { display: none; }
+    @media (max-width: 900px) {
+      .restaurants-table { display: none !important; }
+      .restaurants-cards { display: block !important; }
+    }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 </head>
@@ -104,7 +111,7 @@
           <button id="btn-open-create" class="px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-extrabold shadow">+ Create Restaurant</button>
         </div>
 
-        <div class="bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
+        <div class="restaurants-table bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-warm bg-muted-warm text-[11px] uppercase text-muted-warm">
@@ -120,6 +127,7 @@
             <tbody id="restaurants-tbody" class="divide-y divide-warm"></tbody>
           </table>
         </div>
+        <div id="restaurants-cards" class="restaurants-cards w-full"></div>
       </section>
 
       <!-- TAB 2: SUBSCRIPTION PAYMENTS HISTORY -->
@@ -1191,34 +1199,127 @@
         `;
       }).join('') || `<tr><td colspan="7" class="p-8 text-center text-muted-warm">No restaurants match filter.</td></tr>`;
 
-      tbody.querySelectorAll('[data-reset-row]').forEach(b => b.onclick = () => document.getElementById('btn-reset-demo').click());
-      tbody.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => {
-        const targetId = b.dataset.manage;
-        const targetSlug = b.dataset.slug || '';
-        startImpersonatingRestaurant(targetId);
-        window.location.href = `manager.html?restaurant=${encodeURIComponent(targetSlug)}&impersonate=${encodeURIComponent(targetId)}`;
-      });
-      tbody.querySelectorAll('[data-bills]').forEach(b => b.onclick = () => openSaBillsModal(b.dataset.bills));
+      const bindTenantActions = (rootEl) => {
+        if (!rootEl) return;
+        rootEl.querySelectorAll('[data-reset-row]').forEach(b => b.onclick = () => document.getElementById('btn-reset-demo').click());
+        rootEl.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => {
+          const targetId = b.dataset.manage;
+          const targetSlug = b.dataset.slug || '';
+          startImpersonatingRestaurant(targetId);
+          window.location.href = `manager.html?restaurant=${encodeURIComponent(targetSlug)}&impersonate=${encodeURIComponent(targetId)}`;
+        });
+        rootEl.querySelectorAll('[data-bills]').forEach(b => b.onclick = () => openSaBillsModal(b.dataset.bills));
 
-      tbody.querySelectorAll('[data-pause]').forEach(b => b.onclick = async () => {
-        const r = state.restaurants.find(x => x.id === b.dataset.pause);
-        if (!r) return;
-        const nextSt = r.status === 'paused' ? 'active' : 'paused';
-        await updateDocument('restaurants', r.id, { status: nextSt, isActive: nextSt === 'active' });
-        showToast(`${r.name} is now ${nextSt.toUpperCase()}`, 'info');
-      });
+        rootEl.querySelectorAll('[data-pause]').forEach(b => b.onclick = async () => {
+          const r = state.restaurants.find(x => x.id === b.dataset.pause);
+          if (!r) return;
+          const nextSt = r.status === 'paused' ? 'active' : 'paused';
+          await updateDocument('restaurants', r.id, { status: nextSt, isActive: nextSt === 'active' });
+          showToast(`${r.name} is now ${nextSt.toUpperCase()}`, 'info');
+        });
 
-      tbody.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => openRenewModal(b.dataset.renew));
+        rootEl.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => openRenewModal(b.dataset.renew));
 
-      tbody.querySelectorAll('[data-payhist]').forEach(b => b.onclick = () => openPayHistModal(b.dataset.payhist));
-      tbody.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEditModal(b.dataset.edit));
-      tbody.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-        const r = state.restaurants.find(x => x.id === b.dataset.del);
-        if (!r) return;
-        if (!confirm(`Delete "${r.name}"? This cannot be undone.`)) return;
-        await deleteDocument('restaurants', r.id);
-        showToast(`${r.name} deleted.`, 'info');
-      });
+        rootEl.querySelectorAll('[data-payhist]').forEach(b => b.onclick = () => openPayHistModal(b.dataset.payhist));
+        rootEl.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEditModal(b.dataset.edit));
+        rootEl.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+          const r = state.restaurants.find(x => x.id === b.dataset.del);
+          if (!r) return;
+          if (!confirm(`Delete "${r.name}"? This cannot be undone.`)) return;
+          await deleteDocument('restaurants', r.id);
+          showToast(`${r.name} deleted.`, 'info');
+        });
+      };
+
+      bindTenantActions(tbody);
+
+      const cardsEl = document.getElementById('restaurants-cards');
+      if (cardsEl) {
+        cardsEl.innerHTML = filtered.map(r => {
+          const eff = getEffectiveRestaurantStatus(r);
+          const ordToday = getTodayOrdersCount(r.id);
+          const isPaused = eff === 'paused';
+          const isDemo = isDemoRestaurant(r);
+          const isYearly = r.billingType === 'yearly';
+          const planUnit = isYearly ? '/yr' : '/mo';
+          const waPhone = (r.phone || r.whatsapp || '').replace(/\D/g, '');
+          const waMsg = `Hi ${r.ownerName || r.name}, your ${r.plan || 'Monthly'} SaaS plan for ${r.name} (${formatINR(r.pricePerMonth || 0)}${planUnit}) is ${eff === 'expired' ? 'expired' : `expiring on ${formatDisplayDate(r.expiryDate)}`}. Please pay via UPI (${state.saasPayments.upiId || 'superadmin@okicici'}) to renew your QR Menu & Table Ordering.`;
+          const waUrl = (!isDemo && waPhone) ? `https://wa.me/${waPhone.startsWith('91') ? waPhone : '91' + waPhone}?text=${encodeURIComponent(waMsg)}` : '#';
+          const slugVal = r.slug || slugify(r.name);
+          const pathLink = `/r/${encodeURIComponent(slugVal)}?table=T4`;
+          const domainText = `${slugVal}.${SAAS_MAIN_DOMAIN}`;
+          const initials = (r.name || 'R').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'R';
+          const expiryText = (isDemo || String(r.expiryDate || '').toLowerCase() === 'never') ? 'No Expiry' : formatDisplayDate(r.expiryDate);
+          const managerText = [r.ownerName || 'Owner', r.phone || ''].filter(Boolean).join(' - ');
+          const planText = isDemo ? `${r.plan || 'Demo'} (Free)` : `${r.plan || 'Trial'} ${formatINR(r.pricePerMonth || 0)}${planUnit}`;
+
+          return `
+            <div class="w-full bg-white border border-[#eee] rounded-[16px] p-[14px] mb-[12px] box-border space-y-3 shadow-sm">
+              <!-- Row 1: Logo/Initials + Name + Status Pill + City & Domain -->
+              <div class="flex items-start gap-2.5 w-full">
+                ${r.logo
+                  ? `<img src="${esc(r.logo)}" alt="${esc(r.name)}" class="w-[48px] h-[48px] rounded-xl object-cover shrink-0 border border-warm bg-[#F9F5F0]" />`
+                  : `<div class="w-[48px] h-[48px] rounded-xl bg-brand-green text-white font-extrabold text-sm flex items-center justify-center shrink-0">${esc(initials)}</div>`}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="text-[17px] font-bold leading-tight truncate text-main min-w-0">${esc(r.name)}</div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${badgeStyle(eff)}">${esc(eff)}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1 min-w-0">
+                    <span class="text-[12px] text-gray-500 truncate min-w-0 flex-1">📍 ${esc(r.city || 'India')} • ${esc(domainText)}</span>
+                    ${isDemo ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300 text-black text-[9px] font-extrabold shrink-0">DEMO</span>' : ''}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 2: 2-column Info Grid -->
+              <div class="grid grid-cols-2 gap-[8px] bg-[#F9F5F0] p-[10px] rounded-[12px]">
+                <div class="min-w-0">
+                  <div class="text-[11px] text-gray-500">Manager</div>
+                  <div class="text-[13px] font-bold text-main break-words">${esc(managerText)}</div>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-gray-500">Plan</div>
+                  <div class="text-[13px] font-bold text-brand-green break-words">${esc(planText)}</div>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-gray-500">Orders</div>
+                  <div class="text-[13px] font-bold text-main">${ordToday}</div>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-gray-500">Expiry</div>
+                  <div class="text-[13px] font-bold ${eff === 'expired' ? 'text-red-600' : 'text-main'} break-words">${esc(expiryText)}</div>
+                </div>
+              </div>
+
+              <!-- Row 3: 3-column Action Buttons -->
+              <div class="space-y-[8px]">
+                <div class="grid grid-cols-3 gap-[8px]">
+                  <button type="button" data-manage="${esc(r.id)}" data-slug="${esc(slugVal)}" class="h-[44px] px-1 rounded-[10px] bg-brand-green text-white text-[13px] font-bold flex items-center justify-center">Manage</button>
+                  <a href="${pathLink}" target="_blank" rel="noopener" class="h-[44px] px-1 rounded-[10px] bg-teal-700 text-white text-[13px] font-bold flex items-center justify-center">Open ↗</a>
+                  <button type="button" data-bills="${esc(r.id)}" class="h-[44px] px-1 rounded-[10px] bg-slate-800 text-white text-[13px] font-bold flex items-center justify-center">Bills</button>
+                </div>
+                ${isDemo ? `
+                  <button type="button" data-reset-row="1" class="w-full h-[44px] px-2 rounded-[10px] bg-indigo-600 text-white text-[13px] font-bold flex items-center justify-center">🔄 Reset Demo</button>
+                ` : `
+                  <div class="grid grid-cols-3 gap-[8px]">
+                    <button type="button" data-pause="${esc(r.id)}" class="h-[44px] px-1 rounded-[10px] bg-amber-100 text-amber-900 text-[13px] font-bold flex items-center justify-center">${isPaused ? 'Resume' : 'Pause'}</button>
+                    <button type="button" data-renew="${esc(r.id)}" class="h-[44px] px-1 rounded-[10px] bg-indigo-100 text-indigo-800 text-[13px] font-bold flex items-center justify-center">Renew</button>
+                    <button type="button" data-payhist="${esc(r.id)}" class="h-[44px] px-1 rounded-[10px] bg-emerald-100 text-emerald-900 text-[13px] font-bold flex items-center justify-center">Payments</button>
+                  </div>
+                  <div class="grid grid-cols-3 gap-[8px]">
+                    <a href="${waUrl}" target="_blank" rel="noopener" class="h-[44px] px-1 rounded-[10px] bg-emerald-600 text-white text-[13px] font-bold flex items-center justify-center">WhatsApp</a>
+                    <button type="button" data-edit="${esc(r.id)}" class="h-[44px] px-1 rounded-[10px] bg-muted-warm text-main text-[13px] font-bold flex items-center justify-center">Edit</button>
+                    <button type="button" data-del="${esc(r.id)}" class="h-[44px] px-1 rounded-[10px] bg-red-100 text-red-700 text-[13px] font-bold flex items-center justify-center">Delete</button>
+                  </div>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('') || `<div class="p-6 text-center text-xs text-muted-warm bg-white border border-warm rounded-[16px]">No restaurants match filter.</div>`;
+
+        bindTenantActions(cardsEl);
+      }
     }
 
     // Super Admin Cross-Tenant Bills Inspector (View / Download PDF / Print / Mark Paid)

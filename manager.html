@@ -13,7 +13,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body class="bg-cream text-main min-h-screen">
@@ -29,16 +29,16 @@
       </div>
     </div>
 
-    <!-- Subscription Expiring Within 3 Days Banner -->
-    <div id="sub-expiry-banner" class="hidden bg-amber-400 text-black px-4 py-2.5 text-xs font-bold border-b border-amber-500 no-print">
+    <!-- Subscription Expiring Within 3 Days Banner (Red Urgent Banner) -->
+    <div id="sub-expiry-banner" class="hidden bg-red-600 text-white px-3 sm:px-4 py-2.5 text-xs font-bold border-b border-red-700 no-print">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-        <div class="space-y-0.5">
-          <div id="sub-expiry-msg" class="text-sm font-extrabold">⚠️ Subscription ends in 2 days - Pay Now</div>
-          <div id="sub-upi-manual" class="text-xs font-semibold"></div>
+        <div class="space-y-0.5 min-w-0 flex-1">
+          <div id="sub-expiry-msg" class="text-xs sm:text-sm font-extrabold break-words">⚠️ Your plan expires soon - Pay ₹499 to continue</div>
+          <div id="sub-upi-manual" class="text-[11px] text-red-100 font-semibold break-words"></div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="btn-sub-pay-rzp" class="hidden px-4 py-2 rounded-xl bg-brand-green text-white font-extrabold shadow">💳 Pay Now</button>
-          <a id="btn-sub-wa-inform" target="_blank" rel="noopener" href="#" class="hidden px-3.5 py-2 rounded-xl bg-emerald-700 text-white font-bold">💬 Inform Super Admin</a>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-sub-pay-now" type="button" class="px-4 py-2 rounded-xl bg-white text-red-700 font-extrabold shadow">💳 Pay Now</button>
+          <a id="btn-sub-wa-inform" target="_blank" rel="noopener" href="#" class="hidden px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">💬 Support</a>
         </div>
       </div>
     </div>
@@ -76,6 +76,7 @@
         <button data-tab="orders" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🧾 Order History</button>
         <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Payment Settings</button>
         <button data-tab="settings" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Restaurant & Takeaway</button>
+        <button data-tab="subscription" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💎 Subscription</button>
         <button data-tab="staff" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">👥 Staff</button>
       </div>
     </nav>
@@ -582,6 +583,15 @@
 
       <!-- TAB 7: RESTAURANT, HOMEPAGE THEME & TAKEAWAY SETTINGS -->
       <section id="panel-settings" class="mgr-panel hidden space-y-6 no-print w-full overflow-x-hidden">
+        <!-- SUBSCRIPTION SHORTCUT CARD -->
+        <div class="bg-card border border-warm rounded-3xl p-4 max-w-5xl w-full flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="min-w-0">
+            <h3 class="font-serif-display text-lg font-bold">💎 Settings &gt; Subscription &amp; Billing</h3>
+            <p id="settings-sub-summary" class="text-xs text-muted-warm mt-0.5">Manage your plan, renew via Cashfree/PayU/Direct UPI, or submit UTR proof.</p>
+          </div>
+          <button id="btn-settings-goto-sub" type="button" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white font-extrabold text-xs shadow">Pay Now / Manage Subscription →</button>
+        </div>
+
         <!-- HOMEPAGE THEME SECTION -->
         <div class="bg-card border border-warm rounded-3xl p-3 sm:p-5 max-w-5xl w-full space-y-4 shadow-sm overflow-x-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -729,6 +739,11 @@
         <div id="staff-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </section>
 
+      <!-- TAB 9: SUBSCRIPTION / RENEW / MULTI-METHOD PAY NOW -->
+      <section id="panel-subscription" class="mgr-panel hidden space-y-5 no-print w-full overflow-x-hidden">
+        <div id="mgr-sub-portal-mount" class="w-full"></div>
+      </section>
+
     </main>
   </div>
 
@@ -764,7 +779,7 @@
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, getDaysUntilExpiry, handleLogout, formatINR, showToast,
-      getSparkLimitWarningHtml, mountBranchSelector
+      getSparkLimitWarningHtml, mountBranchSelector, mountTenantSubscriptionPortal, handleSubscriptionPgReturn
     } from '/app.js';
     import {
       QR_TEMPLATES, POSTER_TEMPLATES, DEFAULT_FOOD_PHOTOS, getTemplateById,
@@ -809,7 +824,14 @@
     const state = {
       user: null,
       restaurant: {},
-      saasPayments: { razorpayKeyId: '', upiId: 'superadmin@okicici', merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001' },
+      saasPayments: {
+        upiId: '9392525194@okhdfcbank', upiQrUrl: '', bankName: '', accountNo: '', ifsc: '',
+        merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001',
+        cashfreeEnabled: false, payuEnabled: false
+      },
+      subscriptionPayments: [],
+      pgReturnResult: null,
+      pgReturnChecked: false,
       branches: [],
       branchUnsubs: [],
       categories: [],
@@ -870,6 +892,7 @@
       if (tabName === 'tables') renderTablesQr();
       if (tabName === 'promote') { syncPosterFormDefaults(); generatePosterPreview(); }
       if (tabName === 'coupons') { populateCouponScopePickers(); renderCoupons(); }
+      if (tabName === 'subscription') renderMgrSubscription();
     }
     document.querySelectorAll('#mgr-tabs button').forEach(btn => {
       btn.onclick = () => switchMgrTab(btn.dataset.tab);
@@ -878,6 +901,49 @@
       switchMgrTab('settings');
       document.getElementById('hs-hh-start')?.focus();
     };
+    document.getElementById('btn-settings-goto-sub').onclick = () => {
+      switchMgrTab('subscription');
+    };
+    document.getElementById('btn-sub-pay-now').onclick = () => {
+      switchMgrTab('subscription');
+    };
+
+    function formatMgrDisplayDate(dateStr) {
+      if (!dateStr || String(dateStr).toLowerCase() === 'never') return dateStr || 'N/A';
+      const dt = new Date(`${dateStr}T00:00:00`);
+      if (Number.isNaN(dt.getTime())) return dateStr;
+      return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function renderMgrSubscription() {
+      const mount = document.getElementById('mgr-sub-portal-mount');
+      if (!mount || !state.restaurant?.id) return;
+      const pendingPg = state.pgReturnResult;
+      state.pgReturnResult = null;
+      mountTenantSubscriptionPortal(mount, {
+        restaurant: state.restaurant,
+        saasPayments: state.saasPayments,
+        paymentsHistory: state.subscriptionPayments,
+        isExpiredGate: false,
+        initialPgResult: pendingPg
+      });
+    }
+
+    async function maybeHandlePgReturn() {
+      if (state.pgReturnChecked || !state.restaurant?.id) return;
+      state.pgReturnChecked = true;
+      const res = await handleSubscriptionPgReturn({
+        restaurant: state.restaurant,
+        saasPayments: state.saasPayments,
+        paymentsHistory: state.subscriptionPayments
+      });
+      if (res) {
+        state.pgReturnResult = res;
+        switchMgrTab('subscription');
+        showToast(res.ok ? res.message : res.reason, res.ok ? 'success' : 'error');
+        updateSubscriptionBanners();
+      }
+    }
 
     function refreshBranchHeaderAndSelect() {
       mountBranchSelector({
@@ -908,45 +974,50 @@
         document.getElementById('impersonate-banner').classList.add('hidden');
       }
 
+      const settingsSumEl = document.getElementById('settings-sub-summary');
+      if (settingsSumEl) {
+        settingsSumEl.textContent = `Current Plan: ${r.plan || 'Trial'} • Expiry: ${formatMgrDisplayDate(r.expiryDate)} • Status: ${(r.status || 'active').toUpperCase()}`;
+      }
+
       // Hard Subscription Block for non-superAdmin
       const subChk = isSubscriptionBlocked(r);
       if (subChk.blocked && !superMode) {
         document.getElementById('mgr-app').classList.add('hidden');
         const blk = document.getElementById('sub-blocked-gate');
         blk.classList.remove('hidden');
-        renderSubscriptionBlocked(blk, r, { isCustomer: false, onLogout: () => handleLogout() });
+        const pendingPg = state.pgReturnResult;
+        state.pgReturnResult = null;
+        renderSubscriptionBlocked(blk, r, {
+          isCustomer: false,
+          onLogout: () => handleLogout(),
+          saasPayments: state.saasPayments,
+          paymentsHistory: state.subscriptionPayments,
+          initialPgResult: pendingPg
+        });
         return;
       } else {
         document.getElementById('sub-blocked-gate').classList.add('hidden');
         document.getElementById('mgr-app').classList.remove('hidden');
       }
 
-      // 3-Day Expiry Warning Banner
+      // Urgent Red Expiry Warning Banner (when expiring in <= 3 days for non-Demo)
       const daysLeft = getDaysUntilExpiry(r.expiryDate);
       const expBanner = document.getElementById('sub-expiry-banner');
-      if (daysLeft <= 3 && !subChk.blocked) {
+      if (!isDemoRestaurant(r) && daysLeft <= 3 && !subChk.blocked) {
         expBanner.classList.remove('hidden');
+        const expText = formatMgrDisplayDate(r.expiryDate);
         document.getElementById('sub-expiry-msg').textContent = daysLeft <= 0
-          ? '⚠️ Subscription ends today - Pay Now'
-          : `⚠️ Subscription ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'} - Pay Now`;
+          ? `⚠️ Your plan ends today (${expText}) - Pay ₹499 to continue`
+          : `⚠️ Your plan expires on ${expText} - Pay ₹499 to continue`;
 
         const pg = state.saasPayments || {};
-        const upiId = pg.upiId || 'superadmin@okicici';
-        document.getElementById('sub-upi-manual').textContent = `Pay via UPI to Super Admin: ${upiId} • After payment, inform Super Admin`;
-
-        const rzpBtn = document.getElementById('btn-sub-pay-rzp');
-        if (pg.razorpayKeyId && String(pg.razorpayKeyId).trim()) {
-          rzpBtn.classList.remove('hidden');
-          rzpBtn.textContent = `💳 Pay Now (${formatINR(r.pricePerMonth || 1499)})`;
-          rzpBtn.onclick = () => paySubscriptionViaRazorpay(r, pg);
-        } else {
-          rzpBtn.classList.add('hidden');
-        }
+        const upiId = pg.upiId || '9392525194@okhdfcbank';
+        document.getElementById('sub-upi-manual').textContent = `Pay online via Cashfree / PayU or Direct UPI (${upiId})`;
 
         const waBtn = document.getElementById('btn-sub-wa-inform');
         if (pg.whatsapp) {
           const cleanWa = String(pg.whatsapp).replace(/\D/g, '');
-          const msg = `Hi Super Admin, I just paid ${formatINR(r.pricePerMonth || 1499)} via UPI (${upiId}) to renew ${r.name} (${r.id}). Please confirm renewal.`;
+          const msg = `Hi Super Admin, I need help renewing ${r.name} (${r.id}).`;
           waBtn.href = `https://wa.me/${cleanWa.startsWith('91') ? cleanWa : '91' + cleanWa}?text=${encodeURIComponent(msg)}`;
           waBtn.classList.remove('hidden');
         } else {
@@ -955,43 +1026,6 @@
       } else {
         expBanner.classList.add('hidden');
       }
-    }
-
-    function paySubscriptionViaRazorpay(r, pg) {
-      if (!window.Razorpay) return showToast('Razorpay SDK offline — use Manual UPI above', 'error');
-      const amt = Number(r.pricePerMonth) || 1499;
-      const bType = r.billingType === 'yearly' ? 'yearly' : 'monthly';
-      const extendDays = bType === 'yearly' ? 365 : 30;
-      const rzp = new window.Razorpay({
-        key: pg.razorpayKeyId,
-        amount: amt * 100,
-        currency: 'INR',
-        name: pg.merchantName || 'Annapurna SaaS Billing',
-        description: `${extendDays}-Day Renewal — ${r.name} (${r.plan || 'Standard'})`,
-        prefill: { name: r.ownerName || '', email: r.email || '', contact: r.phone || '' },
-        handler: async () => {
-          const today = getTodayYYYYMMDD();
-          const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
-          const newExp = addDaysYYYYMMDD(base, extendDays);
-          await addDocument('subscriptionPayments', {
-            restaurantId: r.id,
-            restaurantName: r.name,
-            planId: r.planId || '',
-            planName: r.plan || 'Standard',
-            billingType: bType,
-            date: today,
-            amount: amt,
-            method: 'Razorpay',
-            status: 'paid',
-            extendDays,
-            note: `Self-service Razorpay (${bType}) renewal`,
-            createdAt: Date.now()
-          });
-          await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active', isActive: true });
-          showToast(`Subscription renewed until ${newExp}!`, 'success');
-        }
-      });
-      rzp.open();
     }
 
     function subscribeBranchData(branchId) {
@@ -1047,6 +1081,7 @@
         if (pg) {
           state.saasPayments = pg;
           updateSubscriptionBanners();
+          renderMgrSubscription();
           syncPosterFormDefaults(false);
           renderDemoBanner(state.restaurant?.id ? state.restaurant : restId, { isSuperAdmin: superMode, superAdminPhone: pg.whatsapp });
         }
@@ -1069,12 +1104,19 @@
           renderReservations();
           refreshBranchHeaderAndSelect();
           updateSubscriptionBanners();
+          renderMgrSubscription();
+          maybeHandlePgReturn();
           renderTablesQr();
           syncPosterFormDefaults(false);
           initPwaFeatures({ restaurant: d, mode: 'manager', showSplash: false });
           syncMgrInstallBtn();
         }
       });
+      subscribeCollection('subscriptionPayments', (l) => {
+        state.subscriptionPayments = l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderMgrSubscription();
+        updateSubscriptionBanners();
+      }, restId);
       subscribeDoc('settings', `payments_${restId}`, (d) => {
         if (d) { state.paymentSettings = d; fillPaymentForm(); renderTablesQr(); }
       });

@@ -13,7 +13,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body class="bg-cream text-main min-h-screen">
@@ -29,16 +29,16 @@
       </div>
     </div>
 
-    <!-- Subscription Expiring Within 3 Days Banner -->
-    <div id="sub-expiry-banner" class="hidden bg-amber-400 text-black px-4 py-2.5 text-xs font-bold border-b border-amber-500 no-print">
+    <!-- Subscription Expiring Within 3 Days Banner (Red Urgent Banner) -->
+    <div id="sub-expiry-banner" class="hidden bg-red-600 text-white px-3 sm:px-4 py-2.5 text-xs font-bold border-b border-red-700 no-print">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-        <div class="space-y-0.5">
-          <div id="sub-expiry-msg" class="text-sm font-extrabold">⚠️ Subscription ends in 2 days - Pay Now</div>
-          <div id="sub-upi-manual" class="text-xs font-semibold"></div>
+        <div class="space-y-0.5 min-w-0 flex-1">
+          <div id="sub-expiry-msg" class="text-xs sm:text-sm font-extrabold break-words">⚠️ Your plan expires soon - Pay ₹499 to continue</div>
+          <div id="sub-upi-manual" class="text-[11px] text-red-100 font-semibold break-words"></div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="btn-sub-pay-rzp" class="hidden px-4 py-2 rounded-xl bg-brand-green text-white font-extrabold shadow">💳 Pay Now</button>
-          <a id="btn-sub-wa-inform" target="_blank" rel="noopener" href="#" class="hidden px-3.5 py-2 rounded-xl bg-emerald-700 text-white font-bold">💬 Inform Super Admin</a>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-sub-pay-now" type="button" class="px-4 py-2 rounded-xl bg-white text-red-700 font-extrabold shadow">💳 Pay Now</button>
+          <a id="btn-sub-wa-inform" target="_blank" rel="noopener" href="#" class="hidden px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">💬 Support</a>
         </div>
       </div>
     </div>
@@ -76,6 +76,7 @@
         <button data-tab="orders" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🧾 Order History</button>
         <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Payment Settings</button>
         <button data-tab="settings" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Restaurant & Takeaway</button>
+        <button data-tab="subscription" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💎 Subscription</button>
         <button data-tab="staff" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">👥 Staff</button>
       </div>
     </nav>
@@ -250,8 +251,11 @@
             </div>
             <textarea id="d-desc" rows="2" placeholder="Dish description..." class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-sm"></textarea>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input id="d-img-url" type="url" placeholder="Image URL (or upload file ->)" class="px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
-              <input id="d-img-file" type="file" accept="image/*" class="px-3 py-1.5 rounded-xl border border-warm bg-cream text-xs" />
+              <input id="d-img-url" type="url" placeholder="Image URL (or upload below)" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-sm" />
+              <label for="d-img-file" class="w-full px-3 py-2 rounded-xl border border-warm bg-muted-warm text-xs font-bold text-center cursor-pointer flex items-center justify-center">
+                📁 Choose Dish Photo
+                <input id="d-img-file" type="file" accept="image/*" class="sr-only" />
+              </label>
             </div>
             <input id="d-addons" type="text" placeholder="Addons (e.g. Half:-80, Extra Cheese:45)" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream text-xs" />
             <div class="flex flex-wrap gap-4 text-xs font-semibold">
@@ -380,10 +384,10 @@
       </section>
 
       <!-- TAB 4: PRINTABLE QR CARD GENERATOR + 12 TEMPLATE GALLERY -->
-      <section id="panel-tables" class="mgr-panel hidden space-y-5">
-        <div class="bg-card border border-warm rounded-2xl p-4 space-y-4 no-print">
+      <section id="panel-tables" class="mgr-panel hidden space-y-5 w-full overflow-x-hidden">
+        <div class="bg-card border border-warm rounded-2xl p-3 sm:p-4 space-y-4 no-print w-full overflow-x-hidden">
           <div class="flex flex-wrap items-end gap-3">
-            <div class="flex-1 min-w-[230px]">
+            <div class="flex-1 min-w-[200px] w-full">
               <label class="text-xs font-bold text-muted-warm">QR Subdomain / Base URL (&#123;subdomain&#125;/?table=&#123;tableNo&#125;)</label>
               <input id="qr-base-url" type="url" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm font-mono" />
             </div>
@@ -399,18 +403,18 @@
           </div>
 
           <!-- 12 QR Card Templates Gallery -->
-          <div class="pt-3 border-t border-warm space-y-2.5">
+          <div class="pt-3 border-t border-warm space-y-2.5 w-full">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-xs font-extrabold uppercase text-brand-green">🖼️ QR Template Gallery (12 Templates — Click to Apply to All Tables)</span>
-                <span id="qr-selected-tpl-badge" class="ml-2 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Classic White</span>
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="text-xs font-extrabold uppercase text-brand-green">🖼️ QR Template Gallery (12 Templates)</span>
+                <span id="qr-selected-tpl-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Classic White</span>
               </div>
             </div>
-            <div id="qr-template-gallery" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+            <div id="qr-template-gallery" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 w-full"></div>
           </div>
 
           <!-- Color Theme Picker + Export Actions -->
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warm">
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warm w-full">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-muted-warm mr-1">🎨 Color Theme Picker:</span>
               <button type="button" data-qr-theme="#0F3D2E" class="qr-theme-btn px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#0F3D2E] bg-[#0F3D2E] text-white">Green</button>
@@ -425,14 +429,14 @@
               </label>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btn-dl-all-pdf" class="px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs shadow">📄 Download All QR PDF (A5 / Page)</button>
-              <button id="btn-print-all-qrs" class="px-4 py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-xs shadow">🖨️ Print (A5 1/Page)</button>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button id="btn-dl-all-pdf" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs shadow">📄 Download All QR PDF (A5)</button>
+              <button id="btn-print-all-qrs" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-brand-terracotta text-white font-bold text-xs shadow">🖨️ Print (A5)</button>
             </div>
           </div>
         </div>
 
-        <div id="qr-print-sheet" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+        <div id="qr-print-sheet" class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full overflow-x-hidden"></div>
       </section>
 
       <!-- TAB 4B: PROMOTE MY RESTAURANT — POSTER GENERATOR -->
@@ -578,52 +582,62 @@
       </section>
 
       <!-- TAB 7: RESTAURANT, HOMEPAGE THEME & TAKEAWAY SETTINGS -->
-      <section id="panel-settings" class="mgr-panel hidden space-y-6 no-print">
+      <section id="panel-settings" class="mgr-panel hidden space-y-6 no-print w-full overflow-x-hidden">
+        <!-- SUBSCRIPTION SHORTCUT CARD -->
+        <div class="bg-card border border-warm rounded-3xl p-4 max-w-5xl w-full flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="min-w-0">
+            <h3 class="font-serif-display text-lg font-bold">💎 Settings &gt; Subscription &amp; Billing</h3>
+            <p id="settings-sub-summary" class="text-xs text-muted-warm mt-0.5">Manage your plan, renew via Cashfree/PayU/Direct UPI, or submit UTR proof.</p>
+          </div>
+          <button id="btn-settings-goto-sub" type="button" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white font-extrabold text-xs shadow">Pay Now / Manage Subscription →</button>
+        </div>
+
         <!-- HOMEPAGE THEME SECTION -->
-        <div class="bg-card border border-warm rounded-3xl p-5 max-w-5xl space-y-4 shadow-sm">
+        <div class="bg-card border border-warm rounded-3xl p-3 sm:p-5 max-w-5xl w-full space-y-4 shadow-sm overflow-x-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-serif-display text-xl font-bold">🎨 Settings &gt; Homepage Theme (Customer Menu Design)</h3>
-              <p class="text-xs text-muted-warm mt-0.5">Preview all 10 layouts, choose a color theme (6 presets), upload a Hero Banner photo, and publish live to your Customer QR Menu.</p>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-serif-display text-lg sm:text-xl font-bold break-words">🎨 Settings &gt; Homepage Theme</h3>
+              <p class="text-xs text-muted-warm mt-0.5">Preview all 10 layouts, choose a color theme (6 presets), upload a Hero Banner photo, and publish live.</p>
             </div>
-            <button id="btn-save-hp-theme" type="button" class="px-5 py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">Save Homepage Theme</button>
+            <button id="btn-save-hp-theme" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">Save Homepage Theme</button>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 pt-1 w-full">
             <!-- 6-Color Theme Picker -->
-            <div class="bg-muted-warm border border-warm rounded-2xl p-3.5 space-y-2">
+            <div class="bg-muted-warm border border-warm rounded-2xl p-3 space-y-2 w-full overflow-x-hidden">
               <label class="text-xs font-bold uppercase text-muted-warm block">Color Theme Picker (6 Presets)</label>
               <div id="hp-color-picker" class="flex flex-wrap gap-2"></div>
             </div>
 
-            <!-- Banner Photo Upload -->
-            <div class="bg-muted-warm border border-warm rounded-2xl p-3.5 space-y-2">
+            <!-- Banner Photo Upload (Vertical Stack on Mobile) -->
+            <div class="bg-muted-warm border border-warm rounded-2xl p-3 space-y-2 w-full overflow-x-hidden">
               <label class="text-xs font-bold uppercase text-muted-warm block">Hero Banner Photo Upload</label>
-              <div class="flex items-center gap-3">
-                <img id="hp-banner-preview" src="" alt="Banner Preview" class="w-24 h-14 rounded-xl object-cover border border-warm bg-card shrink-0" />
-                <div class="flex-1 min-w-0 space-y-1.5">
-                  <input id="hp-banner-file" type="file" accept="image/*" class="w-full text-xs" />
-                  <div class="flex items-center gap-2">
-                    <input id="hp-banner-url" type="url" placeholder="Or paste banner photo URL..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-warm bg-card text-xs" />
-                    <button id="hp-banner-clear" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold">Reset</button>
-                  </div>
+              <div class="flex flex-col gap-2.5 w-full">
+                <img id="hp-banner-preview" src="" alt="Banner Preview" class="w-full h-[90px] rounded-xl object-cover border border-warm bg-card" />
+                <label for="hp-banner-file" class="w-full py-2.5 px-3 rounded-xl bg-brand-green text-white text-xs font-extrabold text-center cursor-pointer shadow-sm block">
+                  📁 Choose File (Upload Banner Image)
+                  <input id="hp-banner-file" type="file" accept="image/*" class="sr-only" />
+                </label>
+                <div class="flex flex-col sm:flex-row gap-2 w-full">
+                  <input id="hp-banner-url" type="url" placeholder="Or paste banner photo URL..." class="w-full sm:flex-1 px-3 py-2 rounded-xl border border-warm bg-card text-xs" />
+                  <button id="hp-banner-clear" type="button" class="w-full sm:w-auto px-3 py-2 rounded-xl bg-red-100 text-red-700 text-xs font-bold shrink-0">Reset</button>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- 10 Homepage Templates Preview Grid -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
+          <div class="w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span class="text-xs font-bold uppercase text-muted-warm">Select 1 of 10 Homepage Templates</span>
               <span id="hp-selected-badge" class="text-xs font-extrabold text-brand-green">Classic List</span>
             </div>
-            <div id="hp-template-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+            <div id="hp-template-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 w-full"></div>
           </div>
         </div>
 
-        <form id="rest-settings-form" class="bg-card border border-warm rounded-2xl p-5 max-w-3xl space-y-4">
-          <h3 class="font-serif-display text-xl font-bold">Restaurant, Hours & Takeaway Settings</h3>
+        <form id="rest-settings-form" class="bg-card border border-warm rounded-2xl p-3 sm:p-5 max-w-3xl w-full space-y-4 overflow-x-hidden">
+          <h3 class="font-serif-display text-xl font-bold">Restaurant, Hours &amp; Takeaway Settings</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="text-xs font-bold">Restaurant Name</label><input id="rs-name" type="text" required class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div><label class="text-xs font-bold">Phone</label><input id="rs-phone" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
@@ -642,7 +656,13 @@
             <div class="sm:col-span-2"><label class="text-xs font-bold">Address</label><input id="rs-addr" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div><label class="text-xs font-bold">WiFi Password</label><input id="rs-wifi" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
             <div><label class="text-xs font-bold">Google Review URL</label><input id="rs-review" type="url" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream text-sm" /></div>
-            <div><label class="text-xs font-bold">Upload New Logo</label><input id="rs-logo-file" type="file" accept="image/*" class="w-full mt-1 text-xs" /></div>
+            <div>
+              <label class="text-xs font-bold block">Upload New Logo</label>
+              <label for="rs-logo-file" class="mt-1 w-full py-2.5 px-3 rounded-xl border border-warm bg-muted-warm text-xs font-bold text-center cursor-pointer block">
+                📁 Choose Logo File
+                <input id="rs-logo-file" type="file" accept="image/*" class="sr-only" />
+              </label>
+            </div>
             <div><label class="text-xs font-bold">Theme Color (Hex)</label><input id="rs-color" type="color" value="#0F3D2E" class="w-20 h-10 mt-1 rounded" /></div>
           </div>
 
@@ -719,25 +739,30 @@
         <div id="staff-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </section>
 
+      <!-- TAB 9: SUBSCRIPTION / RENEW / MULTI-METHOD PAY NOW -->
+      <section id="panel-subscription" class="mgr-panel hidden space-y-5 no-print w-full overflow-x-hidden">
+        <div id="mgr-sub-portal-mount" class="w-full"></div>
+      </section>
+
     </main>
   </div>
 
   <!-- Manager Order Detail + UPI QR + Invoice Reprint Modal -->
-  <div id="mgr-order-detail-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 no-print">
-    <div class="bg-card border border-warm rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="p-4 border-b border-warm flex items-center justify-between">
-        <div>
-          <h3 id="mod-title" class="font-serif-display text-lg font-bold">Order Invoice &amp; UPI QR</h3>
-          <p id="mod-subtitle" class="text-xs text-muted-warm"></p>
+  <div id="mgr-order-detail-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center pt-16 sm:p-4 px-3 pb-3 no-print">
+    <div class="bg-card border border-warm rounded-t-[20px] sm:rounded-[20px] w-full max-w-[420px] sm:max-w-lg max-h-[85vh] flex flex-col overflow-hidden pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+      <div class="p-4 border-b border-warm flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <h3 id="mod-title" class="font-serif-display text-lg font-bold break-words">Order Invoice &amp; UPI QR</h3>
+          <p id="mod-subtitle" class="text-xs text-muted-warm break-words"></p>
         </div>
-        <button id="mod-close" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
+        <button id="mod-close" type="button" class="btn-compact w-9 h-9 rounded-full bg-muted-warm font-bold shrink-0">✕</button>
       </div>
       <div id="mod-body" class="p-4 overflow-y-auto flex-1"></div>
-      <div class="p-4 border-t border-warm grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <button id="mod-dl-pdf" type="button" class="py-2.5 px-2 rounded-xl bg-gray-900 text-white text-xs font-bold">📄 Bill PDF</button>
-        <button id="mod-print-80" type="button" class="py-2.5 px-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">🖨️ 80mm</button>
-        <button id="mod-print-58" type="button" class="py-2.5 px-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🖨️ 58mm</button>
-        <button id="mod-confirm-pay" type="button" class="py-2.5 px-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">✓ Mark Paid</button>
+      <div class="p-4 border-t border-warm grid grid-cols-2 gap-[10px]">
+        <button id="mod-dl-pdf" type="button" class="h-[48px] px-2 rounded-xl bg-gray-900 text-white text-[14px] font-bold">📄 Bill PDF</button>
+        <button id="mod-print-80" type="button" class="h-[48px] px-2 rounded-xl bg-indigo-700 text-white text-[14px] font-bold">🖨️ 80mm</button>
+        <button id="mod-print-58" type="button" class="h-[48px] px-2 rounded-xl bg-indigo-600 text-white text-[14px] font-bold">🖨️ 58mm</button>
+        <button id="mod-confirm-pay" type="button" class="h-[48px] px-2 rounded-xl bg-emerald-600 text-white text-[14px] font-bold">✓ Mark Paid</button>
       </div>
     </div>
   </div>
@@ -754,7 +779,7 @@
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, getDaysUntilExpiry, handleLogout, formatINR, showToast,
-      getSparkLimitWarningHtml, mountBranchSelector
+      getSparkLimitWarningHtml, mountBranchSelector, mountTenantSubscriptionPortal, handleSubscriptionPgReturn
     } from '/app.js';
     import {
       QR_TEMPLATES, POSTER_TEMPLATES, DEFAULT_FOOD_PHOTOS, getTemplateById,
@@ -799,7 +824,14 @@
     const state = {
       user: null,
       restaurant: {},
-      saasPayments: { razorpayKeyId: '', upiId: 'superadmin@okicici', merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001' },
+      saasPayments: {
+        upiId: '9392525194@okhdfcbank', upiQrUrl: '', bankName: '', accountNo: '', ifsc: '',
+        merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001',
+        cashfreeEnabled: false, payuEnabled: false
+      },
+      subscriptionPayments: [],
+      pgReturnResult: null,
+      pgReturnChecked: false,
       branches: [],
       branchUnsubs: [],
       categories: [],
@@ -860,6 +892,7 @@
       if (tabName === 'tables') renderTablesQr();
       if (tabName === 'promote') { syncPosterFormDefaults(); generatePosterPreview(); }
       if (tabName === 'coupons') { populateCouponScopePickers(); renderCoupons(); }
+      if (tabName === 'subscription') renderMgrSubscription();
     }
     document.querySelectorAll('#mgr-tabs button').forEach(btn => {
       btn.onclick = () => switchMgrTab(btn.dataset.tab);
@@ -868,6 +901,49 @@
       switchMgrTab('settings');
       document.getElementById('hs-hh-start')?.focus();
     };
+    document.getElementById('btn-settings-goto-sub').onclick = () => {
+      switchMgrTab('subscription');
+    };
+    document.getElementById('btn-sub-pay-now').onclick = () => {
+      switchMgrTab('subscription');
+    };
+
+    function formatMgrDisplayDate(dateStr) {
+      if (!dateStr || String(dateStr).toLowerCase() === 'never') return dateStr || 'N/A';
+      const dt = new Date(`${dateStr}T00:00:00`);
+      if (Number.isNaN(dt.getTime())) return dateStr;
+      return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function renderMgrSubscription() {
+      const mount = document.getElementById('mgr-sub-portal-mount');
+      if (!mount || !state.restaurant?.id) return;
+      const pendingPg = state.pgReturnResult;
+      state.pgReturnResult = null;
+      mountTenantSubscriptionPortal(mount, {
+        restaurant: state.restaurant,
+        saasPayments: state.saasPayments,
+        paymentsHistory: state.subscriptionPayments,
+        isExpiredGate: false,
+        initialPgResult: pendingPg
+      });
+    }
+
+    async function maybeHandlePgReturn() {
+      if (state.pgReturnChecked || !state.restaurant?.id) return;
+      state.pgReturnChecked = true;
+      const res = await handleSubscriptionPgReturn({
+        restaurant: state.restaurant,
+        saasPayments: state.saasPayments,
+        paymentsHistory: state.subscriptionPayments
+      });
+      if (res) {
+        state.pgReturnResult = res;
+        switchMgrTab('subscription');
+        showToast(res.ok ? res.message : res.reason, res.ok ? 'success' : 'error');
+        updateSubscriptionBanners();
+      }
+    }
 
     function refreshBranchHeaderAndSelect() {
       mountBranchSelector({
@@ -898,45 +974,50 @@
         document.getElementById('impersonate-banner').classList.add('hidden');
       }
 
+      const settingsSumEl = document.getElementById('settings-sub-summary');
+      if (settingsSumEl) {
+        settingsSumEl.textContent = `Current Plan: ${r.plan || 'Trial'} • Expiry: ${formatMgrDisplayDate(r.expiryDate)} • Status: ${(r.status || 'active').toUpperCase()}`;
+      }
+
       // Hard Subscription Block for non-superAdmin
       const subChk = isSubscriptionBlocked(r);
       if (subChk.blocked && !superMode) {
         document.getElementById('mgr-app').classList.add('hidden');
         const blk = document.getElementById('sub-blocked-gate');
         blk.classList.remove('hidden');
-        renderSubscriptionBlocked(blk, r, { isCustomer: false, onLogout: () => handleLogout() });
+        const pendingPg = state.pgReturnResult;
+        state.pgReturnResult = null;
+        renderSubscriptionBlocked(blk, r, {
+          isCustomer: false,
+          onLogout: () => handleLogout(),
+          saasPayments: state.saasPayments,
+          paymentsHistory: state.subscriptionPayments,
+          initialPgResult: pendingPg
+        });
         return;
       } else {
         document.getElementById('sub-blocked-gate').classList.add('hidden');
         document.getElementById('mgr-app').classList.remove('hidden');
       }
 
-      // 3-Day Expiry Warning Banner
+      // Urgent Red Expiry Warning Banner (when expiring in <= 3 days for non-Demo)
       const daysLeft = getDaysUntilExpiry(r.expiryDate);
       const expBanner = document.getElementById('sub-expiry-banner');
-      if (daysLeft <= 3 && !subChk.blocked) {
+      if (!isDemoRestaurant(r) && daysLeft <= 3 && !subChk.blocked) {
         expBanner.classList.remove('hidden');
+        const expText = formatMgrDisplayDate(r.expiryDate);
         document.getElementById('sub-expiry-msg').textContent = daysLeft <= 0
-          ? '⚠️ Subscription ends today - Pay Now'
-          : `⚠️ Subscription ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'} - Pay Now`;
+          ? `⚠️ Your plan ends today (${expText}) - Pay ₹499 to continue`
+          : `⚠️ Your plan expires on ${expText} - Pay ₹499 to continue`;
 
         const pg = state.saasPayments || {};
-        const upiId = pg.upiId || 'superadmin@okicici';
-        document.getElementById('sub-upi-manual').textContent = `Pay via UPI to Super Admin: ${upiId} • After payment, inform Super Admin`;
-
-        const rzpBtn = document.getElementById('btn-sub-pay-rzp');
-        if (pg.razorpayKeyId && String(pg.razorpayKeyId).trim()) {
-          rzpBtn.classList.remove('hidden');
-          rzpBtn.textContent = `💳 Pay Now (${formatINR(r.pricePerMonth || 1499)})`;
-          rzpBtn.onclick = () => paySubscriptionViaRazorpay(r, pg);
-        } else {
-          rzpBtn.classList.add('hidden');
-        }
+        const upiId = pg.upiId || '9392525194@okhdfcbank';
+        document.getElementById('sub-upi-manual').textContent = `Pay online via Cashfree / PayU or Direct UPI (${upiId})`;
 
         const waBtn = document.getElementById('btn-sub-wa-inform');
         if (pg.whatsapp) {
           const cleanWa = String(pg.whatsapp).replace(/\D/g, '');
-          const msg = `Hi Super Admin, I just paid ${formatINR(r.pricePerMonth || 1499)} via UPI (${upiId}) to renew ${r.name} (${r.id}). Please confirm renewal.`;
+          const msg = `Hi Super Admin, I need help renewing ${r.name} (${r.id}).`;
           waBtn.href = `https://wa.me/${cleanWa.startsWith('91') ? cleanWa : '91' + cleanWa}?text=${encodeURIComponent(msg)}`;
           waBtn.classList.remove('hidden');
         } else {
@@ -945,43 +1026,6 @@
       } else {
         expBanner.classList.add('hidden');
       }
-    }
-
-    function paySubscriptionViaRazorpay(r, pg) {
-      if (!window.Razorpay) return showToast('Razorpay SDK offline — use Manual UPI above', 'error');
-      const amt = Number(r.pricePerMonth) || 1499;
-      const bType = r.billingType === 'yearly' ? 'yearly' : 'monthly';
-      const extendDays = bType === 'yearly' ? 365 : 30;
-      const rzp = new window.Razorpay({
-        key: pg.razorpayKeyId,
-        amount: amt * 100,
-        currency: 'INR',
-        name: pg.merchantName || 'Annapurna SaaS Billing',
-        description: `${extendDays}-Day Renewal — ${r.name} (${r.plan || 'Standard'})`,
-        prefill: { name: r.ownerName || '', email: r.email || '', contact: r.phone || '' },
-        handler: async () => {
-          const today = getTodayYYYYMMDD();
-          const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
-          const newExp = addDaysYYYYMMDD(base, extendDays);
-          await addDocument('subscriptionPayments', {
-            restaurantId: r.id,
-            restaurantName: r.name,
-            planId: r.planId || '',
-            planName: r.plan || 'Standard',
-            billingType: bType,
-            date: today,
-            amount: amt,
-            method: 'Razorpay',
-            status: 'paid',
-            extendDays,
-            note: `Self-service Razorpay (${bType}) renewal`,
-            createdAt: Date.now()
-          });
-          await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active', isActive: true });
-          showToast(`Subscription renewed until ${newExp}!`, 'success');
-        }
-      });
-      rzp.open();
     }
 
     function subscribeBranchData(branchId) {
@@ -1037,6 +1081,7 @@
         if (pg) {
           state.saasPayments = pg;
           updateSubscriptionBanners();
+          renderMgrSubscription();
           syncPosterFormDefaults(false);
           renderDemoBanner(state.restaurant?.id ? state.restaurant : restId, { isSuperAdmin: superMode, superAdminPhone: pg.whatsapp });
         }
@@ -1059,12 +1104,19 @@
           renderReservations();
           refreshBranchHeaderAndSelect();
           updateSubscriptionBanners();
+          renderMgrSubscription();
+          maybeHandlePgReturn();
           renderTablesQr();
           syncPosterFormDefaults(false);
           initPwaFeatures({ restaurant: d, mode: 'manager', showSplash: false });
           syncMgrInstallBtn();
         }
       });
+      subscribeCollection('subscriptionPayments', (l) => {
+        state.subscriptionPayments = l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderMgrSubscription();
+        updateSubscriptionBanners();
+      }, restId);
       subscribeDoc('settings', `payments_${restId}`, (d) => {
         if (d) { state.paymentSettings = d; fillPaymentForm(); renderTablesQr(); }
       });
@@ -1076,6 +1128,10 @@
       subscribeCollection('users', (l) => { state.users = l; renderStaff(); }, restId);
       subscribeBranchData(getActiveBranchId());
       resetCouponForm();
+      const tabParam = new URLSearchParams(location.search).get('tab');
+      if (tabParam && document.getElementById(`panel-${tabParam}`)) {
+        switchMgrTab(tabParam);
+      }
     }
 
     // REPORTS & COMBINED HOME

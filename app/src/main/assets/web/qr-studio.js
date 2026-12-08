@@ -318,11 +318,11 @@ export function renderTemplateGalleryHtml({ selectedTemplateId, accentColor }) {
       : tpl.isDark ? `box-shadow: 0 0 12px ${border}44;` : '';
     return `
       <button type="button" data-tpl-pick="${tpl.id}"
-        class="text-left rounded-2xl p-2.5 border-2 transition relative overflow-hidden flex flex-col justify-between gap-2 ${active ? 'ring-4 ring-offset-1 ring-amber-400 scale-[1.02]' : 'opacity-90 hover:opacity-100'}"
+        class="w-full text-left rounded-2xl p-2.5 border-2 transition relative overflow-hidden flex flex-col justify-between gap-2 ${active ? 'ring-4 ring-offset-1 ring-amber-400 sm:scale-[1.02]' : 'opacity-90 hover:opacity-100'}"
         style="background:${tpl.bg}; border-color:${border}; color:${tpl.textColor}; font-family:${tpl.fontCss}; ${shadow}">
-        <div class="rounded-xl px-2 py-1.5 text-white text-[10px] font-extrabold truncate flex items-center justify-between" style="background:${hdr};">
-          <span class="truncate">${escHtml(tpl.name)}</span>
-          ${active ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-white text-black text-[9px]">✓</span>' : ''}
+        <div class="w-full rounded-xl px-2 py-1.5 text-white text-[11px] font-extrabold flex items-center justify-between gap-1" style="background:${hdr};">
+          <span class="leading-tight break-words flex-1 min-w-0">${esc(tpl.name)}</span>
+          ${active ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-white text-black text-[9px] shrink-0">✓</span>' : ''}
         </div>
         <div class="flex items-center justify-center py-1.5">
           <div class="w-11 h-11 rounded-lg bg-white p-1 border-2 flex items-center justify-center" style="border-color:${accentColor};">
@@ -333,8 +333,8 @@ export function renderTemplateGalleryHtml({ selectedTemplateId, accentColor }) {
             </div>
           </div>
         </div>
-        <div class="text-center text-[10px] font-extrabold uppercase tracking-wide truncate" style="color:${tpl.isDark ? border : accentColor};">
-          ${escHtml(tpl.tag)}
+        <div class="text-center text-[10px] font-extrabold uppercase tracking-wide leading-tight break-words" style="color:${tpl.isDark ? border : accentColor};">
+          ${esc(tpl.tag)}
         </div>
       </button>
     `;
@@ -359,63 +359,84 @@ export function renderQrCardsHtml({ cards, templateId, accentColor, restaurant, 
     ? `background: linear-gradient(160deg, ${tpl.bgGrad[0]}, ${tpl.bgGrad[1]});`
     : `background: ${tpl.bg};`;
 
-  return cards.map(c => `
-    <article class="qr-card-print-item rounded-3xl overflow-hidden shadow-md border-4 flex flex-col justify-between"
+  return cards.map(c => {
+    const isPaymentCard = c.kind === 'payment';
+    const headerPillText = isPaymentCard ? 'COUNTER UPI PAY' : (c.subtitle || '');
+    const stepsHtml = (c.steps || []).map((st, idx) => {
+      const mobileShort = c.kind === 'takeaway'
+        ? ['1. Scan', '2. Add', '3. Pay'][idx] || st
+        : isPaymentCard
+          ? ['1. Scan', '2. Enter ₹', '3. Pay'][idx] || st
+          : ['1. Scan', '2. Add', '3. Pay'][idx] || st;
+      return `
+        <div class="flex-1 min-w-0 py-[8px] px-[4px] rounded-xl border text-[11px] font-extrabold text-center whitespace-normal leading-tight flex items-center justify-center"
+          style="background:${tpl.isDark ? 'rgba(255,255,255,0.08)' : `${accentColor}14`}; border-color:${tpl.isDark ? `${borderCol}88` : `${accentColor}44`}; color:${tpl.isDark ? '#FFFFFF' : accentColor};">
+          <span class="sm:hidden">${esc(mobileShort)}</span>
+          <span class="hidden sm:inline">${esc(st)}</span>
+        </div>
+      `;
+    }).join('');
+
+    return `
+    <article class="qr-card-print-item w-full max-w-[420px] mx-auto rounded-3xl overflow-hidden shadow-md border-4 flex flex-col justify-between box-border"
       style="${cardBgStyle} border-color:${escHtml(borderCol)}; color:${escHtml(tpl.textColor)}; font-family:${tpl.fontCss}; ${extraShadow}">
       <div>
-        <!-- Top: Restaurant Logo + Name + City -->
-        <div class="px-5 py-4 text-white flex items-center gap-3.5" style="background:${escHtml(headerBg)};">
+        <!-- Top: Restaurant Logo (56x56) + Wrapped Name Column + Safe Pill -->
+        <div class="px-4 py-3.5 text-white flex items-center gap-3 overflow-x-hidden" style="background:${escHtml(headerBg)};">
           ${logo
-            ? `<img src="${escHtml(logo)}" alt="${escHtml(restName)}" class="w-14 h-14 rounded-2xl object-cover bg-white p-0.5 shrink-0 border border-white/30" />`
-            : `<div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-xl font-extrabold shrink-0 border border-white/30">${escHtml(initials)}</div>`}
-          <div class="min-w-0 flex-1">
-            <div class="text-xl font-extrabold leading-tight truncate">${escHtml(restName)}</div>
-            <div class="text-xs font-semibold opacity-90 mt-0.5">📍 ${escHtml(city)}</div>
+            ? `<img src="${escHtml(logo)}" alt="${escHtml(restName)}" class="w-[56px] h-[56px] rounded-2xl object-cover bg-white p-0.5 shrink-0 border border-white/30" />`
+            : `<div class="w-[56px] h-[56px] rounded-2xl bg-white/20 flex items-center justify-center text-xl font-extrabold shrink-0 border border-white/30">${escHtml(initials)}</div>`}
+          <div class="min-w-0 flex-1" style="word-break: break-word;">
+            <div class="text-[20px] font-extrabold leading-tight line-clamp-2 break-words">${escHtml(restName)}</div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              <span class="text-xs font-semibold opacity-90 truncate">📍 ${escHtml(city)}</span>
+              ${headerPillText ? `<span class="inline-block px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase max-w-[150px] truncate">${escHtml(headerPillText)}</span>` : ''}
+            </div>
           </div>
-          <span class="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-extrabold uppercase shrink-0">${escHtml(c.subtitle)}</span>
         </div>
         ${getTemplateDecorationHtml(tpl, accentColor, heroPhoto)}
       </div>
 
-      <!-- Middle: Large 300x300 QR Code -->
-      <div class="px-5 pt-4 pb-4 text-center space-y-3">
-        <div class="inline-block p-3.5 rounded-3xl bg-white border-4 shadow-sm" style="border-color:${escHtml(accentColor)};">
-          <div id="qr-box-${c.cardId}" class="flex items-center justify-center" style="width: 300px; height: 300px; max-width: 100%; margin: 0 auto;"></div>
+      <!-- Middle: Responsive QR Code (max 320px aspect-square) -->
+      <div class="px-4 pt-4 pb-4 text-center space-y-3 overflow-x-hidden">
+        <div class="w-full max-w-[320px] aspect-square mx-auto p-[12px] rounded-[16px] bg-white border-4 shadow-sm flex items-center justify-center" style="border-color:${escHtml(accentColor)};">
+          <div id="qr-box-${c.cardId}" class="w-full h-full flex items-center justify-center"></div>
         </div>
 
-        <!-- Below QR: TABLE - {tableNo} in large bold 48px -->
-        <div class="font-black tracking-tight leading-none uppercase pt-1" style="font-size: 48px; color: ${escHtml(headlineColor)};">
+        <!-- Below QR: TABLE - {tableNo} / TAKEAWAY / COUNTER PAY -->
+        <div class="font-black tracking-tight leading-none uppercase pt-1 break-words" style="font-size: clamp(28px, 8.5vw, 44px); color: ${escHtml(headlineColor)};">
           ${escHtml(c.headline)}
         </div>
 
-        <!-- Below: SCAN & ORDER + 3 steps -->
-        <div class="pt-1 space-y-2">
+        <!-- Below: SCAN & ORDER + 3 single-row steps -->
+        <div class="pt-1 space-y-2 w-full">
           <div class="text-sm font-black tracking-widest uppercase">${escHtml(c.ctaTitle)}</div>
-          <div class="grid grid-cols-3 gap-2 max-w-sm mx-auto text-xs font-extrabold">
-            ${c.steps.map(st => `
-              <div class="py-2 px-2 rounded-xl border"
-                style="background:${tpl.isDark ? 'rgba(255,255,255,0.08)' : `${accentColor}14`}; border-color:${tpl.isDark ? `${borderCol}88` : `${accentColor}44`}; color:${tpl.isDark ? '#FFFFFF' : accentColor};">
-                ${escHtml(st)}
-              </div>
-            `).join('')}
+          <div class="flex items-stretch gap-1.5 w-full max-w-sm mx-auto">
+            ${stepsHtml}
           </div>
         </div>
 
         <!-- Telugu Translation -->
-        <div class="text-base font-extrabold pt-1">${escHtml(c.telugu)}</div>
+        <div class="text-sm sm:text-base font-extrabold pt-1 break-words">${escHtml(c.telugu)}</div>
 
-        <!-- QR URL preview -->
-        <div class="text-[10px] font-mono opacity-70 truncate max-w-xs mx-auto">${escHtml(c.url)}</div>
+        ${isPaymentCard && c.subtitle ? `
+          <div class="mx-auto max-w-xs px-3 py-2 rounded-xl border text-center break-all" style="border-color:${escHtml(borderCol)}55; background:${tpl.isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF'};">
+            <div class="text-[10px] font-extrabold uppercase tracking-wide" style="color:${escHtml(headlineColor)};">💳 Pay via GPay / PhonePe / Paytm</div>
+            <div class="text-xs font-mono font-bold mt-0.5 leading-snug break-all">${escHtml(c.subtitle)}</div>
+          </div>
+        ` : `
+          <div class="text-[10px] font-mono opacity-70 truncate max-w-xs mx-auto">${escHtml(c.url)}</div>
+        `}
 
         ${(upiSpec?.showOnTableCard && upiSpec?.upiId && (c.kind === 'table' || c.kind === 'takeaway')) ? `
           <div class="mt-2 pt-2.5 border-t border-dashed flex items-center justify-center gap-3 text-left max-w-xs mx-auto" style="border-color:${escHtml(borderCol)}55;">
             <div class="bg-white p-1 rounded-xl border-2 shrink-0" style="border-color:${escHtml(accentColor)};">
               <div id="qr-upi-box-${c.cardId}" style="width:68px;height:68px;"></div>
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <div class="text-[11px] font-black uppercase tracking-wide" style="color:${escHtml(headlineColor)};">💳 Scan To Pay</div>
-              <div class="text-[11px] font-mono font-bold truncate">${escHtml(upiSpec.upiId)}</div>
-              <div class="text-[10px] opacity-80 truncate">${escHtml(upiSpec.upiName || restName)} • UPI</div>
+              <div class="text-[11px] font-mono font-bold break-all leading-tight">${escHtml(upiSpec.upiId)}</div>
+              <div class="text-[10px] opacity-80 break-words leading-tight">${escHtml(upiSpec.upiName || restName)} • UPI</div>
             </div>
           </div>
         ` : ''}
@@ -423,7 +444,7 @@ export function renderQrCardsHtml({ cards, templateId, accentColor, restaurant, 
 
       <!-- Action Buttons (screen only) + Footer -->
       <div>
-        <div class="px-5 pb-3 flex flex-wrap gap-2 justify-center no-print">
+        <div class="px-4 pb-3 flex flex-wrap gap-2 justify-center no-print">
           <button type="button" data-dl-card-png="${c.cardId}" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold shadow" style="background:${escHtml(accentColor)};">⬇️ Download Single QR (PNG)</button>
           ${c.deletable ? `<button type="button" data-del-tb="${c.tableId}" class="px-3 py-2 rounded-xl bg-red-100 text-red-700 text-xs font-bold">Delete</button>` : ''}
         </div>
@@ -433,7 +454,8 @@ export function renderQrCardsHtml({ cards, templateId, accentColor, restaurant, 
         </div>
       </div>
     </article>
-  `).join('');
+  `;
+  }).join('');
 }
 
 export async function renderQrCardToCanvas({ cardSpec, templateId, accentColor, restaurant, city, menuItems, upiSpec = null, getQrCanvas }) {

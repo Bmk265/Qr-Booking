@@ -217,40 +217,175 @@ export function validateAndCalculateCoupon({
   };
 }
 
+export function roundMoney2(n) {
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+export function resolveTaxConfig(restaurant = {}, paymentSettings = {}) {
+  const r = restaurant || {};
+  const p = paymentSettings || {};
+  const gstin = String(r.gstin || '').trim().toUpperCase();
+  const fssai = String(r.fssai || '').trim();
+  const fssaiExpiry = String(r.fssaiExpiry || '').trim();
+  const pan = String(r.pan || '').trim().toUpperCase();
+  const gstType = ['registered', 'composition', 'unregistered'].includes(r.gstType)
+    ? r.gstType
+    : 'registered';
+  const taxCalculation = r.taxCalculation === 'exclusive' ? 'exclusive' : 'inclusive';
+  const legacyPct = Number(p.gstPercent ?? 5);
+  const defaultHalf = Number.isFinite(legacyPct) ? roundMoney2(legacyPct / 2) : 2.5;
+  const cgstPercent = (r.cgstPercent !== undefined && r.cgstPercent !== '' && r.cgstPercent !== null)
+    ? Math.max(0, Number(r.cgstPercent) || 0)
+    : defaultHalf;
+  const sgstPercent = (r.sgstPercent !== undefined && r.sgstPercent !== '' && r.sgstPercent !== null)
+    ? Math.max(0, Number(r.sgstPercent) || 0)
+    : defaultHalf;
+  const igstPercent = (r.igstPercent !== undefined && r.igstPercent !== '' && r.igstPercent !== null)
+    ? Math.max(0, Number(r.igstPercent) || 0)
+    : 5;
+  const serviceChargePercent = Math.max(0, Number(r.serviceChargePercent ?? 0) || 0);
+  const packingCharge = Math.max(0, Number(r.packingCharge ?? 0) || 0);
+  const showTaxOnBill = r.showTaxOnBill !== false;
+  const billFooterMessage = String(r.billFooterMessage || 'Thank you, Visit Again').trim();
+  return {
+    gstin,
+    fssai,
+    fssaiExpiry,
+    pan,
+    gstType,
+    taxCalculation,
+    cgstPercent,
+    sgstPercent,
+    igstPercent,
+    serviceChargePercent,
+    packingCharge,
+    showTaxOnBill,
+    billFooterMessage
+  };
+}
+
 export function calculateOrderTotals({
   items = [],
   orderType = 'dine_in',
-  gstPct = 5,
-  packingChargeCfg = 20,
+  isOutOfState = false,
+  gstPct = null,
+  restaurant = null,
+  paymentSettings = null,
+  packingChargeCfg = null,
   couponResult = null,
   hoursSettings = null,
+  manualDiscount = null,
   nowDate = new Date()
 } = {}) {
-  const subtotal = Math.round((items || []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0));
-  const rawCouponDisc = couponResult?.valid ? Math.max(0, Math.round(Number(couponResult.discountAmount) || 0)) : 0;
-  const couponDiscount = Math.min(subtotal, rawCouponDisc);
+  const cfg = resolveTaxConfig(restaurant || {}, paymentSettings || {});
+  const itemsSubtotal = roundMoney2((items || []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0));
 
-  const hh = getHappyHourDiscount(subtotal, hoursSettings, nowDate);
-  const happyHourDiscount = Math.min(Math.max(0, subtotal - couponDiscount), hh.amount);
-  const totalDiscount = Math.min(subtotal, couponDiscount + happyHourDiscount);
+  let couponDiscount = 0;
+  let happyHourDiscount = 0;
+  let hh = { active: false, pct: 0, amount: 0 };
+  let totalDiscount = 0;
 
-  // Bill calculation: Subtotal - Coupon/Auto Discount + GST = Total (+ Packing)
-  const netAfterDiscount = Math.max(0, subtotal - totalDiscount);
-  const gstAmount = Math.round(netAfterDiscount * ((Number(gstPct) || 0) / 100));
-  const packingCharge = (orderType === 'takeaway' && subtotal > 0) ? Math.max(0, Number(packingChargeCfg) || 0) : 0;
-  const total = Math.max(0, netAfterDiscount + gstAmount + packingCharge);
+  if (manualDiscount !== null && manualDiscount !== undefined) {
+    totalDiscount = Math.min(itemsSubtotal, Math.max(0, roundMoney2(manualDiscount)));
+  } else {
+    const rawCouponDisc = couponResult?.valid ? Math.max(0, roundMoney2(couponResult.discountAmount)) : 0;
+    couponDiscount = Math.min(itemsSubtotal, rawCouponDisc);
+    hh = getHappyHourDiscount(itemsSubtotal, hoursSettings, nowDate);
+    happyHourDiscount = Math.min(Math.max(0, roundMoney2(itemsSubtotal - couponDiscount)), hh.amount);
+    totalDiscount = Math.min(itemsSubtotal, roundMoney2(couponDiscount + happyHourDiscount));
+  }
+
+  const afterDiscount = Math.max(0, roundMoney2(itemsSubtotal - totalDiscount));
+  const useIgst = (orderType === 'takeaway') && !!isOutOfState;
+  const packRate = packingChargeCfg !== null && packingChargeCfg !== undefined
+    ? Number(packingChargeCfg)
+    : cfg.packingCharge;
+  const packingCharge = (orderType === 'takeaway' && itemsSubtotal > 0) ? Math.max(0, roundMoney2(packRate)) : 0;
+  const serviceChargePercent = cfg.serviceChargePercent;
+
+  // Allow explicit gstPct override only if restaurant tax fields aren't explicitly set
+  const hasExplicitRestRates = restaurant && (
+    restaurant.cgstPercent !== undefined ||
+    restaurant.sgstPercent !== undefined ||
+    restaurant.igstPercent !== undefined ||
+    restaurant.gstType !== undefined
+  );
+  const fallbackHalf = (gstPct !== null && gstPct !== undefined) ? roundMoney2(Number(gstPct) / 2) : cfg.cgstPercent;
+  const baseCgstPct = hasExplicitRestRates ? cfg.cgstPercent : fallbackHalf;
+  const baseSgstPct = hasExplicitRestRates ? cfg.sgstPercent : fallbackHalf;
+  const baseIgstPct = cfg.igstPercent;
+
+  let taxableSubtotal = afterDiscount;
+  let cgstPercent = 0;
+  let sgstPercent = 0;
+  let igstPercent = 0;
+  let cgstAmount = 0;
+  let sgstAmount = 0;
+  let igstAmount = 0;
+  let gstAmount = 0;
+  let effectiveGstPct = 0;
+  let serviceChargeAmount = roundMoney2(afterDiscount * (serviceChargePercent / 100));
+  let total = roundMoney2(afterDiscount + serviceChargeAmount + packingCharge);
+
+  if (cfg.gstType === 'registered') {
+    if (useIgst) {
+      igstPercent = baseIgstPct;
+      effectiveGstPct = igstPercent;
+    } else {
+      cgstPercent = baseCgstPct;
+      sgstPercent = baseSgstPct;
+      effectiveGstPct = roundMoney2(cgstPercent + sgstPercent);
+    }
+
+    if (cfg.taxCalculation === 'inclusive' && effectiveGstPct > 0) {
+      taxableSubtotal = roundMoney2(afterDiscount / (1 + effectiveGstPct / 100));
+      const totalTaxInside = Math.max(0, roundMoney2(afterDiscount - taxableSubtotal));
+      if (useIgst) {
+        igstAmount = totalTaxInside;
+      } else {
+        cgstAmount = roundMoney2(totalTaxInside * (cgstPercent / effectiveGstPct));
+        sgstAmount = roundMoney2(totalTaxInside - cgstAmount);
+      }
+      gstAmount = roundMoney2(cgstAmount + sgstAmount + igstAmount);
+      total = roundMoney2(afterDiscount + serviceChargeAmount + packingCharge);
+    } else {
+      taxableSubtotal = afterDiscount;
+      if (useIgst) {
+        igstAmount = roundMoney2(taxableSubtotal * (igstPercent / 100));
+      } else {
+        cgstAmount = roundMoney2(taxableSubtotal * (cgstPercent / 100));
+        sgstAmount = roundMoney2(taxableSubtotal * (sgstPercent / 100));
+      }
+      gstAmount = roundMoney2(cgstAmount + sgstAmount + igstAmount);
+      total = roundMoney2(taxableSubtotal + gstAmount + serviceChargeAmount + packingCharge);
+    }
+  }
 
   return {
-    subtotal,
+    itemsSubtotal,
+    subtotal: taxableSubtotal,
+    grossSubtotal: itemsSubtotal,
     couponDiscount,
     happyHourDiscount,
     happyHourPct: hh.active ? hh.pct : 0,
     happyHourActive: hh.active,
     discount: totalDiscount,
-    netAfterDiscount,
-    gstPct: Number(gstPct) || 0,
+    netAfterDiscount: afterDiscount,
+    gstType: cfg.gstType,
+    taxCalculation: cfg.taxCalculation,
+    isOutOfState: useIgst,
+    cgstPercent,
+    sgstPercent,
+    igstPercent,
+    cgstAmount,
+    sgstAmount,
+    igstAmount,
+    gstPct: effectiveGstPct,
     gstAmount,
+    serviceChargePercent,
+    serviceChargeAmount,
     packingCharge,
+    showTaxOnBill: cfg.showTaxOnBill,
     total
   };
 }

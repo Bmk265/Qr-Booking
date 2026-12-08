@@ -29,6 +29,23 @@ html.dark {
 
 * {
   box-sizing: border-box;
+  max-width: 100%;
+}
+
+#poster-preview-canvas,
+.allow-unbounded {
+  max-width: none !important;
+}
+
+[id^="qr-box-"] canvas,
+[id^="qr-box-"] img,
+[id^="qr-upi-box-"] canvas,
+[id^="qr-upi-box-"] img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  display: block;
+  object-fit: contain;
 }
 
 html, body {
@@ -41,6 +58,7 @@ body {
   color: var(--text-main);
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
 }
 
 .font-serif-display {

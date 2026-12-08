@@ -48,9 +48,9 @@
     <nav class="bg-card border-b border-warm px-4 py-2 overflow-x-auto no-scrollbar">
       <div id="sa-tabs" class="max-w-7xl mx-auto flex gap-2 text-xs font-bold">
         <button data-tab="tenants" class="px-4 py-2 rounded-xl bg-brand-green text-white shrink-0">🏢 Restaurants (Tenants)</button>
-        <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Subscription Payments</button>
+        <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Payments / Subscriptions <span id="sa-tab-pending-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">0</span></button>
         <button data-tab="coupons" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🎟️ Coupons (Global &amp; All)</button>
-        <button data-tab="gateway" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Settings &amp; Payment Gateway</button>
+        <button data-tab="gateway" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Settings &amp; Payment Collection</button>
         <button data-tab="firebase" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🔥 Firebase, Users &amp; Backup</button>
       </div>
     </nav>
@@ -130,35 +130,45 @@
         <div id="restaurants-cards" class="restaurants-cards w-full"></div>
       </section>
 
-      <!-- TAB 2: SUBSCRIPTION PAYMENTS HISTORY -->
+      <!-- TAB 2: SUBSCRIPTION PAYMENTS & VERIFICATION -->
       <section id="panel-payments" class="sa-panel hidden space-y-4">
         <div class="bg-card border border-warm rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="font-serif-display text-lg font-bold">💳 Subscription Payment Ledger</h2>
-            <p class="text-xs text-muted-warm">All Razorpay and manual UPI/Cash/Card subscription payments across tenants.</p>
+            <h2 class="font-serif-display text-lg font-bold">💳 Payments / Subscriptions</h2>
+            <p class="text-xs text-muted-warm">Verify tenant UPI UTR submissions, activate subscriptions, or record manual payments.</p>
           </div>
-          <select id="pay-filter-rest" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
-            <option value="all">All Restaurants</option>
-          </select>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select id="pay-filter-status" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending Verification</option>
+              <option value="paid">Paid</option>
+              <option value="failed">PG Failed</option>
+            </select>
+            <select id="pay-filter-rest" class="px-3 py-2 rounded-xl border border-warm bg-cream text-xs font-semibold">
+              <option value="all">All Restaurants</option>
+            </select>
+            <button id="btn-open-record-pay" type="button" class="px-4 py-2 rounded-xl bg-brand-terracotta text-white text-xs font-extrabold shadow">+ Record Manual Payment</button>
+          </div>
         </div>
-        <div class="bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
+        <div id="sub-payments-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        <div class="hidden md:block bg-card border border-warm rounded-2xl shadow-sm overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-warm bg-muted-warm text-[11px] uppercase text-muted-warm">
-                <th class="p-3.5">Date</th>
-                <th class="p-3.5">Restaurant</th>
-                <th class="p-3.5">Plan Name</th>
-                <th class="p-3.5">Billing Type</th>
+                <th class="p-3.5">Restaurant Name</th>
+                <th class="p-3.5">Plan</th>
                 <th class="p-3.5">Amount</th>
-                <th class="p-3.5">Method</th>
-                <th class="p-3.5">Extended</th>
+                <th class="p-3.5">Payment Method</th>
+                <th class="p-3.5">UTR / Transaction ID</th>
+                <th class="p-3.5">Date</th>
                 <th class="p-3.5">Status</th>
-                <th class="p-3.5">Note</th>
+                <th class="p-3.5 text-right">Verify &amp; Activate</th>
               </tr>
             </thead>
             <tbody id="sub-payments-tbody" class="divide-y divide-warm"></tbody>
           </table>
         </div>
+        <div id="sub-payments-cards" class="md:hidden space-y-3"></div>
       </section>
 
       <!-- TAB 2B: GLOBAL & ALL RESTAURANT COUPONS -->
@@ -345,34 +355,115 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <form id="saas-pg-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
             <div>
-              <h2 class="font-serif-display text-xl font-bold">💳 Payment Gateway (SaaS Billing)</h2>
-              <p class="text-xs text-muted-warm mt-0.5">Stored in <code>settings/saasPayments</code>. Used when Restaurant Managers pay to renew subscriptions.</p>
+              <h2 class="font-serif-display text-xl font-bold">💳 Payment Collection Settings (UPI &amp; Bank)</h2>
+              <p class="text-xs text-muted-warm mt-0.5">Saved to <code>settings/saasPayments</code>. Shown to ALL tenants on their Subscription &amp; Pay Now screens.</p>
             </div>
             <div class="space-y-3 text-xs">
               <div>
-                <label class="font-bold block mb-1">Razorpay Key ID (Leave empty to hide Pay Now &amp; show Manual UPI only)</label>
-                <input id="spg-rzp-id" type="text" placeholder="rzp_live_... or rzp_test_..." class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+                <label class="font-bold block mb-1">Your UPI ID *</label>
+                <input id="spg-upi" type="text" required placeholder="e.g. 9392525194@okhdfcbank" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream font-mono font-bold" />
               </div>
-              <div>
-                <label class="font-bold block mb-1">Razorpay Key Secret</label>
-                <input id="spg-rzp-secret" type="password" placeholder="Optional server reference" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+
+              <div class="p-3 rounded-2xl bg-muted-warm border border-warm space-y-2">
+                <label class="font-bold block">Your UPI QR Image (Optional — auto-generates from UPI ID if empty)</label>
+                <div class="flex flex-wrap items-center gap-3">
+                  <div id="spg-qr-preview-wrap" class="w-24 h-24 rounded-xl bg-white border border-warm flex items-center justify-center overflow-hidden shrink-0">
+                    <span class="text-[10px] text-muted-warm text-center px-1">Auto QR</span>
+                  </div>
+                  <div class="flex-1 min-w-[160px] space-y-2">
+                    <label for="spg-qr-file" class="inline-block px-3.5 py-2 rounded-xl bg-brand-green text-white font-bold cursor-pointer shadow-sm">
+                      📷 Upload UPI QR Image
+                      <input id="spg-qr-file" type="file" accept="image/*" class="sr-only" />
+                    </label>
+                    <button id="spg-qr-clear" type="button" class="ml-1 px-3 py-2 rounded-xl bg-red-100 text-red-700 font-bold hidden">Remove QR</button>
+                    <p class="text-[11px] text-muted-warm">Upload your GPay / PhonePe / Paytm merchant QR screenshot.</p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <label class="font-bold block mb-1">Super Admin UPI ID (Manual Payment)</label>
-                <input id="spg-upi" type="text" required placeholder="yourname@okicici" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+
+              <div class="p-3 rounded-2xl bg-muted-warm border border-warm space-y-2">
+                <span class="font-bold uppercase text-[11px] text-muted-warm block">Bank Transfer Details (Optional)</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label class="font-bold block mb-1">Bank Name</label>
+                    <input id="spg-bank-name" type="text" placeholder="e.g. HDFC Bank" class="w-full px-3 py-2 rounded-xl border border-warm bg-card" />
+                  </div>
+                  <div>
+                    <label class="font-bold block mb-1">Account No</label>
+                    <input id="spg-acc-no" type="text" placeholder="e.g. 50100123456789" class="w-full px-3 py-2 rounded-xl border border-warm bg-card font-mono" />
+                  </div>
+                  <div>
+                    <label class="font-bold block mb-1">IFSC Code</label>
+                    <input id="spg-ifsc" type="text" placeholder="e.g. HDFC0001234" class="w-full px-3 py-2 rounded-xl border border-warm bg-card font-mono uppercase" />
+                  </div>
+                </div>
               </div>
-              <div class="grid grid-cols-2 gap-3">
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="font-bold block mb-1">Merchant Display Name</label>
                   <input id="spg-merch" type="text" value="Annapurna SaaS Billing" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
                 </div>
                 <div>
-                  <label class="font-bold block mb-1">Super Admin WhatsApp (91...)</label>
-                  <input id="spg-wa" type="text" placeholder="919849000001" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+                  <label class="font-bold block mb-1">WhatsApp Number for Payment Support (91...)</label>
+                  <input id="spg-wa" type="text" placeholder="919392525194" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream" />
+                </div>
+              </div>
+
+              <!-- Online Gateways: Cashfree & PayU -->
+              <div class="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold uppercase text-[11px] text-indigo-900">⚡ Cashfree PG (Cards, NetBanking, UPI Auto-Activate)</span>
+                  <label class="flex items-center gap-1.5 font-bold text-indigo-950 cursor-pointer">
+                    <input id="spg-cf-en" type="checkbox" /> Enable Cashfree
+                  </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="font-bold block mb-1">Environment</label>
+                    <select id="spg-cf-mode" class="w-full px-2.5 py-2 rounded-xl border border-warm bg-white font-semibold">
+                      <option value="sandbox">Sandbox (Test)</option>
+                      <option value="production">Production (Live)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="font-bold block mb-1">Cashfree App ID / Client ID</label>
+                    <input id="spg-cf-appid" type="text" placeholder="CF_APP_ID..." class="w-full px-2.5 py-2 rounded-xl border border-warm bg-white font-mono" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="font-bold block mb-1">Cashfree Backend Order &amp; Verify API URL</label>
+                    <input id="spg-cf-endpoint" type="url" placeholder="https://your-backend.cloudfunctions.net/cashfreeOrder" class="w-full px-2.5 py-2 rounded-xl border border-warm bg-white font-mono" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold uppercase text-[11px] text-emerald-950">💳 PayU PG (Cards, NetBanking, Wallets)</span>
+                  <label class="flex items-center gap-1.5 font-bold text-emerald-950 cursor-pointer">
+                    <input id="spg-pu-en" type="checkbox" /> Enable PayU
+                  </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="font-bold block mb-1">Environment</label>
+                    <select id="spg-pu-mode" class="w-full px-2.5 py-2 rounded-xl border border-warm bg-white font-semibold">
+                      <option value="test">Test Mode</option>
+                      <option value="live">Production (Live)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="font-bold block mb-1">PayU Merchant Key</label>
+                    <input id="spg-pu-key" type="text" placeholder="gtKFFx..." class="w-full px-2.5 py-2 rounded-xl border border-warm bg-white font-mono" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="font-bold block mb-1">PayU Backend Hash &amp; Verify API URL</label>
+                    <input id="spg-pu-endpoint" type="url" placeholder="https://your-backend.cloudfunctions.net/payuHash" class="w-full px-2.5 py-2 rounded-xl border border-warm bg-white font-mono" />
+                  </div>
                 </div>
               </div>
             </div>
-            <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-xs shadow">Save SaaS Payment Gateway</button>
+            <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-xs shadow">Save Payment Collection Settings</button>
           </form>
 
           <form id="global-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
@@ -668,15 +759,80 @@
                 <th class="p-2.5">Billing</th>
                 <th class="p-2.5">Amount</th>
                 <th class="p-2.5">Method</th>
+                <th class="p-2.5">UTR / Ref</th>
                 <th class="p-2.5">Extended</th>
                 <th class="p-2.5">Status</th>
-                <th class="p-2.5">Note</th>
               </tr>
             </thead>
             <tbody id="ph-tbody" class="divide-y divide-warm"></tbody>
           </table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECORD MANUAL PAYMENT (+ AUTO RENEW) -->
+  <div id="sa-record-pay-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-md w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-warm flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-display text-lg font-bold">+ Record Manual Payment</h3>
+          <p class="text-xs text-muted-warm">Records payment as PAID and automatically extends restaurant expiry.</p>
+        </div>
+        <button id="rmp-close" type="button" class="w-8 h-8 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <form id="sa-record-pay-form" class="p-4 overflow-y-auto space-y-3 text-xs">
+        <div>
+          <label class="font-bold block mb-1">Select Restaurant *</label>
+          <select id="rmp-rest" required class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream font-semibold"></select>
+        </div>
+        <div>
+          <label class="font-bold block mb-1">Select Plan *</label>
+          <select id="rmp-plan" required class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream font-semibold">
+            <option value="1m" data-amt="499" data-days="30" data-billing="monthly" data-name="1 Month Plan">1 Month — ₹499 (+30 days)</option>
+            <option value="3m" data-amt="1299" data-days="90" data-billing="quarterly" data-name="3 Months Plan">3 Months — ₹1299 (+90 days)</option>
+            <option value="1y" data-amt="4999" data-days="365" data-billing="yearly" data-name="1 Year Plan">1 Year — ₹4999 (+365 days)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="font-bold block mb-1">Amount (₹) *</label>
+            <input id="rmp-amt" type="number" min="0" required value="499" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream font-bold" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">Payment Method</label>
+            <select id="rmp-method" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream font-semibold">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="font-bold block mb-1">UTR / Cash Reference *</label>
+          <input id="rmp-utr" type="text" required placeholder="e.g. 432198765432 or Cash-101" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-cream font-mono" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">Upload Screenshot (Optional)</label>
+          <input id="rmp-file" type="file" accept="image/*" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream" />
+          <img id="rmp-preview" src="" alt="Payment proof preview" class="hidden mt-2 w-28 h-28 object-cover rounded-xl border border-warm" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">✓ Save Payment &amp; Auto-Renew</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PAYMENT SCREENSHOT VIEWER -->
+  <div id="sa-pay-proof-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-md w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="spp-title" class="font-serif-display text-base font-bold">Payment Screenshot</h3>
+          <p id="spp-sub" class="text-xs text-muted-warm font-mono"></p>
+        </div>
+        <button id="spp-close" type="button" class="w-8 h-8 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <img id="spp-img" src="" alt="Tenant payment proof" class="w-full max-h-[70vh] object-contain rounded-2xl bg-black/5 border border-warm" />
     </div>
   </div>
 
@@ -716,7 +872,7 @@
     import {
       initBackend, isFirebaseActive, getSavedFirebaseConfig, saveFirebaseConfig, clearFirebaseConfig,
       parseFirebaseConfigSnippet, seedSampleDataToFirestore, subscribeCollection, subscribeDoc,
-      setDocument, addDocument, updateDocument, deleteDocument, onAuthStateChangedListener,
+      setDocument, addDocument, updateDocument, deleteDocument, uploadImageAsset, onAuthStateChangedListener,
       createRestaurantTenant, startImpersonatingRestaurant, getActiveRestaurantId, isSuperAdminRole,
       getEffectiveRestaurantStatus, getTodayYYYYMMDD, addDaysYYYYMMDD, hashSecret,
       SAAS_MAIN_DOMAIN, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant,
@@ -754,7 +910,14 @@
       subscriptionPayments: [],
       coupons: [],
       users: [],
-      saasPayments: { razorpayKeyId: '', razorpayKeySecret: '', upiId: 'superadmin@okicici', merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001' },
+      saasPayments: {
+        upiId: 'superadmin@okicici', upiQrUrl: '', bankName: '', accountNo: '', ifsc: '',
+        merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001',
+        cashfreeEnabled: false, cashfreeMode: 'sandbox', cashfreeAppId: '', cashfreeOrderEndpoint: '',
+        payuEnabled: false, payuMode: 'test', payuKey: '', payuHashEndpoint: ''
+      },
+      saasQrPreviewUrl: '',
+      rmpScreenshotUrl: '',
       renewTargetId: null,
       payHistTargetId: null,
       billsTargetRestId: null,
@@ -842,11 +1005,22 @@
       subscribeDoc('settings', 'saasPayments', (pg) => {
         if (!pg) return;
         state.saasPayments = pg;
-        document.getElementById('spg-rzp-id').value = pg.razorpayKeyId || '';
-        document.getElementById('spg-rzp-secret').value = pg.razorpayKeySecret || '';
         document.getElementById('spg-upi').value = pg.upiId || '';
+        document.getElementById('spg-bank-name').value = pg.bankName || '';
+        document.getElementById('spg-acc-no').value = pg.accountNo || '';
+        document.getElementById('spg-ifsc').value = pg.ifsc || '';
         document.getElementById('spg-merch').value = pg.merchantName || 'Annapurna SaaS Billing';
         document.getElementById('spg-wa').value = pg.whatsapp || '';
+        document.getElementById('spg-cf-en').checked = !!pg.cashfreeEnabled;
+        document.getElementById('spg-cf-mode').value = pg.cashfreeMode || 'sandbox';
+        document.getElementById('spg-cf-appid').value = pg.cashfreeAppId || '';
+        document.getElementById('spg-cf-endpoint').value = pg.cashfreeOrderEndpoint || '';
+        document.getElementById('spg-pu-en').checked = !!pg.payuEnabled;
+        document.getElementById('spg-pu-mode').value = pg.payuMode || 'test';
+        document.getElementById('spg-pu-key').value = pg.payuKey || '';
+        document.getElementById('spg-pu-endpoint').value = pg.payuHashEndpoint || '';
+        state.saasQrPreviewUrl = pg.upiQrUrl || '';
+        renderSaasQrPreview();
       });
 
       subscribeDoc('settings', 'global', (g) => {
@@ -863,6 +1037,7 @@
       document.getElementById(id).oninput = () => renderDashboard();
     });
     document.getElementById('pay-filter-rest').onchange = () => renderGlobalPayments();
+    document.getElementById('pay-filter-status').onchange = () => renderGlobalPayments();
     document.getElementById('sac-search').oninput = () => renderSaCoupons();
     document.getElementById('sac-filter-rest').onchange = () => renderSaCoupons();
 
@@ -1767,17 +1942,22 @@
       const list = state.subscriptionPayments.filter(p => p.restaurantId === state.payHistTargetId);
       document.getElementById('ph-tbody').innerHTML = list.map(p => {
         const pName = p.planName || r?.plan || '-';
-        const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : 'monthly');
+        const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : Number(p.extendDays) >= 85 ? 'quarterly' : 'monthly');
+        const isPending = String(p.status || '').toLowerCase() === 'pending';
         return `
           <tr>
             <td class="p-2.5">${esc(formatDisplayDate(p.date))}</td>
             <td class="p-2.5 font-bold">${esc(pName)}</td>
             <td class="p-2.5 capitalize">${esc(bType)}</td>
             <td class="p-2.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
-            <td class="p-2.5 font-bold">${esc(p.method)}</td>
+            <td class="p-2.5 font-bold">${esc(p.method || 'UPI')}</td>
+            <td class="p-2.5 font-mono text-[11px]">${esc(p.utr || p.note || '-')}</td>
             <td class="p-2.5">+${Number(p.extendDays || 30)}d</td>
-            <td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
-            <td class="p-2.5 text-muted-warm">${esc(p.note || '')}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded-full font-bold uppercase ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+                ${esc(p.status || 'paid')}
+              </span>
+            </td>
           </tr>
         `;
       }).join('') || `<tr><td colspan="8" class="p-4 text-center text-muted-warm">No payments recorded yet for this restaurant.</td></tr>`;
@@ -1794,7 +1974,8 @@
       const amount = Number(document.getElementById('mp-amt').value) || 0;
       const method = document.getElementById('mp-method').value;
       const extendDays = Number(document.getElementById('mp-days').value) || (billingType === 'yearly' ? 365 : 30);
-      const note = document.getElementById('mp-note').value.trim() || `Manual ${method} renewal`;
+      const utr = document.getElementById('mp-note').value.trim();
+      const note = utr ? `UTR/Ref: ${utr}` : `Manual ${method} renewal`;
       const today = getTodayYYYYMMDD();
       const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
       const newExp = addDaysYYYYMMDD(base, extendDays);
@@ -1808,9 +1989,11 @@
         date: today,
         amount,
         method,
+        utr,
         status: 'paid',
         extendDays,
         note,
+        verifiedAt: Date.now(),
         createdAt: Date.now()
       });
       await updateDocument('restaurants', r.id, {
@@ -1827,31 +2010,314 @@
       showToast(`Marked PAID (${formatINR(amount)}) & extended to ${formatDisplayDate(newExp)}!`, 'success');
     };
 
+    function openPaymentProofModal(payObj) {
+      if (!payObj || !payObj.screenshotUrl) return;
+      document.getElementById('spp-title').textContent = `${payObj.restaurantName || 'Restaurant'} — ${formatINR(payObj.amount)}`;
+      document.getElementById('spp-sub').textContent = `UTR: ${payObj.utr || 'N/A'} • ${formatDisplayDate(payObj.date)}`;
+      document.getElementById('spp-img').src = payObj.screenshotUrl;
+      document.getElementById('sa-pay-proof-modal').classList.remove('hidden');
+    }
+    document.getElementById('spp-close').onclick = () => {
+      document.getElementById('sa-pay-proof-modal').classList.add('hidden');
+    };
+
+    async function verifyAndActivatePayment(paymentId, enteredUtr) {
+      const p = state.subscriptionPayments.find(x => x.id === paymentId);
+      if (!p) return;
+      const utr = String(enteredUtr || p.utr || '').trim();
+      if (!utr) {
+        return showToast('Enter or confirm UTR / Transaction ID before verifying', 'error');
+      }
+      const r = state.restaurants.find(x => x.id === p.restaurantId);
+      const restName = p.restaurantName || r?.name || 'Restaurant';
+      const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : Number(p.extendDays) >= 85 ? 'quarterly' : 'monthly');
+      const extendDays = Number(p.extendDays) || (bType === 'yearly' ? 365 : bType === 'quarterly' ? 90 : 30);
+      const today = getTodayYYYYMMDD();
+      const base = (r?.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
+      const newExp = addDaysYYYYMMDD(base, extendDays);
+
+      await updateDocument('subscriptionPayments', paymentId, {
+        status: 'paid',
+        utr,
+        note: `Verified UTR: ${utr}`,
+        verifiedAt: Date.now(),
+        verifiedBy: state.user?.email || 'super_admin'
+      });
+
+      if (r) {
+        await updateDocument('restaurants', r.id, {
+          planId: p.planId || r.planId || '',
+          plan: p.planName || r.plan || 'Standard',
+          billingType: bType,
+          pricePerMonth: Number(p.amount) || r.pricePerMonth || 499,
+          expiryDate: newExp,
+          status: 'active',
+          isActive: true
+        });
+      }
+      showToast(`Payment Verified - ${restName} Activated till ${formatDisplayDate(newExp)}`, 'success');
+    }
+
+    function populateRecordManualPayModal() {
+      const sel = document.getElementById('rmp-rest');
+      if (sel) {
+        sel.innerHTML = state.restaurants
+          .filter(r => !isDemoRestaurant(r))
+          .map(r => `<option value="${esc(r.id)}">${esc(r.name)}${r.city ? ` (${esc(r.city)})` : ''}</option>`)
+          .join('') || state.restaurants.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+      }
+      const planSel = document.getElementById('rmp-plan');
+      if (planSel) {
+        const presets = [
+          `<option value="1m" data-amt="499" data-days="30" data-billing="monthly" data-name="1 Month Plan">1 Month — ₹499 (+30 days)</option>`,
+          `<option value="3m" data-amt="1299" data-days="90" data-billing="quarterly" data-name="3 Months Plan">3 Months — ₹1299 (+90 days)</option>`,
+          `<option value="1y" data-amt="4999" data-days="365" data-billing="yearly" data-name="1 Year Plan">1 Year — ₹4999 (+365 days)</option>`
+        ];
+        const customOpts = state.plans
+          .filter(p => p.isActive !== false && Number(p.monthlyPrice) > 0)
+          .map(p => `<option value="${esc(p.id)}" data-amt="${Number(p.monthlyPrice)}" data-days="30" data-billing="monthly" data-name="${esc(p.planName)}">${esc(p.planName)} Monthly — ${formatINR(p.monthlyPrice)} (+30 days)</option>`);
+        planSel.innerHTML = [...presets, ...customOpts].join('');
+        const opt = planSel.selectedOptions[0];
+        if (opt) document.getElementById('rmp-amt').value = opt.dataset.amt || 499;
+      }
+      document.getElementById('rmp-utr').value = '';
+      document.getElementById('rmp-file').value = '';
+      state.rmpScreenshotUrl = '';
+      document.getElementById('rmp-preview').classList.add('hidden');
+    }
+
+    document.getElementById('btn-open-record-pay').onclick = () => {
+      populateRecordManualPayModal();
+      document.getElementById('sa-record-pay-modal').classList.remove('hidden');
+    };
+    document.getElementById('rmp-close').onclick = () => {
+      document.getElementById('sa-record-pay-modal').classList.add('hidden');
+    };
+    document.getElementById('rmp-plan').onchange = (e) => {
+      const opt = e.target.selectedOptions[0];
+      if (opt && opt.dataset.amt) {
+        document.getElementById('rmp-amt').value = opt.dataset.amt;
+      }
+    };
+    document.getElementById('rmp-file').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      showToast('Compressing screenshot...', 'info');
+      state.rmpScreenshotUrl = await uploadImageAsset(f, 'payment_proofs');
+      const prev = document.getElementById('rmp-preview');
+      prev.src = state.rmpScreenshotUrl;
+      prev.classList.remove('hidden');
+      showToast('Screenshot attached!', 'success');
+    };
+    document.getElementById('sa-record-pay-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const targetRestId = document.getElementById('rmp-rest').value;
+      const r = state.restaurants.find(x => x.id === targetRestId);
+      if (!r) return showToast('Select a restaurant', 'error');
+
+      const planSel = document.getElementById('rmp-plan');
+      const opt = planSel.selectedOptions[0];
+      const planId = planSel.value;
+      const planName = opt?.dataset.name || '1 Month Plan';
+      const billingType = opt?.dataset.billing || 'monthly';
+      const extendDays = Number(opt?.dataset.days) || 30;
+      const amount = Number(document.getElementById('rmp-amt').value) || 0;
+      const method = document.getElementById('rmp-method').value;
+      const utr = document.getElementById('rmp-utr').value.trim();
+      const today = getTodayYYYYMMDD();
+      const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
+      const newExp = addDaysYYYYMMDD(base, extendDays);
+
+      await addDocument('subscriptionPayments', {
+        restaurantId: r.id,
+        restaurantName: r.name,
+        planId,
+        planName,
+        billingType,
+        date: today,
+        amount,
+        method,
+        utr,
+        screenshotUrl: state.rmpScreenshotUrl || '',
+        status: 'paid',
+        extendDays,
+        note: `Recorded by Super Admin (${method}${utr ? ` • ${utr}` : ''})`,
+        verifiedAt: Date.now(),
+        verifiedBy: state.user?.email || 'super_admin',
+        createdAt: Date.now()
+      });
+
+      await updateDocument('restaurants', r.id, {
+        planId,
+        plan: planName,
+        billingType,
+        pricePerMonth: amount,
+        expiryDate: newExp,
+        status: 'active',
+        isActive: true
+      });
+
+      document.getElementById('sa-record-pay-modal').classList.add('hidden');
+      showToast(`Payment Recorded - ${r.name} Activated till ${formatDisplayDate(newExp)}`, 'success');
+    };
+
     function renderGlobalPayments() {
-      const fRest = document.getElementById('pay-filter-rest').value;
-      const list = fRest === 'all'
-        ? state.subscriptionPayments
-        : state.subscriptionPayments.filter(p => p.restaurantId === fRest);
+      const fRest = document.getElementById('pay-filter-rest')?.value || 'all';
+      const fStatus = document.getElementById('pay-filter-status')?.value || 'all';
+      const allPendingCount = state.subscriptionPayments.filter(p => String(p.status || '').toLowerCase() === 'pending').length;
+      const paidTotal = state.subscriptionPayments
+        .filter(p => String(p.status || 'paid').toLowerCase() === 'paid')
+        .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+      const badgeEl = document.getElementById('sa-tab-pending-badge');
+      if (badgeEl) {
+        badgeEl.textContent = allPendingCount;
+        badgeEl.classList.toggle('hidden', allPendingCount === 0);
+      }
+
+      const summaryEl = document.getElementById('sub-payments-summary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div class="bg-card border border-warm rounded-2xl p-3">
+            <div class="text-[11px] font-bold uppercase text-muted-warm">Pending Verification</div>
+            <div class="font-serif-display text-2xl font-extrabold ${allPendingCount > 0 ? 'text-amber-600' : 'text-main'}">${allPendingCount}</div>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-3">
+            <div class="text-[11px] font-bold uppercase text-muted-warm">Verified Payments</div>
+            <div class="font-serif-display text-2xl font-extrabold text-emerald-700">${state.subscriptionPayments.length - allPendingCount}</div>
+          </div>
+          <div class="col-span-2 bg-card border border-warm rounded-2xl p-3">
+            <div class="text-[11px] font-bold uppercase text-muted-warm">Total Collected (Verified)</div>
+            <div class="font-serif-display text-2xl font-extrabold text-brand-green">${formatINR(paidTotal)}</div>
+          </div>
+        `;
+      }
+
+      const list = state.subscriptionPayments.filter(p => {
+        if (fRest !== 'all' && p.restaurantId !== fRest) return false;
+        const st = String(p.status || 'paid').toLowerCase();
+        if (fStatus !== 'all' && st !== fStatus) return false;
+        return true;
+      });
 
       const restMap = new Map(state.restaurants.map(r => [r.id, r]));
-      document.getElementById('sub-payments-tbody').innerHTML = list.map(p => {
-        const rest = restMap.get(p.restaurantId);
-        const pName = p.planName || rest?.plan || '-';
-        const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : 'monthly');
-        return `
-          <tr>
-            <td class="p-3.5">${esc(formatDisplayDate(p.date))}</td>
-            <td class="p-3.5 font-bold">${esc(p.restaurantName || rest?.name || p.restaurantId)}</td>
-            <td class="p-3.5 font-bold">${esc(pName)}</td>
-            <td class="p-3.5 capitalize">${esc(bType)}</td>
-            <td class="p-3.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
-            <td class="p-3.5 font-bold">${esc(p.method)}</td>
-            <td class="p-3.5">+${Number(p.extendDays || 30)} days</td>
-            <td class="p-3.5"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">${esc(p.status)}</span></td>
-            <td class="p-3.5 text-muted-warm">${esc(p.note || '')}</td>
-          </tr>
-        `;
-      }).join('') || `<tr><td colspan="9" class="p-6 text-center text-muted-warm">No subscription payments found.</td></tr>`;
+      const tbody = document.getElementById('sub-payments-tbody');
+      if (tbody) {
+        tbody.innerHTML = list.map(p => {
+          const rest = restMap.get(p.restaurantId);
+          const rName = p.restaurantName || rest?.name || p.restaurantId;
+          const pName = p.planName || rest?.plan || '-';
+          const extendDays = Number(p.extendDays) || (p.billingType === 'yearly' ? 365 : p.billingType === 'quarterly' ? 90 : 30);
+          const st = String(p.status || 'paid').toLowerCase();
+          const isPending = st === 'pending';
+          const isFailed = st === 'failed';
+          const utrVal = p.utr || p.pgOrderId || p.note || '';
+          const statusCls = isPending
+            ? 'bg-amber-200 text-amber-900'
+            : isFailed
+              ? 'bg-red-100 text-red-700'
+              : 'bg-emerald-100 text-emerald-800';
+          const statusLabel = isPending ? 'Pending' : isFailed ? 'Failed' : 'Paid';
+          return `
+            <tr class="${isPending ? 'bg-amber-50/70' : isFailed ? 'bg-red-50/50' : ''}">
+              <td class="p-3.5 font-bold">${esc(rName)}</td>
+              <td class="p-3.5">
+                <div class="font-bold">${esc(pName)}</div>
+                <div class="text-[11px] text-muted-warm">+${extendDays} days</div>
+              </td>
+              <td class="p-3.5 font-extrabold text-brand-green">${formatINR(p.amount)}</td>
+              <td class="p-3.5 font-bold">${esc(p.method || 'UPI')}</td>
+              <td class="p-3.5">
+                ${isPending ? `
+                  <input type="text" data-utr-input="${esc(p.id)}" value="${esc(p.utr || '')}" placeholder="Enter UTR..." class="w-36 px-2 py-1 rounded-lg border border-amber-400 bg-white font-mono text-xs font-bold" />
+                ` : `<span class="font-mono font-semibold">${esc(utrVal || '-')}</span>`}
+                ${isFailed && p.failureReason ? `<div class="text-[11px] text-red-700 mt-0.5">${esc(p.failureReason)}</div>` : ''}
+                ${p.screenshotUrl ? `<button type="button" data-view-proof="${esc(p.id)}" class="block mt-1 text-[11px] text-indigo-700 font-bold underline">🖼️ View Screenshot</button>` : ''}
+              </td>
+              <td class="p-3.5">${esc(formatDisplayDate(p.date))}</td>
+              <td class="p-3.5">
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${statusCls}">
+                  ${statusLabel}
+                </span>
+              </td>
+              <td class="p-3.5 text-right">
+                ${isPending ? `
+                  <button type="button" data-verify-pay="${esc(p.id)}" class="px-3 py-2 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">✓ Verify &amp; Activate</button>
+                ` : isFailed ? `<span class="text-[11px] font-bold text-red-700">PG Failed</span>` : `<span class="text-[11px] font-bold text-emerald-700">✓ Verified</span>`}
+              </td>
+            </tr>
+          `;
+        }).join('') || `<tr><td colspan="8" class="p-6 text-center text-muted-warm">No subscription payments found.</td></tr>`;
+      }
+
+      const cardsWrap = document.getElementById('sub-payments-cards');
+      if (cardsWrap) {
+        cardsWrap.innerHTML = list.map(p => {
+          const rest = restMap.get(p.restaurantId);
+          const rName = p.restaurantName || rest?.name || p.restaurantId;
+          const pName = p.planName || rest?.plan || '-';
+          const extendDays = Number(p.extendDays) || (p.billingType === 'yearly' ? 365 : p.billingType === 'quarterly' ? 90 : 30);
+          const st = String(p.status || 'paid').toLowerCase();
+          const isPending = st === 'pending';
+          const isFailed = st === 'failed';
+          const utrVal = p.utr || p.pgOrderId || p.note || '';
+          const statusCls = isPending
+            ? 'bg-amber-200 text-amber-900'
+            : isFailed
+              ? 'bg-red-100 text-red-700'
+              : 'bg-emerald-100 text-emerald-800';
+          const statusLabel = isPending ? 'Pending' : isFailed ? 'Failed' : 'Paid';
+          return `
+            <div class="bg-card border ${isPending ? 'border-amber-400 bg-amber-50/40' : isFailed ? 'border-red-300 bg-red-50/30' : 'border-warm'} rounded-2xl p-3.5 space-y-2.5 text-xs shadow-sm">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-extrabold text-sm truncate">${esc(rName)}</div>
+                  <div class="text-muted-warm">${esc(pName)} (+${extendDays}d) • ${esc(formatDisplayDate(p.date))}</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${statusCls}">
+                  ${statusLabel}
+                </span>
+              </div>
+              <div class="flex items-center justify-between bg-muted-warm rounded-xl px-3 py-2">
+                <span class="font-extrabold text-base text-brand-green">${formatINR(p.amount)}</span>
+                <span class="font-bold">${esc(p.method || 'UPI')}</span>
+              </div>
+              ${isPending ? `
+                <div>
+                  <label class="font-bold text-[11px] block mb-1">UTR / Transaction ID</label>
+                  <input type="text" data-utr-card-input="${esc(p.id)}" value="${esc(p.utr || '')}" placeholder="Enter UTR..." class="w-full px-3 py-2 rounded-xl border border-amber-400 bg-white font-mono font-bold" />
+                </div>
+              ` : `<div class="text-[11px]"><strong>UTR/Ref:</strong> <span class="font-mono">${esc(utrVal || '-')}</span></div>`}
+              ${isFailed && p.failureReason ? `<div class="text-[11px] text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5 font-semibold">⚠️ ${esc(p.failureReason)}</div>` : ''}
+              <div class="flex flex-wrap gap-2">
+                ${p.screenshotUrl ? `<button type="button" data-view-proof="${esc(p.id)}" class="flex-1 py-2 rounded-xl bg-indigo-100 text-indigo-800 font-bold">🖼️ Screenshot</button>` : ''}
+                ${isPending ? `<button type="button" data-verify-pay-card="${esc(p.id)}" class="flex-1 py-2.5 rounded-xl bg-brand-green text-white font-extrabold">✓ Verify &amp; Activate</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') || `<div class="bg-card border border-warm rounded-2xl p-6 text-center text-xs text-muted-warm">No subscription payments found.</div>`;
+      }
+
+      document.querySelectorAll('[data-view-proof]').forEach(btn => {
+        btn.onclick = () => {
+          const p = state.subscriptionPayments.find(x => x.id === btn.dataset.viewProof);
+          openPaymentProofModal(p);
+        };
+      });
+      document.querySelectorAll('[data-verify-pay]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.verifyPay;
+          const inp = document.querySelector(`[data-utr-input="${CSS.escape(id)}"]`);
+          verifyAndActivatePayment(id, inp?.value || '');
+        };
+      });
+      document.querySelectorAll('[data-verify-pay-card]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.verifyPayCard;
+          const inp = document.querySelector(`[data-utr-card-input="${CSS.escape(id)}"]`);
+          verifyAndActivatePayment(id, inp?.value || '');
+        };
+      });
     }
 
     // Global & Restaurant Coupons Directory + Moderation
@@ -1997,17 +2463,56 @@
       });
     }
 
-    // SaaS Payment Gateway Settings
+    // SaaS Payment Collection Settings (Manual UPI QR + Bank Details)
+    function renderSaasQrPreview() {
+      const wrap = document.getElementById('spg-qr-preview-wrap');
+      const clrBtn = document.getElementById('spg-qr-clear');
+      if (!wrap) return;
+      if (state.saasQrPreviewUrl) {
+        wrap.innerHTML = `<img src="${esc(state.saasQrPreviewUrl)}" alt="Super Admin UPI QR" class="w-full h-full object-contain" />`;
+        clrBtn?.classList.remove('hidden');
+      } else {
+        wrap.innerHTML = `<span class="text-[10px] text-muted-warm text-center px-1">Auto QR</span>`;
+        clrBtn?.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('spg-qr-file').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      showToast('Uploading UPI QR image...', 'info');
+      state.saasQrPreviewUrl = await uploadImageAsset(f, 'saas_qr');
+      renderSaasQrPreview();
+      showToast('UPI QR uploaded! Click Save Payment Collection Settings.', 'success');
+    };
+    document.getElementById('spg-qr-clear').onclick = () => {
+      state.saasQrPreviewUrl = '';
+      document.getElementById('spg-qr-file').value = '';
+      renderSaasQrPreview();
+    };
+
     document.getElementById('saas-pg-form').onsubmit = async (e) => {
       e.preventDefault();
       await setDocument('settings', 'saasPayments', {
-        razorpayKeyId: document.getElementById('spg-rzp-id').value.trim(),
-        razorpayKeySecret: document.getElementById('spg-rzp-secret').value.trim(),
+        razorpayKeyId: '',
+        razorpayKeySecret: '',
         upiId: document.getElementById('spg-upi').value.trim(),
+        upiQrUrl: state.saasQrPreviewUrl || '',
+        bankName: document.getElementById('spg-bank-name').value.trim(),
+        accountNo: document.getElementById('spg-acc-no').value.trim(),
+        ifsc: document.getElementById('spg-ifsc').value.trim().toUpperCase(),
         merchantName: document.getElementById('spg-merch').value.trim() || 'Annapurna SaaS Billing',
-        whatsapp: document.getElementById('spg-wa').value.trim()
+        whatsapp: document.getElementById('spg-wa').value.trim(),
+        cashfreeEnabled: document.getElementById('spg-cf-en').checked,
+        cashfreeMode: document.getElementById('spg-cf-mode').value || 'sandbox',
+        cashfreeAppId: document.getElementById('spg-cf-appid').value.trim(),
+        cashfreeOrderEndpoint: document.getElementById('spg-cf-endpoint').value.trim(),
+        payuEnabled: document.getElementById('spg-pu-en').checked,
+        payuMode: document.getElementById('spg-pu-mode').value || 'test',
+        payuKey: document.getElementById('spg-pu-key').value.trim(),
+        payuHashEndpoint: document.getElementById('spg-pu-endpoint').value.trim()
       }, true);
-      showToast('SaaS Payment Gateway saved!', 'success');
+      showToast('Payment Collection Settings saved!', 'success');
     };
 
     // Global Defaults + Exports

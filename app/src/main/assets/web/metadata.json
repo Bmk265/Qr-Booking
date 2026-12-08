@@ -1,0 +1,6 @@
+{
+  "name": "Annapurna QR",
+  "description": "Complete QR Menu, Table Ordering, Kitchen Display (KDS), Counter, Manager, and Super Admin suite for restaurants.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

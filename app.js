@@ -18,7 +18,11 @@ import {
   getActiveBranchId,
   setActiveBranchId,
   subscribeCollection,
+  addDocument,
+  updateDocument,
+  uploadImageAsset,
   getTodayYYYYMMDD,
+  addDaysYYYYMMDD,
   isDemoRestaurant,
   isSuperAdminRole,
   resetDemoRestaurant,
@@ -356,32 +360,879 @@ export function renderRestaurantNotFound(containerEl, { reason = '', host = '', 
   `;
 }
 
-export function renderSubscriptionBlocked(containerEl, restaurant, { isCustomer = false, onLogout = null } = {}) {
+export const SAAS_SUBSCRIPTION_PLANS = [
+  { id: '1m', label: '1 Month', amount: 499, days: 30, billingType: 'monthly', badge: 'Popular' },
+  { id: '3m', label: '3 Months', amount: 1299, days: 90, billingType: 'quarterly', badge: 'Save ₹198' },
+  { id: '1y', label: '1 Year', amount: 4999, days: 365, billingType: 'yearly', badge: 'Save ₹989' }
+];
+
+function formatSubDate(dateStr) {
+  if (!dateStr || String(dateStr).toLowerCase() === 'never') return dateStr || 'N/A';
+  const dt = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return dateStr;
+  return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export async function handleSubscriptionPgReturn({ restaurant, saasPayments = {}, paymentsHistory = [] } = {}) {
+  const params = new URLSearchParams(location.search);
+  const pgProvider = (params.get('pg') || '').toLowerCase();
+  if (!pgProvider || !['cashfree', 'payu'].includes(pgProvider)) return null;
+  if (!restaurant || !restaurant.id) return null;
+
+  const orderId = params.get('pg_order_id') || params.get('order_id') || params.get('txnid') || '';
+  const rawStatus = (params.get('pg_status') || params.get('status') || '').toLowerCase();
+  const planId = params.get('plan') || '1m';
+  const plan = SAAS_SUBSCRIPTION_PLANS.find(p => p.id === planId) || SAAS_SUBSCRIPTION_PLANS[0];
+  const methodLabel = pgProvider === 'cashfree' ? 'Cashfree' : 'PayU';
+
+  // Clean URL query params after reading so refresh doesn't re-trigger
+  const cleanUrl = new URL(location.href);
+  ['pg', 'pg_order_id', 'order_id', 'txnid', 'pg_status', 'status', 'plan'].forEach(k => cleanUrl.searchParams.delete(k));
+  history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+
+  const alreadyRecorded = orderId && paymentsHistory.some(p => p.pgOrderId === orderId && ['paid', 'failed'].includes(String(p.status || '').toLowerCase()));
+  if (alreadyRecorded) return null;
+
+  const isExplicitFail = ['failed', 'failure', 'cancelled', 'user_dropped', 'error'].includes(rawStatus);
+  if (isExplicitFail) {
+    const reason = params.get('error_Message') || params.get('reason') || `${methodLabel} payment did not complete (${rawStatus || 'failed'}).`;
+    await addDocument('subscriptionPayments', {
+      restaurantId: restaurant.id,
+      restaurantName: restaurant.name || '',
+      planId: plan.id,
+      planName: `${plan.label} Plan`,
+      billingType: plan.billingType,
+      extendDays: plan.days,
+      date: getTodayYYYYMMDD(),
+      amount: plan.amount,
+      method: methodLabel,
+      pgOrderId: orderId,
+      utr: '',
+      status: 'failed',
+      failureReason: reason,
+      note: `${methodLabel} failed: ${reason}`,
+      createdAt: Date.now()
+    });
+    return { ok: false, provider: methodLabel, reason, plan };
+  }
+
+  // Verify against backend endpoint if configured
+  const verifyEndpoint = pgProvider === 'cashfree'
+    ? (saasPayments.cashfreeOrderEndpoint || '')
+    : (saasPayments.payuHashEndpoint || '');
+  if (!verifyEndpoint) {
+    const reason = `${methodLabel} backend verification URL is missing. Please pay via Direct UPI instead.`;
+    await addDocument('subscriptionPayments', {
+      restaurantId: restaurant.id,
+      restaurantName: restaurant.name || '',
+      planId: plan.id,
+      planName: `${plan.label} Plan`,
+      billingType: plan.billingType,
+      extendDays: plan.days,
+      date: getTodayYYYYMMDD(),
+      amount: plan.amount,
+      method: methodLabel,
+      pgOrderId: orderId,
+      status: 'failed',
+      failureReason: reason,
+      note: reason,
+      createdAt: Date.now()
+    });
+    return { ok: false, provider: methodLabel, reason, plan };
+  }
+
+  try {
+    const sep = verifyEndpoint.includes('?') ? '&' : '?';
+    const res = await fetch(`${verifyEndpoint}${sep}verify=1&orderId=${encodeURIComponent(orderId)}&restaurantId=${encodeURIComponent(restaurant.id)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.verified) {
+      const reason = data.message || data.error || `${methodLabel} payment could not be verified (Status: ${res.status}).`;
+      await addDocument('subscriptionPayments', {
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name || '',
+        planId: plan.id,
+        planName: `${plan.label} Plan`,
+        billingType: plan.billingType,
+        extendDays: plan.days,
+        date: getTodayYYYYMMDD(),
+        amount: plan.amount,
+        method: methodLabel,
+        pgOrderId: orderId,
+        status: 'failed',
+        failureReason: reason,
+        note: reason,
+        createdAt: Date.now()
+      });
+      return { ok: false, provider: methodLabel, reason, plan };
+    }
+
+    const today = getTodayYYYYMMDD();
+    const base = (restaurant.expiryDate && restaurant.expiryDate > today) ? restaurant.expiryDate : today;
+    const newExp = addDaysYYYYMMDD(base, plan.days);
+
+    if (!data.backendUpdated) {
+      await addDocument('subscriptionPayments', {
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name || '',
+        planId: plan.id,
+        planName: `${plan.label} Plan`,
+        billingType: plan.billingType,
+        extendDays: plan.days,
+        date: today,
+        amount: plan.amount,
+        method: methodLabel,
+        pgOrderId: orderId,
+        utr: data.utr || data.bankRef || orderId,
+        status: 'paid',
+        note: `Verified ${methodLabel} Order ${orderId}`,
+        verifiedAt: Date.now(),
+        createdAt: Date.now()
+      });
+      await updateDocument('restaurants', restaurant.id, {
+        planId: plan.id,
+        plan: `${plan.label} Plan`,
+        billingType: plan.billingType,
+        pricePerMonth: plan.amount,
+        expiryDate: newExp,
+        status: 'active',
+        isActive: true
+      });
+    }
+    return {
+      ok: true,
+      provider: methodLabel,
+      plan,
+      newExp,
+      message: `Payment Successful - ${restaurant.name || 'Restaurant'} Active till ${formatSubDate(newExp)}`
+    };
+  } catch (err) {
+    const reason = `${methodLabel} verification error: ${err?.message || 'Network unavailable'}`;
+    await addDocument('subscriptionPayments', {
+      restaurantId: restaurant.id,
+      restaurantName: restaurant.name || '',
+      planId: plan.id,
+      planName: `${plan.label} Plan`,
+      billingType: plan.billingType,
+      extendDays: plan.days,
+      date: getTodayYYYYMMDD(),
+      amount: plan.amount,
+      method: methodLabel,
+      pgOrderId: orderId,
+      status: 'failed',
+      failureReason: reason,
+      note: reason,
+      createdAt: Date.now()
+    });
+    return { ok: false, provider: methodLabel, reason, plan };
+  }
+}
+
+export function mountTenantSubscriptionPortal(containerEl, {
+  restaurant = {},
+  saasPayments = {},
+  paymentsHistory = [],
+  isExpiredGate = false,
+  onLogout = null,
+  initialPgResult = null
+} = {}) {
+  if (!containerEl) return;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  if (!containerEl.__subState) {
+    containerEl.__subState = {
+      selectedPlanId: '1m',
+      activePayTab: 'online', // 'online' | 'upi' | 'bank'
+      pgError: '',
+      pgSuccess: '',
+      utrValue: '',
+      bankUtrValue: '',
+      screenshotUrl: '',
+      bankScreenshotUrl: '',
+      submitting: false
+    };
+  }
+  const ui = containerEl.__subState;
+
+  if (initialPgResult) {
+    if (initialPgResult.ok) {
+      ui.pgSuccess = initialPgResult.message || 'Payment Successful — Subscription Activated!';
+      ui.pgError = '';
+      ui.activePayTab = 'online';
+    } else {
+      ui.pgError = initialPgResult.reason || 'Payment gateway failed.';
+      ui.pgSuccess = '';
+      ui.activePayTab = 'online';
+    }
+    if (initialPgResult.plan?.id) ui.selectedPlanId = initialPgResult.plan.id;
+  }
+
+  const r = restaurant || {};
+  const pg = saasPayments || {};
+  const upiId = pg.upiId || '9392525194@okhdfcbank';
+  const merch = pg.merchantName || 'Annapurna SaaS Billing';
+  const cfOn = !!(pg.cashfreeEnabled && pg.cashfreeAppId);
+  const puOn = !!(pg.payuEnabled && pg.payuKey);
+
+  const selectedPlan = SAAS_SUBSCRIPTION_PLANS.find(p => p.id === ui.selectedPlanId) || SAAS_SUBSCRIPTION_PLANS[0];
+  const pendingList = paymentsHistory.filter(p => String(p.status || '').toLowerCase() === 'pending');
+  const daysLeft = getDaysUntilExpiry(r.expiryDate);
+  const effStatus = isExpiredGate || daysLeft < 0 || String(r.status || '').toLowerCase() === 'expired'
+    ? 'EXPIRED'
+    : String(r.status || 'ACTIVE').toUpperCase();
+
+  const statusBadgeCls = effStatus === 'EXPIRED' || effStatus === 'PAUSED'
+    ? 'bg-red-100 text-red-700 border-red-300'
+    : effStatus === 'TRIAL'
+      ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+      : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+
+  const upiDeepLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merch)}&am=${selectedPlan.amount}&tn=${encodeURIComponent(`SaaS ${r.name || r.id || 'Renewal'} ${selectedPlan.label}`)}&cu=INR`;
+
+  const cleanWa = String(pg.whatsapp || '').replace(/\D/g, '');
+  const waHref = cleanWa
+    ? `https://wa.me/${cleanWa.startsWith('91') ? cleanWa : '91' + cleanWa}?text=${encodeURIComponent(`Hi Super Admin, I paid ₹${selectedPlan.amount} (${selectedPlan.label}) for ${r.name || r.id}. UTR: ${ui.utrValue || ui.bankUtrValue || 'Attached'}. Please verify & activate.`)}`
+    : '';
+
+  const logPgFailure = async (providerName, reason, orderId = '') => {
+    try {
+      await addDocument('subscriptionPayments', {
+        restaurantId: r.id,
+        restaurantName: r.name || '',
+        planId: selectedPlan.id,
+        planName: `${selectedPlan.label} Plan`,
+        billingType: selectedPlan.billingType,
+        extendDays: selectedPlan.days,
+        date: getTodayYYYYMMDD(),
+        amount: selectedPlan.amount,
+        method: providerName,
+        pgOrderId: orderId,
+        utr: '',
+        status: 'failed',
+        failureReason: reason,
+        note: `${providerName} failed: ${reason}`,
+        createdAt: Date.now()
+      });
+    } catch (_) {}
+  };
+
+  const render = () => {
+    const activeEl = document.activeElement;
+    const focusedId = activeEl && containerEl.contains(activeEl) ? activeEl.id : '';
+    const selStart = activeEl && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+    const selEnd = activeEl && typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : null;
+
+    const curPlan = SAAS_SUBSCRIPTION_PLANS.find(p => p.id === ui.selectedPlanId) || SAAS_SUBSCRIPTION_PLANS[0];
+    const curUpiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merch)}&am=${curPlan.amount}&tn=${encodeURIComponent(`SaaS ${r.name || r.id || 'Renewal'} ${curPlan.label}`)}&cu=INR`;
+
+    containerEl.innerHTML = `
+      <div class="space-y-4 w-full max-w-4xl mx-auto">
+        <!-- Current Subscription Summary -->
+        <div class="bg-card border ${isExpiredGate ? 'border-2 border-red-400' : 'border-warm'} rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              ${isExpiredGate ? `<div class="text-xs font-extrabold text-red-700 uppercase mb-1">⛔ Subscription Expired — Pay Now to Reactivate</div>` : ''}
+              <h2 class="font-serif-display text-xl sm:text-2xl font-bold text-main break-words">${esc(r.name || 'Restaurant Subscription')}</h2>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-warm mt-1">
+                <span>Current Plan: <strong class="text-main">${esc(r.plan || 'Trial')}</strong></span>
+                <span>•</span>
+                <span>Expiry: <strong class="text-main">${esc(formatSubDate(r.expiryDate))}</strong></span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${statusBadgeCls}">${esc(effStatus)}</span>
+              ${onLogout ? `<button type="button" id="sub-gate-logout" class="px-3 py-1.5 rounded-xl bg-gray-900 text-white text-xs font-bold">Logout</button>` : ''}
+            </div>
+          </div>
+
+          ${pendingList.length ? `
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 font-semibold">
+              ⏳ <strong>Payment Pending Verification:</strong> UTR <code class="font-mono font-bold">${esc(pendingList[0].utr || 'Submitted')}</code> (${formatINR(pendingList[0].amount)} • ${esc(formatSubDate(pendingList[0].date))}). Super Admin will activate shortly.
+            </div>
+          ` : ''}
+
+          ${ui.pgSuccess ? `
+            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-400 text-xs text-emerald-950 font-extrabold">
+              ✅ ${esc(ui.pgSuccess)}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Step A: Select Plan (3 Plan Cards) -->
+        <div class="bg-card border border-warm rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-serif-display text-lg font-bold">1. Choose Renewal Plan</h3>
+            <span class="text-xs font-bold text-brand-green">Selected: ${esc(curPlan.label)} (${formatINR(curPlan.amount)})</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            ${SAAS_SUBSCRIPTION_PLANS.map(p => {
+              const active = p.id === curPlan.id;
+              return `
+                <button type="button" data-pick-plan="${p.id}" class="text-left p-4 rounded-2xl border-2 transition ${active ? 'border-brand-green bg-emerald-50/70 shadow-sm' : 'border-warm bg-muted-warm/50 hover:border-brand-green/50'}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-sm text-main">${esc(p.label)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${active ? 'bg-brand-green text-white' : 'bg-brand-terracotta/15 text-brand-terracotta'}">${esc(p.badge)}</span>
+                  </div>
+                  <div class="font-serif-display text-2xl font-extrabold text-brand-green mt-1.5">${formatINR(p.amount)}</div>
+                  <div class="text-[11px] text-muted-warm mt-0.5">+${p.days} days • ${active ? '✓ Selected' : 'Tap to Pay Now'}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Step B: Pay Now — 3 Tabs -->
+        <div class="bg-card border border-warm rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-serif-display text-lg font-bold">2. Pay ${formatINR(curPlan.amount)} (${esc(curPlan.label)})</h3>
+            <span class="text-[11px] font-bold text-muted-warm">Select Payment Method</span>
+          </div>
+
+          <!-- 3 Payment Method Tabs -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl bg-muted-warm border border-warm text-xs font-extrabold">
+            <button type="button" data-pay-tab="online" class="py-2.5 px-3 rounded-xl text-center transition ${ui.activePayTab === 'online' ? 'bg-brand-green text-white shadow' : 'text-main hover:bg-card'}">
+              💳 Pay Online (Recommended)
+            </button>
+            <button type="button" data-pay-tab="upi" class="py-2.5 px-3 rounded-xl text-center transition ${ui.activePayTab === 'upi' ? 'bg-brand-green text-white shadow' : 'text-main hover:bg-card'}">
+              📲 Direct UPI (Manual + UTR)
+            </button>
+            <button type="button" data-pay-tab="bank" class="py-2.5 px-3 rounded-xl text-center transition ${ui.activePayTab === 'bank' ? 'bg-brand-green text-white shadow' : 'text-main hover:bg-card'}">
+              🏦 Bank Transfer &amp; History
+            </button>
+          </div>
+
+          <!-- TAB 1: PAY ONLINE (CASHFREE + PAYU) -->
+          <div class="${ui.activePayTab === 'online' ? 'space-y-4' : 'hidden'}">
+            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
+              <div class="font-extrabold text-emerald-950">⚡ Instant Auto-Activation via Online Gateway</div>
+              <p class="text-emerald-900">Pay via Credit/Debit Card, NetBanking, Wallets, or UPI Apps. Subscription activates automatically upon payment confirmation.</p>
+            </div>
+
+            ${ui.pgError ? `
+              <div id="sub-pg-err-box" class="p-4 rounded-2xl bg-red-50 border-2 border-red-400 space-y-2.5 text-xs">
+                <div class="font-extrabold text-red-800 text-sm">⚠️ Payment Gateway Issue</div>
+                <p class="text-red-700 font-semibold">${esc(ui.pgError)}</p>
+                <button type="button" id="btn-pg-fail-switch-upi" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-600 text-white font-extrabold shadow">
+                  PG Failed? Pay via Direct UPI Instead →
+                </button>
+              </div>
+            ` : ''}
+
+            ${(cfOn || puOn) ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${cfOn ? `
+                  <button type="button" id="btn-pay-cashfree" class="p-4 rounded-2xl bg-indigo-700 text-white font-extrabold text-sm shadow flex items-center justify-between gap-2 hover:opacity-95">
+                    <span>⚡ Pay with Cashfree</span>
+                    <span class="text-xs px-2.5 py-1 rounded-lg bg-white/20">${formatINR(curPlan.amount)}</span>
+                  </button>
+                ` : ''}
+                ${puOn ? `
+                  <button type="button" id="btn-pay-payu" class="p-4 rounded-2xl bg-emerald-700 text-white font-extrabold text-sm shadow flex items-center justify-between gap-2 hover:opacity-95">
+                    <span>💳 Pay with PayU</span>
+                    <span class="text-xs px-2.5 py-1 rounded-lg bg-white/20">${formatINR(curPlan.amount)}</span>
+                  </button>
+                ` : ''}
+              </div>
+              <div class="text-center pt-1">
+                <button type="button" id="btn-switch-upi-fallback" class="text-xs font-bold text-brand-terracotta underline">
+                  PG Not Working or Facing Card Error? Pay via Direct UPI Instead →
+                </button>
+              </div>
+            ` : `
+              <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs space-y-2.5">
+                <div class="font-extrabold text-amber-950">Online Payment Gateways Not Configured Yet</div>
+                <p class="text-amber-900">Super Admin has not enabled Cashfree or PayU keys yet. Pay safely right now using Direct UPI QR + UTR!</p>
+                <button type="button" id="btn-switch-upi-fallback" class="px-4 py-2.5 rounded-xl bg-brand-green text-white font-extrabold shadow">
+                  Pay via Direct UPI Instead →
+                </button>
+              </div>
+            `}
+          </div>
+
+          <!-- TAB 2: PAY VIA DIRECT UPI (FALLBACK + MANUAL UTR) -->
+          <div class="${ui.activePayTab === 'upi' ? 'space-y-4' : 'hidden'}">
+            <div class="p-3.5 rounded-2xl bg-muted-warm border border-warm space-y-1">
+              <div class="font-extrabold text-sm text-brand-green">PG Not Working? Pay Directly on UPI</div>
+              <p class="text-xs text-muted-warm">Step 1: Scan QR or pay to UPI ID • Step 2: Enter 12-digit UTR &amp; optional screenshot • Step 3: Tap "I Have Paid".</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <!-- QR + UPI ID Box -->
+              <div class="bg-muted-warm border border-warm rounded-2xl p-4 flex flex-col items-center text-center space-y-3">
+                <div class="bg-white p-3 rounded-2xl border border-warm shadow-sm">
+                  ${pg.upiQrUrl
+                    ? `<img src="${esc(pg.upiQrUrl)}" alt="Super Admin UPI QR" class="w-44 h-44 object-contain" />`
+                    : `<div id="sub-upi-qr-box" class="w-44 h-44 flex items-center justify-center"></div>`
+                  }
+                </div>
+                <div class="w-full space-y-1.5 text-xs">
+                  <div class="font-bold text-muted-warm">Pay to: <strong class="font-mono text-main break-all">${esc(upiId)}</strong></div>
+                  <div class="text-sm font-extrabold text-brand-green">Amount: ${formatINR(curPlan.amount)} (${esc(curPlan.label)})</div>
+                  <div class="flex flex-wrap gap-2 justify-center pt-1">
+                    <button type="button" id="btn-copy-saas-upi" class="px-3.5 py-2 rounded-xl bg-card border border-warm font-bold">📋 Copy UPI ID</button>
+                    <a href="${esc(curUpiLink)}" class="px-3.5 py-2 rounded-xl bg-brand-green text-white font-bold">📲 Open UPI App</a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- UTR + Screenshot + I Have Paid -->
+              <form id="sub-upi-proof-form" class="bg-muted-warm border border-warm rounded-2xl p-4 space-y-3 text-xs">
+                <div class="font-extrabold text-sm text-main">Submit UPI Payment Proof</div>
+                <div>
+                  <label class="font-bold block mb-1">UTR / Transaction ID *</label>
+                  <input id="sub-utr-input" type="text" required minlength="6" value="${esc(ui.utrValue)}" placeholder="e.g. 432198765432 (12-digit UTR)" class="w-full px-3 py-2.5 rounded-xl border border-warm bg-card font-mono font-bold" />
+                </div>
+                <div>
+                  <label class="font-bold block mb-1">Upload Payment Screenshot (Recommended)</label>
+                  <label for="sub-ss-file" class="w-full py-2.5 px-3 rounded-xl bg-card border border-warm font-bold text-center cursor-pointer block">
+                    📷 Choose Payment Screenshot
+                    <input id="sub-ss-file" type="file" accept="image/*" class="sr-only" />
+                  </label>
+                  ${ui.screenshotUrl ? `<img src="${esc(ui.screenshotUrl)}" alt="Uploaded payment proof" class="mt-2 w-24 h-24 object-cover rounded-xl border border-warm" />` : ''}
+                </div>
+                <button type="submit" ${ui.submitting ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-brand-terracotta text-white font-extrabold text-sm shadow">
+                  ${ui.submitting ? 'Submitting...' : '✓ I Have Paid'}
+                </button>
+                ${waHref ? `
+                  <a href="${esc(waHref)}" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-center">
+                    💬 Send Screenshot on WhatsApp Support
+                  </a>
+                ` : ''}
+              </form>
+            </div>
+          </div>
+
+          <!-- TAB 3: BANK TRANSFER & PAYMENT HISTORY -->
+          <div class="${ui.activePayTab === 'bank' ? 'space-y-4' : 'hidden'}">
+            ${(pg.bankName || pg.accountNo || pg.ifsc) ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div class="bg-muted-warm border border-warm rounded-2xl p-4 space-y-2 text-xs">
+                  <div class="font-extrabold text-sm text-brand-green">🏦 Bank Transfer (NEFT / IMPS / RTGS)</div>
+                  <div class="space-y-1 bg-card border border-warm rounded-xl p-3">
+                    <div><span class="text-muted-warm">Beneficiary:</span> <strong>${esc(merch)}</strong></div>
+                    ${pg.bankName ? `<div><span class="text-muted-warm">Bank:</span> <strong>${esc(pg.bankName)}</strong></div>` : ''}
+                    ${pg.accountNo ? `<div><span class="text-muted-warm">Account No:</span> <strong class="font-mono">${esc(pg.accountNo)}</strong></div>` : ''}
+                    ${pg.ifsc ? `<div><span class="text-muted-warm">IFSC:</span> <strong class="font-mono uppercase">${esc(pg.ifsc)}</strong></div>` : ''}
+                    <div><span class="text-muted-warm">Amount:</span> <strong class="text-brand-green">${formatINR(curPlan.amount)}</strong></div>
+                  </div>
+                </div>
+                <form id="sub-bank-proof-form" class="bg-muted-warm border border-warm rounded-2xl p-4 space-y-3 text-xs">
+                  <div class="font-extrabold text-sm">Submit Bank Transfer Reference</div>
+                  <div>
+                    <label class="font-bold block mb-1">IMPS / NEFT Reference / UTR *</label>
+                    <input id="sub-bank-utr-input" type="text" required minlength="4" value="${esc(ui.bankUtrValue)}" placeholder="Enter bank reference number..." class="w-full px-3 py-2.5 rounded-xl border border-warm bg-card font-mono font-bold" />
+                  </div>
+                  <div>
+                    <label class="font-bold block mb-1">Upload Transfer Receipt (Optional)</label>
+                    <label for="sub-bank-ss-file" class="w-full py-2.5 px-3 rounded-xl bg-card border border-warm font-bold text-center cursor-pointer block">
+                      📷 Choose Receipt Image
+                      <input id="sub-bank-ss-file" type="file" accept="image/*" class="sr-only" />
+                    </label>
+                    ${ui.bankScreenshotUrl ? `<img src="${esc(ui.bankScreenshotUrl)}" alt="Bank receipt" class="mt-2 w-24 h-24 object-cover rounded-xl border border-warm" />` : ''}
+                  </div>
+                  <button type="submit" ${ui.submitting ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-brand-green text-white font-extrabold text-sm shadow">✓ Submit Bank Transfer Proof</button>
+                </form>
+              </div>
+            ` : `
+              <div class="p-3.5 rounded-2xl bg-muted-warm border border-warm text-xs text-muted-warm">
+                Bank account details are not configured — please use <strong>Direct UPI</strong> or <strong>Pay Online</strong>.
+              </div>
+            `}
+
+            <!-- Payment History for This Restaurant -->
+            <div class="space-y-2">
+              <div class="font-extrabold text-sm">📜 Your Subscription Payment History</div>
+              ${paymentsHistory.length ? `
+                <div class="space-y-2">
+                  ${paymentsHistory.slice(0, 15).map(p => {
+                    const st = String(p.status || 'paid').toLowerCase();
+                    const cls = st === 'pending'
+                      ? 'bg-amber-100 text-amber-900'
+                      : st === 'failed'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-emerald-100 text-emerald-800';
+                    const lbl = st === 'pending' ? 'Pending Verification' : st === 'failed' ? 'Failed' : 'Paid';
+                    return `
+                      <div class="p-3 rounded-2xl border border-warm bg-muted-warm/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div class="font-extrabold">${esc(p.planName || 'Subscription')} • ${formatINR(p.amount)} (${esc(p.method || 'UPI')})</div>
+                          <div class="text-[11px] text-muted-warm font-mono">
+                            ${esc(formatSubDate(p.date))} ${p.utr ? `• UTR: ${esc(p.utr)}` : p.pgOrderId ? `• Ref: ${esc(p.pgOrderId)}` : ''}
+                          </div>
+                          ${st === 'failed' && p.failureReason ? `<div class="text-[11px] text-red-700 mt-0.5">${esc(p.failureReason)}</div>` : ''}
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${cls}">${lbl}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `<div class="p-4 rounded-2xl bg-muted-warm text-center text-xs text-muted-warm">No subscription payments recorded yet.</div>`}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Mount QR Code if on Direct UPI tab and no uploaded QR URL
+    if (ui.activePayTab === 'upi' && !pg.upiQrUrl && typeof window.QRCode !== 'undefined') {
+      const qrBox = containerEl.querySelector('#sub-upi-qr-box');
+      if (qrBox) {
+        qrBox.innerHTML = '';
+        try {
+          new window.QRCode(qrBox, { text: curUpiLink, width: 170, height: 170, correctLevel: window.QRCode.CorrectLevel.M });
+        } catch (_) {}
+      }
+    }
+
+    // Wire events
+    const logoutBtn = containerEl.querySelector('#sub-gate-logout');
+    if (logoutBtn && typeof onLogout === 'function') logoutBtn.onclick = onLogout;
+
+    containerEl.querySelectorAll('[data-pick-plan]').forEach(btn => {
+      btn.onclick = () => {
+        ui.selectedPlanId = btn.dataset.pickPlan;
+        render();
+      };
+    });
+
+    containerEl.querySelectorAll('[data-pay-tab]').forEach(btn => {
+      btn.onclick = () => {
+        ui.activePayTab = btn.dataset.payTab;
+        render();
+      };
+    });
+
+    const switchUpi = () => {
+      ui.activePayTab = 'upi';
+      render();
+    };
+    const fb1 = containerEl.querySelector('#btn-pg-fail-switch-upi');
+    const fb2 = containerEl.querySelector('#btn-switch-upi-fallback');
+    if (fb1) fb1.onclick = switchUpi;
+    if (fb2) fb2.onclick = switchUpi;
+
+    const copyBtn = containerEl.querySelector('#btn-copy-saas-upi');
+    if (copyBtn) {
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(upiId);
+          showToast(`Copied UPI ID: ${upiId}`, 'success');
+        } catch (_) {
+          showToast(`UPI ID: ${upiId}`, 'info');
+        }
+      };
+    }
+
+    // Cashfree Checkout Handler
+    const cfBtn = containerEl.querySelector('#btn-pay-cashfree');
+    if (cfBtn) {
+      cfBtn.onclick = async () => {
+        const orderId = `CF_${(r.slug || r.id || 'rest').slice(0, 12)}_${Date.now()}`;
+        const endpoint = (pg.cashfreeOrderEndpoint || '').trim();
+        if (!endpoint) {
+          const reason = 'Cashfree backend order endpoint URL is not configured in Super Admin Settings.';
+          ui.pgError = reason;
+          await logPgFailure('Cashfree', reason, orderId);
+          render();
+          return;
+        }
+        cfBtn.disabled = true;
+        cfBtn.textContent = 'Connecting to Cashfree...';
+        try {
+          const retUrl = `${location.origin}${location.pathname}?restaurant=${encodeURIComponent(r.slug || r.id)}&tab=subscription&pg=cashfree&pg_order_id=${encodeURIComponent(orderId)}&plan=${encodeURIComponent(curPlan.id)}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              orderId,
+              amount: curPlan.amount,
+              currency: 'INR',
+              restaurantId: r.id,
+              restaurantName: r.name || '',
+              planId: curPlan.id,
+              planName: `${curPlan.label} Plan`,
+              billingType: curPlan.billingType,
+              extendDays: curPlan.days,
+              customerPhone: r.phone || '9999999999',
+              customerEmail: r.email || 'owner@myqrorder.com',
+              returnUrl: retUrl
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.payment_session_id) {
+            throw new Error(data.message || data.error || `Cashfree order creation failed (HTTP ${res.status}).`);
+          }
+          if (typeof window.Cashfree !== 'function') {
+            throw new Error('Cashfree JS SDK did not load (check internet connection).');
+          }
+          const cashfree = window.Cashfree({ mode: pg.cashfreeMode === 'production' ? 'production' : 'sandbox' });
+          const result = await cashfree.checkout({
+            paymentSessionId: data.payment_session_id,
+            redirectTarget: '_self'
+          });
+          if (result && result.error) {
+            throw new Error(result.error.message || 'Cashfree checkout error.');
+          }
+        } catch (err) {
+          const reason = err?.message || 'Cashfree payment gateway unavailable.';
+          ui.pgError = reason;
+          await logPgFailure('Cashfree', reason, orderId);
+          showToast('Cashfree failed — switch to Direct UPI below', 'error');
+          render();
+        }
+      };
+    }
+
+    // PayU Checkout Handler
+    const puBtn = containerEl.querySelector('#btn-pay-payu');
+    if (puBtn) {
+      puBtn.onclick = async () => {
+        const txnid = `PU_${Date.now()}`;
+        const endpoint = (pg.payuHashEndpoint || '').trim();
+        if (!endpoint) {
+          const reason = 'PayU backend hash endpoint URL is not configured in Super Admin Settings.';
+          ui.pgError = reason;
+          await logPgFailure('PayU', reason, txnid);
+          render();
+          return;
+        }
+        puBtn.disabled = true;
+        puBtn.textContent = 'Connecting to PayU...';
+        try {
+          const baseRet = `${location.origin}${location.pathname}?restaurant=${encodeURIComponent(r.slug || r.id)}&tab=subscription&pg=payu&txnid=${encodeURIComponent(txnid)}&plan=${encodeURIComponent(curPlan.id)}`;
+          const surl = `${baseRet}&pg_status=success`;
+          const furl = `${baseRet}&pg_status=failure`;
+          const productinfo = `${curPlan.label} SaaS Plan`;
+          const firstname = (r.ownerName || r.name || 'Restaurant').slice(0, 40);
+          const email = r.email || 'owner@myqrorder.com';
+          const phone = (r.phone || '9999999999').replace(/\D/g, '').slice(-10) || '9999999999';
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              key: pg.payuKey,
+              txnid,
+              amount: String(curPlan.amount),
+              productinfo,
+              firstname,
+              email,
+              phone,
+              surl,
+              furl,
+              udf1: r.id,
+              udf2: curPlan.id,
+              udf3: String(curPlan.days)
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.hash) {
+            throw new Error(data.message || data.error || `PayU hash generation failed (HTTP ${res.status}).`);
+          }
+          const form = document.createElement('form');
+          form.method = 'POST';
+          form.action = pg.payuMode === 'live' ? 'https://secure.payu.in/_payment' : 'https://test.payu.in/_payment';
+          const fields = {
+            key: pg.payuKey,
+            txnid,
+            amount: String(curPlan.amount),
+            productinfo,
+            firstname,
+            email,
+            phone,
+            surl,
+            furl,
+            udf1: r.id,
+            udf2: curPlan.id,
+            udf3: String(curPlan.days),
+            hash: data.hash
+          };
+          Object.entries(fields).forEach(([k, v]) => {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = k;
+            inp.value = v;
+            form.appendChild(inp);
+          });
+          document.body.appendChild(form);
+          form.submit();
+        } catch (err) {
+          const reason = err?.message || 'PayU payment gateway unavailable.';
+          ui.pgError = reason;
+          await logPgFailure('PayU', reason, txnid);
+          showToast('PayU failed — switch to Direct UPI below', 'error');
+          render();
+        }
+      };
+    }
+
+    // Direct UPI Proof Form
+    const utrInp = containerEl.querySelector('#sub-utr-input');
+    if (utrInp) utrInp.oninput = (e) => { ui.utrValue = e.target.value; };
+    const ssInp = containerEl.querySelector('#sub-ss-file');
+    if (ssInp) {
+      ssInp.onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        showToast('Uploading payment screenshot...', 'info');
+        ui.screenshotUrl = await uploadImageAsset(f, 'payment_proofs');
+        render();
+        showToast('Screenshot attached! Now click I Have Paid.', 'success');
+      };
+    }
+    const upiForm = containerEl.querySelector('#sub-upi-proof-form');
+    if (upiForm) {
+      upiForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const utr = (ui.utrValue || '').trim();
+        if (utr.length < 6) {
+          return showToast('Please enter a valid UTR / Transaction ID (min 6 chars)', 'error');
+        }
+        ui.submitting = true;
+        render();
+        try {
+          await addDocument('subscriptionPayments', {
+            restaurantId: r.id,
+            restaurantName: r.name || '',
+            planId: curPlan.id,
+            planName: `${curPlan.label} Plan`,
+            billingType: curPlan.billingType,
+            extendDays: curPlan.days,
+            date: getTodayYYYYMMDD(),
+            amount: curPlan.amount,
+            method: 'UPI',
+            utr,
+            screenshotUrl: ui.screenshotUrl || '',
+            status: 'pending',
+            note: `Direct UPI UTR: ${utr}`,
+            createdAt: Date.now()
+          });
+          ui.utrValue = '';
+          ui.screenshotUrl = '';
+          ui.pgError = '';
+          ui.pgSuccess = 'Payment submitted for verification. Super Admin will activate shortly.';
+          showToast('Payment submitted for verification. Super Admin will activate shortly.', 'success');
+        } finally {
+          ui.submitting = false;
+          render();
+        }
+      };
+    }
+
+    // Bank Transfer Proof Form
+    const bankUtrInp = containerEl.querySelector('#sub-bank-utr-input');
+    if (bankUtrInp) bankUtrInp.oninput = (e) => { ui.bankUtrValue = e.target.value; };
+    const bankSsInp = containerEl.querySelector('#sub-bank-ss-file');
+    if (bankSsInp) {
+      bankSsInp.onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        showToast('Uploading receipt...', 'info');
+        ui.bankScreenshotUrl = await uploadImageAsset(f, 'payment_proofs');
+        render();
+        showToast('Receipt attached!', 'success');
+      };
+    }
+    const bankForm = containerEl.querySelector('#sub-bank-proof-form');
+    if (bankForm) {
+      bankForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const utr = (ui.bankUtrValue || '').trim();
+        if (utr.length < 4) {
+          return showToast('Enter valid Bank Transfer Reference / UTR', 'error');
+        }
+        ui.submitting = true;
+        render();
+        try {
+          await addDocument('subscriptionPayments', {
+            restaurantId: r.id,
+            restaurantName: r.name || '',
+            planId: curPlan.id,
+            planName: `${curPlan.label} Plan`,
+            billingType: curPlan.billingType,
+            extendDays: curPlan.days,
+            date: getTodayYYYYMMDD(),
+            amount: curPlan.amount,
+            method: 'Bank Transfer',
+            utr,
+            screenshotUrl: ui.bankScreenshotUrl || '',
+            status: 'pending',
+            note: `Bank Transfer Ref: ${utr}`,
+            createdAt: Date.now()
+          });
+          ui.bankUtrValue = '';
+          ui.bankScreenshotUrl = '';
+          ui.pgSuccess = 'Bank transfer proof submitted for verification. Super Admin will activate shortly.';
+          showToast('Payment submitted for verification. Super Admin will activate shortly.', 'success');
+        } finally {
+          ui.submitting = false;
+          render();
+        }
+      };
+    }
+
+    if (focusedId) {
+      const nextFocus = containerEl.querySelector(`#${CSS.escape(focusedId)}`);
+      if (nextFocus) {
+        nextFocus.focus();
+        if (selStart !== null && typeof nextFocus.setSelectionRange === 'function') {
+          try { nextFocus.setSelectionRange(selStart, selEnd ?? selStart); } catch (_) {}
+        }
+      }
+    }
+  };
+
+  render();
+}
+
+export function renderSubscriptionBlocked(containerEl, restaurant, {
+  isCustomer = false,
+  onLogout = null,
+  saasPayments = null,
+  paymentsHistory = [],
+  initialPgResult = null
+} = {}) {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const restName = esc(restaurant?.name || 'This Restaurant');
   const statusLbl = esc((restaurant?.status || 'expired').toUpperCase());
   const expLbl = restaurant?.expiryDate ? `Expiry: ${esc(restaurant.expiryDate)}` : '';
-  containerEl.innerHTML = `
-    <div class="min-h-screen flex items-center justify-center p-5 bg-cream">
-      <div class="max-w-md w-full bg-card border-2 border-red-300 rounded-3xl shadow-xl p-6 text-center space-y-4">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-100 text-red-700 text-3xl">⛔</div>
-        <h1 class="font-serif-display text-2xl font-bold text-red-700">Subscription Expired - Contact Super Admin</h1>
-        <p class="text-sm text-main font-semibold">${restName}</p>
-        <p class="text-xs text-muted-warm">
-          Status: <strong>${statusLbl}</strong> ${expLbl ? `• ${expLbl}` : ''}.<br/>
-          ${isCustomer
-            ? 'Online QR menu and table ordering are temporarily unavailable for this restaurant.'
-            : 'Manager & staff portal access is locked until the subscription is renewed or resumed by the Super Admin.'}
-        </p>
-        <div class="flex flex-wrap gap-2 justify-center pt-2">
-          ${onLogout ? `<button id="sub-blocked-logout" class="px-5 py-2.5 rounded-xl bg-gray-900 text-white text-xs font-bold">Logout / Switch Account</button>` : ''}
-          <a href="/super-admin" class="px-5 py-2.5 rounded-xl bg-brand-green text-white text-xs font-bold">Super Admin Portal</a>
+
+  if (isCustomer) {
+    containerEl.innerHTML = `
+      <div class="min-h-screen flex items-center justify-center p-5 bg-cream">
+        <div class="max-w-md w-full bg-card border-2 border-red-300 rounded-3xl shadow-xl p-6 text-center space-y-4">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-100 text-red-700 text-3xl">⛔</div>
+          <h1 class="font-serif-display text-2xl font-bold text-red-700">Subscription Expired - Contact Super Admin</h1>
+          <p class="text-sm text-main font-semibold">${restName}</p>
+          <p class="text-xs text-muted-warm">
+            Status: <strong>${statusLbl}</strong> ${expLbl ? `• ${expLbl}` : ''}.<br/>
+            Online QR menu and table ordering are temporarily unavailable for this restaurant.
+          </p>
         </div>
       </div>
-    </div>
-  `;
-  const btn = containerEl.querySelector('#sub-blocked-logout');
-  if (btn && typeof onLogout === 'function') btn.onclick = onLogout;
+    `;
+    return;
+  }
+
+  let mount = containerEl.querySelector('#sub-blocked-portal-mount');
+  if (!mount) {
+    containerEl.innerHTML = `
+      <div class="min-h-screen bg-cream p-3 sm:p-6 overflow-x-hidden">
+        <div id="sub-blocked-portal-mount" class="w-full max-w-4xl mx-auto"></div>
+      </div>
+    `;
+    mount = containerEl.querySelector('#sub-blocked-portal-mount');
+  }
+  mountTenantSubscriptionPortal(mount, {
+    restaurant,
+    saasPayments: saasPayments || { upiId: '9392525194@okhdfcbank', merchantName: 'Annapurna SaaS Billing' },
+    paymentsHistory,
+    isExpiredGate: true,
+    onLogout,
+    initialPgResult
+  });
 }
 
 // Reusable Multi-Tenant Staff Auth Gate (Super Admin, Manager Email+Password, Staff PIN + Branch/Restaurant scoping)

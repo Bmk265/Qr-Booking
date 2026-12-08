@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <meta name="apple-mobile-web-app-title" content="QR Order Login" />
+  <title>Login — Staff, Manager &amp; Admin Portal</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen flex flex-col">
+  <header class="bg-brand-green text-white px-4 py-3 shadow-sm">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <a href="/" class="font-serif-display text-lg font-bold flex items-center gap-2">
+        <span>🍽️</span><span>QR Order SaaS</span>
+      </a>
+      <div class="flex flex-wrap items-center gap-2 font-bold">
+        <a href="/" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">← Home</a>
+        <a href="/plans" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">Plans</a>
+        <a href="/r/demo-restaurant" class="px-3 py-1.5 rounded-xl bg-amber-400 text-black font-extrabold">Live Demo</a>
+        <a href="/register" class="px-3 py-1.5 rounded-xl bg-brand-terracotta text-white font-extrabold">Start Free Trial</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col justify-center">
+    <div id="login-gate"></div>
+  </main>
+
+  <div id="login-footer-slot"></div>
+
+  <script type="module">
+    import {
+      initBackend, onAuthStateChangedListener, isSuperAdminRole,
+      setActiveRestaurantId, detectTenantFromLocation
+    } from '/firebase-config.js';
+    import { applyThemeFromStorage, renderStaffAuthGate, mountNextWaveFooter } from '/app.js';
+
+    applyThemeFromStorage();
+    mountNextWaveFooter({ containerEl: document.getElementById('login-footer-slot') });
+
+    const allowedRoles = ['super_admin', 'superAdmin', 'admin', 'manager', 'kitchen', 'counter', 'waiter'];
+    const params = new URLSearchParams(location.search);
+    const nextParam = (params.get('next') || '').trim();
+    const restParam = (params.get('restaurant') || params.get('restaurantId') || '').trim();
+
+    function redirectAfterLogin(user) {
+      if (!user || !user.isActive || !allowedRoles.includes(user.role)) return;
+      if (user.restaurantId && user.restaurantId !== '*') {
+        setActiveRestaurantId(user.restaurantId);
+      }
+      if (nextParam && nextParam.startsWith('/')) {
+        const u = new URL(nextParam, location.origin);
+        if (restParam && !u.searchParams.get('restaurant')) u.searchParams.set('restaurant', restParam);
+        location.replace(u.pathname + u.search);
+        return;
+      }
+      if (isSuperAdminRole(user.role)) {
+        location.replace('/super-admin');
+        return;
+      }
+      const slugOrId = restParam || (user.restaurantId && user.restaurantId !== '*' ? user.restaurantId : '');
+      const qs = slugOrId ? `?restaurant=${encodeURIComponent(slugOrId)}` : '';
+      if (user.role === 'kitchen') {
+        location.replace(`/kitchen${qs}`);
+      } else if (user.role === 'counter') {
+        location.replace(`/counter${qs}`);
+      } else {
+        location.replace(`/manager${qs}`);
+      }
+    }
+
+    await initBackend();
+
+    onAuthStateChangedListener((user) => {
+      if (user && user.isActive && allowedRoles.includes(user.role)) {
+        redirectAfterLogin(user);
+      } else {
+        const hint = detectTenantFromLocation();
+        renderStaffAuthGate(
+          document.getElementById('login-gate'),
+          allowedRoles,
+          'Staff, Manager & Admin Login',
+          redirectAfterLogin,
+          { mode: hint.type === 'mainRoot' ? 'manager' : 'manager' }
+        );
+      }
+    });
+  </script>
+</body>
+</html>

@@ -107,12 +107,14 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
   const normPath = pathname.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(loc.search || '');
   const qRest = (params.get('restaurant') || params.get('restaurantId') || '').trim();
-  const pathMatch = pathname.match(/^\/r\/([^/?#]+)/i);
+  const pathMatch = pathname.match(/^\/r\/([^/?#]+)(?:\/table\/([^/?#]+))?/i);
   const pathSlug = pathMatch ? decodeURIComponent(pathMatch[1]).trim() : '';
+  const pathTable = (pathMatch && pathMatch[2]) ? decodeURIComponent(pathMatch[2]).trim().toUpperCase() : '';
 
   const KNOWN_STATIC_PATHS = new Set([
     '/', '/index', '/index.html',
     '/landing', '/landing.html',
+    '/login', '/login.html',
     '/register', '/register.html',
     '/plans', '/plans.html',
     '/blocked', '/blocked.html',
@@ -149,28 +151,28 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
     cleanHost.endsWith('.pages.dev');
 
   if (subSlug && !subSlug.includes('.')) {
-    return { explicit: true, type: 'subdomain', host: cleanHost, slug: subSlug.toLowerCase(), query: qRest, customHost: '' };
+    return { explicit: true, type: 'subdomain', host: cleanHost, slug: subSlug.toLowerCase(), query: qRest, customHost: '', table: '' };
   }
   if (pathSlug) {
-    return { explicit: true, type: 'path', host: cleanHost, slug: pathSlug.toLowerCase(), query: qRest, customHost: '' };
+    return { explicit: true, type: 'path', host: cleanHost, slug: pathSlug.toLowerCase(), query: qRest, customHost: '', table: pathTable };
   }
   if (qRest) {
-    return { explicit: true, type: 'query', host: cleanHost, slug: qRest.toLowerCase(), query: qRest, customHost: '' };
+    return { explicit: true, type: 'query', host: cleanHost, slug: qRest.toLowerCase(), query: qRest, customHost: '', table: '' };
   }
   if (!KNOWN_STATIC_PATHS.has(normPath.toLowerCase())) {
     const singleSeg = normPath.match(/^\/([^/]+)$/);
     if (singleSeg) {
-      return { explicit: true, type: 'path', host: cleanHost, slug: decodeURIComponent(singleSeg[1]).trim().toLowerCase(), query: qRest, customHost: '' };
+      return { explicit: true, type: 'path', host: cleanHost, slug: decodeURIComponent(singleSeg[1]).trim().toLowerCase(), query: qRest, customHost: '', table: '' };
     }
-    return { explicit: true, type: 'notFound', host: cleanHost, slug: normPath, query: qRest, customHost: '' };
+    return { explicit: true, type: 'notFound', host: cleanHost, slug: normPath, query: qRest, customHost: '', table: '' };
   }
   if (cleanHost && !isPlatformHost) {
-    return { explicit: true, type: 'customDomain', host: cleanHost, slug: '', query: '', customHost: cleanHost };
+    return { explicit: true, type: 'customDomain', host: cleanHost, slug: '', query: '', customHost: cleanHost, table: '' };
   }
-  if (cfgPlatformDomain && cleanHost === cfgPlatformDomain) {
-    return { explicit: true, type: 'mainRoot', host: cleanHost, slug: '', query: '', customHost: '' };
+  if (isPlatformHost && (normPath === '/' || normPath === '/index' || normPath === '/index.html' || normPath === '/landing' || normPath === '/landing.html')) {
+    return { explicit: true, type: 'mainRoot', host: cleanHost, slug: '', query: '', customHost: '', table: '' };
   }
-  return { explicit: false, type: 'none', host: cleanHost, slug: '', query: '', customHost: '' };
+  return { explicit: false, type: 'none', host: cleanHost, slug: '', query: '', customHost: '', table: '' };
 }
 
 export async function fetchAllRestaurants() {
@@ -384,10 +386,9 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = false } = 
     return { found: false, restaurant: null, matchedBy: 'mainRoot', hint, reason: 'Specify a restaurant path /r/{slug} or ?restaurant= parameter.' };
   }
 
-  // 7. Platform root (/) only: NEVER override an explicit slug/subdomain/query/customDomain
-  if (allowDefaultOnPlatform) {
-    const activeId = getActiveRestaurantId();
-    const byActive = restaurants.find(r => r.id === activeId && r.isActive !== false) || restaurants.find(r => r.isActive !== false) || restaurants[0] || null;
+  // 7. Only when explicitly requested by a dedicated tool page (e.g. /book.html without slug)
+  if (allowDefaultOnPlatform && hint.type !== 'mainRoot') {
+    const byActive = restaurants.find(r => r.isActive !== false && !isDemoRestaurant(r)) || restaurants.find(r => r.isActive !== false) || restaurants[0] || null;
     if (byActive) {
       setActiveRestaurantId(byActive.id);
       return { found: true, restaurant: byActive, matchedBy: 'default', hint };

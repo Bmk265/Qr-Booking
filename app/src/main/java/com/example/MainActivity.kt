@@ -119,7 +119,7 @@ fun AnnapurnaSuiteScreen(baseUrl: String) {
 
   val targetUrl = remember(baseUrl, activeSection, selectedTable) {
     if (activeSection == AppSection.MENU) {
-      "$baseUrl/${activeSection.path}?table=$selectedTable"
+      "$baseUrl/r/annapurna?table=$selectedTable"
     } else {
       "$baseUrl/${activeSection.path}"
     }

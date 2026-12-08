@@ -74,7 +74,7 @@
     await initBackend();
 
     const params = new URLSearchParams(location.search);
-    const resolved = await resolveTenantContext({ allowDefaultOnPlatform: true });
+    const resolved = await resolveTenantContext({ allowDefaultOnPlatform: false });
     let restId = resolved?.restaurant?.id || getActiveRestaurantId();
     let currentUser = null;
     let unsubRest = null;

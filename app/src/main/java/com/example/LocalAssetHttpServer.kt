@@ -76,6 +76,7 @@ class LocalAssetHttpServer(private val assets: AssetManager) {
               "kitchen" to "kitchen.html",
               "counter" to "counter.html",
               "register" to "register.html",
+              "login" to "login.html",
               "plans" to "plans.html",
               "blocked" to "blocked.html",
               "payment-waiting" to "payment-waiting.html",

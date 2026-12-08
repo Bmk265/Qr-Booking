@@ -14,11 +14,11 @@
 <body class="bg-cream text-main min-h-screen flex flex-col">
   <header class="bg-brand-green text-white px-4 py-3 shadow-sm">
     <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-      <a href="/?landing=1" class="font-serif-display text-lg font-bold flex items-center gap-2">
-        <span>🍽️</span><span>QR Menu SaaS</span>
+      <a href="/" class="font-serif-display text-lg font-bold flex items-center gap-2">
+        <span>🍽️</span><span>QR Order</span>
       </a>
       <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-        <a id="plans-back-mgr" href="/manager" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">Manager Dashboard</a>
+        <a id="plans-back-mgr" href="/login?next=/manager" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">Login</a>
         <a href="/register" class="px-3 py-1.5 rounded-xl bg-brand-terracotta text-white">Start Free Trial</a>
       </div>
     </div>
@@ -120,7 +120,7 @@
         <p class="text-xs text-muted-warm">Start your 10-day free trial first, or sign in to your existing restaurant manager account to pay and activate instantly.</p>
         <div class="flex flex-wrap justify-center gap-3">
           <a href="/register" class="px-5 py-3 rounded-2xl bg-brand-terracotta text-white text-xs font-extrabold shadow">🚀 Start 10 Days Free Trial</a>
-          <a href="/manager?tab=subscription" class="px-5 py-3 rounded-2xl bg-brand-green text-white text-xs font-extrabold shadow">🔐 Sign In to Pay</a>
+          <a href="/login?next=/plans" class="px-5 py-3 rounded-2xl bg-brand-green text-white text-xs font-extrabold shadow">🔐 Sign In to Pay</a>
         </div>
       </div>
       <div id="plans-portal-mount"></div>

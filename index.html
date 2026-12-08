@@ -24,79 +24,166 @@
   <!-- Public SaaS Landing Page (root / ?landing=1 / /landing) -->
   <section id="saas-landing-view" class="hidden min-h-screen flex flex-col bg-cream text-main no-print">
     <header class="bg-brand-green text-white px-4 py-3 shadow-sm sticky top-0 z-30">
-      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-        <div class="font-serif-display text-lg sm:text-xl font-bold flex items-center gap-2">
-          <span>🍽️</span><span>QR Menu SaaS</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <a href="/plans" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">View Plans</a>
-          <a href="/r/demo?table=T4" class="px-3 py-1.5 rounded-xl bg-amber-400 text-black font-extrabold">Live Demo</a>
-          <a href="/manager" class="px-3 py-1.5 rounded-xl bg-white text-brand-green font-extrabold">Login</a>
-          <a href="/register" class="px-3 py-1.5 rounded-xl bg-brand-terracotta text-white font-extrabold">Start Free Trial</a>
-        </div>
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <a href="/" class="font-serif-display text-lg sm:text-xl font-bold flex items-center gap-2 shrink-0">
+          <span>🍽️</span><span>QR Order</span>
+        </a>
+        <nav class="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <a href="#landing-features" class="px-2.5 py-1.5 rounded-xl hover:bg-white/15">Features</a>
+          <a href="#landing-plans" class="px-2.5 py-1.5 rounded-xl hover:bg-white/15">Plans</a>
+          <a href="/r/demo-restaurant" class="px-2.5 py-1.5 rounded-xl hover:bg-white/15">Demo</a>
+          <a href="/login" class="px-3 py-1.5 rounded-xl bg-white text-brand-green font-extrabold shadow-sm">Login</a>
+          <a href="/register" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white font-extrabold shadow-sm hover:bg-emerald-400">Start Free Trial</a>
+        </nav>
       </div>
     </header>
 
-    <div class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 sm:py-14 space-y-10">
-      <div class="bg-card border border-warm rounded-3xl p-6 sm:p-10 shadow-xl text-center space-y-5">
+    <div class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 sm:py-12 space-y-12">
+      <!-- Hero Section -->
+      <div class="bg-card border border-warm rounded-3xl p-6 sm:p-12 shadow-xl text-center space-y-5">
         <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wide">
-          🚀 Zero Commission • QR Menu • KOT • GST Billing
+          🚀 10 Days Free Trial • Zero Commission
         </span>
         <h1 class="font-serif-display text-3xl sm:text-5xl font-extrabold text-main leading-tight max-w-3xl mx-auto">
-          QR Menu, Table Ordering &amp; Kitchen KOT for Modern Restaurants
+          QR Ordering For Your Restaurant
         </h1>
-        <p class="text-xs sm:text-base text-muted-warm max-w-2xl mx-auto leading-relaxed">
-          Let guests scan table QR codes to order in English, Hindi, or Telugu — with live Kitchen Display, Takeaway Counters, UPI Payment Verification &amp; GST Tax Invoices.
+        <p class="text-sm sm:text-lg text-muted-warm max-w-2xl mx-auto leading-relaxed">
+          Customer scans QR, orders from phone, kitchen gets KOT, you get paid - No app download needed.
         </p>
         <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 pt-2">
-          <a href="/register" class="px-6 py-3.5 rounded-2xl bg-brand-terracotta text-white font-extrabold text-sm shadow-lg hover:opacity-95 transition">
-            🎉 Start Free Trial - 10 Days Free
+          <a href="/register" class="px-6 py-3.5 rounded-2xl bg-brand-green text-white font-extrabold text-sm shadow-lg hover:opacity-95 transition">
+            🎉 Start 10 Days Free Trial
           </a>
-          <a href="/manager" class="px-6 py-3.5 rounded-2xl bg-brand-green text-white font-extrabold text-sm shadow hover:opacity-95 transition">
-            🔐 Login
+          <a href="/r/demo-restaurant" class="px-6 py-3.5 rounded-2xl bg-amber-400 text-black font-extrabold text-sm shadow hover:opacity-95 transition">
+            🎭 View Live Demo
           </a>
-          <a href="/plans" class="px-6 py-3.5 rounded-2xl bg-card border-2 border-warm text-main font-extrabold text-sm hover:bg-muted-warm transition">
-            💳 View Plans
-          </a>
-          <a href="/r/demo?table=T4" class="px-6 py-3.5 rounded-2xl bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-sm hover:bg-amber-200 transition">
-            🎭 Try Live Demo
+          <a href="https://wa.me/917730048665?text=Hi%20NextWave%20Services%2C%20I%20want%20QR%20Ordering%20for%20my%20restaurant." target="_blank" rel="noopener" class="px-6 py-3.5 rounded-2xl bg-emerald-600 text-white font-extrabold text-sm shadow hover:opacity-95 transition">
+            💬 WhatsApp Us
           </a>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
-          <div class="text-2xl">📲</div>
-          <h2 class="font-serif-display text-base font-bold">Instant Table QR</h2>
-          <p class="text-muted-warm">Shared table cart, live order tracking, Call Waiter &amp; Ask for Bill from any phone.</p>
+      <!-- How It Works (4 Steps) -->
+      <section class="space-y-4">
+        <div class="text-center">
+          <h2 class="font-serif-display text-2xl sm:text-3xl font-bold">How It Works</h2>
+          <p class="text-xs sm:text-sm text-muted-warm mt-1">Go live in 30 seconds — built for Indian restaurants &amp; cafes</p>
         </div>
-        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
-          <div class="text-2xl">🍳</div>
-          <h2 class="font-serif-display text-base font-bold">Live Kitchen KOT</h2>
-          <p class="text-muted-warm">Real-time ticket audio alerts, station filtering &amp; 1-tap Preparing / Ready status.</p>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-center text-xs">
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-2 shadow-sm">
+            <div class="text-3xl">📷</div>
+            <div class="font-extrabold text-brand-terracotta uppercase text-[10px]">Step 1</div>
+            <h3 class="font-serif-display text-base font-bold">Scan QR</h3>
+            <p class="text-muted-warm">Guest scans table QR with any phone camera.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-2 shadow-sm">
+            <div class="text-3xl">🍲</div>
+            <div class="font-extrabold text-brand-terracotta uppercase text-[10px]">Step 2</div>
+            <h3 class="font-serif-display text-base font-bold">Order</h3>
+            <p class="text-muted-warm">Browse menu with photos, add-ons &amp; offers.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-2 shadow-sm">
+            <div class="text-3xl">👨‍🍳</div>
+            <div class="font-extrabold text-brand-terracotta uppercase text-[10px]">Step 3</div>
+            <h3 class="font-serif-display text-base font-bold">KOT</h3>
+            <p class="text-muted-warm">Kitchen display receives live KOT with sound alert.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-2 shadow-sm">
+            <div class="text-3xl">💳</div>
+            <div class="font-extrabold text-brand-terracotta uppercase text-[10px]">Step 4</div>
+            <h3 class="font-serif-display text-base font-bold">Pay</h3>
+            <p class="text-muted-warm">Instant UPI QR / Cash payment &amp; GST Tax Invoice.</p>
+          </div>
         </div>
-        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
-          <div class="text-2xl">🧾</div>
-          <h2 class="font-serif-display text-base font-bold">GST &amp; Thermal Bills</h2>
-          <p class="text-muted-warm">CGST/SGST/FSSAI invoices, A4 PDF, 80mm/58mm thermal receipts &amp; dynamic UPI QR.</p>
-        </div>
-        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
-          <div class="text-2xl">💬</div>
-          <h2 class="font-serif-display text-base font-bold">WhatsApp &amp; Offers</h2>
-          <p class="text-muted-warm">Coupons, Happy Hours, Takeaway Parcels &amp; WhatsApp order updates with 0% commission.</p>
-        </div>
-      </div>
+      </section>
 
-      <div class="bg-brand-green text-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+      <!-- Features Grid (6 Cards) -->
+      <section id="landing-features" class="space-y-4">
+        <div class="text-center">
+          <h2 class="font-serif-display text-2xl sm:text-3xl font-bold">Everything Your Restaurant Needs</h2>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-1.5 shadow-sm">
+            <div class="text-2xl">📱</div>
+            <h3 class="font-serif-display text-lg font-bold">QR Menu</h3>
+            <p class="text-muted-warm">Shared table cart, Veg/Non-Veg filters, photos, add-ons &amp; multi-language support.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-1.5 shadow-sm">
+            <div class="text-2xl">🍳</div>
+            <h3 class="font-serif-display text-lg font-bold">KOT</h3>
+            <p class="text-muted-warm">Live Kitchen Display System with new-order ring, station views &amp; 1-tap Ready updates.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-1.5 shadow-sm">
+            <div class="text-2xl">🧾</div>
+            <h3 class="font-serif-display text-lg font-bold">Bills with GST</h3>
+            <p class="text-muted-warm">CGST/SGST/FSSAI breakdown, 58mm/80mm thermal receipts &amp; downloadable PDF invoices.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-1.5 shadow-sm">
+            <div class="text-2xl">🛍️</div>
+            <h3 class="font-serif-display text-lg font-bold">Takeaway</h3>
+            <p class="text-muted-warm">Self-pickup parcels with ASAP or scheduled time &amp; Walk-in counter billing.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-1.5 shadow-sm">
+            <div class="text-2xl">🪑</div>
+            <h3 class="font-serif-display text-lg font-bold">Table Booking</h3>
+            <p class="text-muted-warm">Online table reservations with instant manager confirmation &amp; table management.</p>
+          </div>
+          <div class="bg-card border border-warm rounded-2xl p-5 space-y-1.5 shadow-sm">
+            <div class="text-2xl">💬</div>
+            <h3 class="font-serif-display text-lg font-bold">WhatsApp Orders</h3>
+            <p class="text-muted-warm">Share digital bills, order updates &amp; festival offers directly on customer WhatsApp.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Demo Section (ONLY link to see restaurant menu from landing) -->
+      <section class="bg-card border-2 border-amber-300 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
         <div class="space-y-1 text-center sm:text-left">
-          <div class="text-xs font-extrabold uppercase text-emerald-200">Simple Pricing Starting at ₹499/month</div>
-          <h3 class="font-serif-display text-2xl font-bold">Try Free for 10 Days — Go Live in 30 Seconds</h3>
-          <p class="text-xs text-emerald-100">Includes sample dishes &amp; tables so you can test every feature immediately.</p>
+          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase">Live Interactive Demo</span>
+          <h3 class="font-serif-display text-2xl font-bold text-main">Four Seasons - Jadcherla</h3>
+          <p class="text-xs sm:text-sm text-muted-warm">Test scanning QR menu, placing a demo order, coupons &amp; GST bill preview before signing up.</p>
         </div>
-        <a href="/register" class="px-6 py-3.5 rounded-2xl bg-brand-terracotta text-white font-extrabold text-sm shadow-lg whitespace-nowrap shrink-0">
-          Start Free Trial →
+        <a href="/r/demo-restaurant" class="px-6 py-3.5 rounded-2xl bg-brand-terracotta text-white font-extrabold text-sm shadow-lg whitespace-nowrap shrink-0">
+          View Live Demo →
         </a>
-      </div>
+      </section>
+
+      <!-- Plans Section (3 Cards) -->
+      <section id="landing-plans" class="space-y-4">
+        <div class="text-center">
+          <h2 class="font-serif-display text-2xl sm:text-3xl font-bold">Simple, Transparent Plans</h2>
+          <p class="text-xs sm:text-sm text-muted-warm mt-1">Start with a 10 Days Free Trial — no credit card required</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-card border border-warm rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase text-muted-warm">Starter</div>
+              <h3 class="font-serif-display text-xl font-bold">1 Month</h3>
+              <div class="font-serif-display text-3xl font-extrabold text-brand-green">₹499 <span class="text-xs font-semibold text-muted-warm">/ month</span></div>
+              <p class="text-xs text-muted-warm">QR Menu, Table Ordering, Kitchen KOT &amp; GST Bills.</p>
+            </div>
+            <a href="/register?plan=1m" class="block w-full text-center py-3 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">Start Free Trial</a>
+          </div>
+          <div class="bg-card border-2 border-brand-terracotta rounded-3xl p-6 space-y-4 shadow-lg flex flex-col justify-between relative">
+            <span class="inline-block self-start px-2.5 py-0.5 rounded-full bg-brand-terracotta text-white text-[10px] font-extrabold uppercase">Most Popular</span>
+            <div class="space-y-2">
+              <h3 class="font-serif-display text-xl font-bold">3 Months</h3>
+              <div class="font-serif-display text-3xl font-extrabold text-brand-green">₹1,299 <span class="text-xs font-semibold text-muted-warm">/ 3 months</span></div>
+              <p class="text-xs text-muted-warm">Save ₹198 — All features including Takeaway, Bookings &amp; Offers.</p>
+            </div>
+            <a href="/register?plan=3m" class="block w-full text-center py-3 rounded-xl bg-brand-terracotta text-white font-extrabold text-xs shadow">Start Free Trial</a>
+          </div>
+          <div class="bg-card border border-warm rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase text-emerald-700">Best Value • Save ₹989</div>
+              <h3 class="font-serif-display text-xl font-bold">1 Year</h3>
+              <div class="font-serif-display text-3xl font-extrabold text-brand-green">₹4,999 <span class="text-xs font-semibold text-muted-warm">/ year</span></div>
+              <p class="text-xs text-muted-warm">Full year coverage with priority WhatsApp onboarding support.</p>
+            </div>
+            <a href="/register?plan=1y" class="block w-full text-center py-3 rounded-xl bg-brand-green text-white font-extrabold text-xs shadow">Start Free Trial</a>
+          </div>
+        </div>
+      </section>
     </div>
 
     <div id="landing-nw-footer-slot"></div>
@@ -122,7 +209,7 @@
             <div class="mt-0.5 flex items-center">
               <span id="status-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-semibold leading-none text-white/95 max-w-full truncate">
                 <span id="open-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
-                <span id="table-status-text" class="truncate">Table T4 • Open Now</span>
+                <span id="table-status-text" class="truncate">Dine-In / Takeaway • Open Now</span>
               </span>
             </div>
           </div>
@@ -163,7 +250,7 @@
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="min-w-0">
           <span class="text-[11px] uppercase tracking-wider font-bold text-brand-terracotta" id="lbl-order-status">Live Order Status</span>
-          <h2 class="font-serif-display text-base font-bold truncate" id="active-order-title">KOT #101 • Table T4</h2>
+          <h2 class="font-serif-display text-base font-bold truncate" id="active-order-title">Active Order</h2>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <span id="active-order-pay-pill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border bg-red-100 text-red-800 border-red-300">UNPAID</span>
@@ -245,7 +332,7 @@
   <!-- Sticky Bottom Cart Bar (56px Orange, sits cleanly above 60px Bottom Nav) -->
   <div id="sticky-cart-bar" class="hidden fixed left-0 right-0 z-40 max-w-[480px] mx-auto no-print" style="bottom: calc(60px + env(safe-area-inset-bottom, 0px));">
     <button id="open-cart-btn" class="btn-compact w-full h-[56px] bg-brand-terracotta text-white rounded-t-[14px] px-[12px] py-[10px] shadow-[0_-4px_16px_rgba(0,0,0,0.18)] flex items-center justify-between gap-2 flex-nowrap active:scale-[0.99] transition">
-      <div id="cart-bar-left" class="text-[12px] font-bold truncate">2 items • Table T4</div>
+      <div id="cart-bar-left" class="text-[12px] font-bold truncate">0 items • Dine-In / Takeaway</div>
       <div class="flex items-center gap-2 shrink-0 flex-nowrap">
         <span id="cart-bar-total" class="text-[16px] font-extrabold whitespace-nowrap">₹357</span>
         <span class="bg-white text-brand-terracotta px-3 py-1.5 rounded-xl text-[12px] font-extrabold whitespace-nowrap shadow-sm">View Cart →</span>
@@ -283,8 +370,8 @@
     <div class="bg-card w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden animate-slide-up">
       <div class="px-5 py-4 border-b border-warm flex items-center justify-between">
         <div>
-          <h3 id="lbl-table-cart" class="font-serif-display text-xl font-bold">Table Cart (Shared)</h3>
-          <p class="text-xs text-muted-warm">All phones at Table <span id="drawer-table-no">T4</span> share this cart</p>
+          <h3 id="lbl-table-cart" class="font-serif-display text-xl font-bold">Order Cart</h3>
+          <p id="drawer-table-subtitle" class="text-xs text-muted-warm">Select Dine-In or Takeaway</p>
         </div>
         <button id="close-cart-btn" class="w-10 h-10 rounded-full bg-muted-warm font-bold">✕</button>
       </div>
@@ -294,6 +381,12 @@
         <div class="grid grid-cols-2 gap-2 p-1 bg-muted-warm rounded-xl">
           <button id="mode-dinein" class="py-2 rounded-lg text-xs font-bold bg-brand-green text-white">🍽️ Dine-In</button>
           <button id="mode-takeaway" class="py-2 rounded-lg text-xs font-bold text-main">🛍️ Takeaway (+₹20)</button>
+        </div>
+
+        <!-- Optional Table Selector when browsing without ?table= in URL -->
+        <div id="cart-table-select-box" class="hidden p-3.5 rounded-2xl bg-muted-warm border border-warm space-y-1.5 text-xs">
+          <label for="cart-table-select" class="font-bold block">Select Table (Dine-In)</label>
+          <select id="cart-table-select" class="w-full px-3 py-2 rounded-xl border border-warm bg-card font-semibold"></select>
         </div>
 
         <!-- Pickup Time Selector (Shown only in Takeaway Mode) -->
@@ -470,7 +563,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="font-serif-display text-lg font-bold">Table Service &amp; Info</h3>
-          <p id="help-table-subtitle" class="text-xs text-muted-warm">Table T4 • Quick Assistance</p>
+          <p id="help-table-subtitle" class="text-xs text-muted-warm">Dine-In / Takeaway • Quick Assistance</p>
         </div>
         <button id="close-help-btn" type="button" class="w-9 h-9 rounded-full bg-muted-warm font-bold">✕</button>
       </div>
@@ -541,7 +634,8 @@
     if (custInstallBtn) custInstallBtn.onclick = () => promptInstallPwa();
     syncCustInstallBtn();
 
-    let tableNo = 'T4';
+    let tableNo = '';
+    let urlHasTable = false;
     let branchParam = '';
     let restId = '';
     let branchId = '';
@@ -554,10 +648,11 @@
 
     function parseUrlRouteParams() {
       const p = new URLSearchParams(location.search);
-      const rawTableParam = (p.get('table') || '').toUpperCase();
+      const hint = detectTenantFromLocation();
+      const rawTableParam = (p.get('table') || hint.table || '').trim().toUpperCase();
       const isTakeawayTableQr = rawTableParam === 'TAKEAWAY';
-      tableNo = isTakeawayTableQr ? 'T4' : (rawTableParam || localStorage.getItem('annapurna_last_table') || 'T4');
-      if (!isTakeawayTableQr) localStorage.setItem('annapurna_last_table', tableNo);
+      urlHasTable = !!rawTableParam && !isTakeawayTableQr;
+      tableNo = urlHasTable ? rawTableParam : '';
       branchParam = (p.get('branch') || '').trim();
       const initialMode = (p.get('mode') === 'takeaway' || isTakeawayTableQr) ? 'takeaway' : 'dine_in';
       return { initialMode };
@@ -603,7 +698,7 @@
       if (!el) return;
       const isTk = state.orderMode === 'takeaway';
       const isOpen = state.restaurant ? state.restaurant.isOpen !== false : true;
-      const leftTxt = isTk ? 'Takeaway' : `${t('table')} ${tableNo}`;
+      const leftTxt = isTk ? 'Takeaway' : (tableNo ? `${t('table')} ${tableNo}` : 'Dine-In / Takeaway');
       const rightTxt = isOpen ? t('open') : t('closed');
       el.textContent = `${leftTxt} • ${rightTxt}`;
       if (dot) {
@@ -618,7 +713,14 @@
       document.getElementById('top-mode-dinein').className = !isTk ? activeCls : idleCls;
       document.getElementById('top-mode-takeaway').className = isTk ? activeCls : idleCls;
       document.getElementById('takeaway-pickup-box').classList.toggle('hidden', !isTk);
-      document.getElementById('drawer-table-no').textContent = isTk ? 'TAKEAWAY' : tableNo;
+      const drawerSub = document.getElementById('drawer-table-subtitle');
+      if (drawerSub) {
+        drawerSub.textContent = isTk
+          ? 'Takeaway Order'
+          : (tableNo ? `All phones at Table ${tableNo} share this cart` : 'Select your Table or switch to Takeaway');
+      }
+      const tblSelBox = document.getElementById('cart-table-select-box');
+      if (tblSelBox) tblSelBox.classList.toggle('hidden', isTk || urlHasTable);
       syncHeaderStatusPill();
       renderCartBar();
     }
@@ -829,7 +931,7 @@
         callRest.classList.toggle('hidden', !cleanPhone);
       }
       const subEl = document.getElementById('help-table-subtitle');
-      if (subEl) subEl.textContent = `${state.orderMode === 'takeaway' ? 'Takeaway' : `Table ${tableNo}`} • ${r.name || 'Service Desk'}`;
+      if (subEl) subEl.textContent = `${state.orderMode === 'takeaway' ? 'Takeaway' : (tableNo ? `Table ${tableNo}` : 'Dine-In / Takeaway')} • ${r.name || 'Service Desk'}`;
     }
 
     function onRestaurantDocUpdate(doc) {
@@ -915,7 +1017,22 @@
           state.menuItems = list;
           renderAll();
         }, targetRestId, filterBranchId),
-        subscribeCollection('tables', (list) => { state.tables = list; }, targetRestId, filterBranchId),
+        subscribeCollection('tables', (list) => {
+          state.tables = list;
+          const sel = document.getElementById('cart-table-select');
+          if (sel) {
+            const cur = sel.value || tableNo;
+            const opts = list.map(tb => `<option value="${esc(tb.tableNo)}" ${tb.tableNo === cur ? 'selected' : ''}>Table ${esc(tb.tableNo)}${tb.capacity ? ` (${tb.capacity} seats)` : ''}</option>`).join('');
+            sel.innerHTML = `<option value="">-- Choose Table (or switch to Takeaway) --</option>${opts}`;
+            sel.onchange = () => {
+              if (!urlHasTable) {
+                tableNo = sel.value || '';
+                syncTopModeUI();
+                renderActiveOrder();
+              }
+            };
+          }
+        }, targetRestId, filterBranchId),
         subscribeCollection('orders', (list) => {
           state.orders = list;
           renderActiveOrder();
@@ -924,7 +1041,7 @@
           state.takeawayOrders = list;
           renderActiveOrder();
         }, targetRestId, filterBranchId),
-        subscribeDoc('tableCarts', `${targetRestId}_${bKey}_${tableNo}`, (cartDoc) => {
+        subscribeDoc('tableCarts', `${targetRestId}_${bKey}_${tableNo || 'walkin'}`, (cartDoc) => {
           if (state.orderMode === 'dine_in') {
             state.tableCart = cartDoc ? { items: cartDoc.items || [], orderType: cartDoc.orderType || 'dine_in' } : { items: [], orderType: 'dine_in' };
             renderCartBar();
@@ -995,7 +1112,15 @@
       const locParams = new URLSearchParams(location.search);
       const normPath = (location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
       const hint = detectTenantFromLocation();
-      if (normPath === '/landing' || normPath === '/landing.html' || locParams.get('landing') === '1' || hint.type === 'mainRoot') {
+      const isLandingPath =
+        normPath === '/' ||
+        normPath === '/index' ||
+        normPath === '/index.html' ||
+        normPath === '/landing' ||
+        normPath === '/landing.html' ||
+        locParams.get('landing') === '1';
+
+      if ((isLandingPath && !hint.query && hint.type !== 'customDomain' && hint.type !== 'path' && hint.type !== 'subdomain') || hint.type === 'mainRoot') {
         showSaasLandingView();
         return;
       }
@@ -1003,7 +1128,7 @@
       if (hint.explicit) {
         clearRestaurantSwitchCache('');
       }
-      if (String(hint.slug || '').toLowerCase() === 'demo') {
+      if (['demo', 'demo-restaurant'].includes(String(hint.slug || '').toLowerCase())) {
         await ensureDemoSeeded();
         await checkAndAutoResetDemoOrders();
         demoAutoResetChecked = true;
@@ -1021,7 +1146,7 @@
         return;
       }
 
-      const tenantRes = await resolveTenantContext({ allowDefaultOnPlatform: !hint.explicit });
+      const tenantRes = await resolveTenantContext({ allowDefaultOnPlatform: false });
       if (token !== routeLoadToken) return;
       if (!tenantRes.found || !tenantRes.restaurant) {
         showNotFoundView(tenantRes.reason, tenantRes.hint?.host, tenantRes.hint?.slug);
@@ -1048,7 +1173,7 @@
       state.tableCart = nextCart;
       renderCartBar();
       renderCartModalItems();
-      await setDocument('tableCarts', `${restId}_${bKey}_${tableNo}`, { ...nextCart, restaurantId: restId, branchId: bKey, updatedAt: Date.now() }, false);
+      await setDocument('tableCarts', `${restId}_${bKey}_${tableNo || 'walkin'}`, { ...nextCart, restaurantId: restId, branchId: bKey, updatedAt: Date.now() }, false);
     }
 
     function getEffectivePrice(item) {
@@ -1359,7 +1484,7 @@
       }
       await saveTableCart({ ...state.tableCart, items });
       document.getElementById('dish-modal').classList.add('hidden');
-      showToast(`Added ${state.modalItem.name} to Table ${tableNo} cart`, 'success');
+      showToast(tableNo ? `Added ${state.modalItem.name} to Table ${tableNo} cart` : `Added ${state.modalItem.name} to cart`, 'success');
     };
 
     // Cart Drawer Calculations (Subtotal - Coupon & Happy Hours Discount + GST = Total)
@@ -1412,7 +1537,7 @@
       }
       syncInstallBannerForCart(visible);
       const { total } = calcCartTotals();
-      const targetLbl = state.tableCart.orderType === 'takeaway' ? 'Takeaway' : `${t('table')} ${tableNo}`;
+      const targetLbl = state.tableCart.orderType === 'takeaway' ? 'Takeaway' : (tableNo ? `${t('table')} ${tableNo}` : 'Dine-In / Takeaway');
       const leftEl = document.getElementById('cart-bar-left');
       if (leftEl) leftEl.textContent = `${count} ${count === 1 ? 'item' : t('items')} • ${targetLbl}`;
       const totEl = document.getElementById('cart-bar-total');
@@ -1626,7 +1751,12 @@
         }
       }
 
-      const tableDoc = state.tables.find(tb => tb.tableNo === tableNo);
+      const effectiveTable = tableNo || document.getElementById('cart-table-select')?.value || '';
+      if (!isTakeaway && !effectiveTable) {
+        document.getElementById('cart-table-select')?.focus();
+        return showToast('Please choose a Table for Dine-In or switch to Takeaway', 'error');
+      }
+      const tableDoc = state.tables.find(tb => tb.tableNo === effectiveTable);
       if (!isTakeaway && state.restaurant?.requireOtp && (!tableDoc || tableDoc.status === 'free') && !state.otpVerified) {
         document.getElementById('cust-otp-box').classList.remove('hidden');
         return showToast('Please verify OTP before ordering', 'error');
@@ -1712,8 +1842,8 @@
         billNo,
         restaurantId: restId,
         branchId,
-        tableNo,
-        tableId: tableDoc ? tableDoc.id : tableNo,
+        tableNo: effectiveTable,
+        tableId: tableDoc ? tableDoc.id : effectiveTable,
         kotNo,
         items: state.tableCart.items,
         subtotal,
@@ -1730,6 +1860,7 @@
         customerPhone: phone,
         createdAt: Date.now()
       };
+      localStorage.setItem('annapurna_last_order_id', orderId);
 
       if (!navigator.onLine) {
         queueOfflineOrder({ ...orderPayload, _collection: 'orders' });
@@ -1763,6 +1894,13 @@
         const phone = localStorage.getItem('annapurna_cust_phone') || '';
         return state.takeawayOrders
           .filter(o => (o.id === lastTk || (phone && o.phone === phone)) && o.status !== 'pickedup' && o.status !== 'cancelled')
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
+      }
+      if (!tableNo) {
+        const lastOrd = localStorage.getItem('annapurna_last_order_id');
+        const phone = localStorage.getItem('annapurna_cust_phone') || '';
+        return state.orders
+          .filter(o => (o.id === lastOrd || (phone && o.customerPhone === phone)) && normalizePaymentStatus(o.paymentStatus) !== 'paid' && o.status !== 'cancelled')
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
       }
       return state.orders
@@ -1834,6 +1972,9 @@
     }
 
     async function callWaiterAction() {
+      if (!tableNo) {
+        return showToast('Please scan a table QR or choose a table in your cart first', 'info');
+      }
       const tableDoc = state.tables.find(tb => tb.tableNo === tableNo);
       if (tableDoc) await updateDocument('tables', tableDoc.id, { status: 'needs_help' });
       showToast(`Waiter notified for Table ${tableNo}!`, 'success');
@@ -1853,9 +1994,12 @@
     let currentBillOrder = null;
     function openBillModal(explicitOrder = null) {
       const lastTk = localStorage.getItem('annapurna_last_tk_id');
+      const lastOrd = localStorage.getItem('annapurna_last_order_id');
       const ord = explicitOrder || getActiveTableOrder() || (state.orderMode === 'takeaway'
         ? state.takeawayOrders.find(o => o.id === lastTk)
-        : state.orders.filter(o => o.tableNo === tableNo).sort((a, b) => b.createdAt - a.createdAt)[0]);
+        : (tableNo
+            ? state.orders.filter(o => o.tableNo === tableNo).sort((a, b) => b.createdAt - a.createdAt)[0]
+            : state.orders.find(o => o.id === lastOrd)));
       if (!ord) return showToast('No order placed yet', 'error');
       currentBillOrder = ord;
 

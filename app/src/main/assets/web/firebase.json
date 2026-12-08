@@ -25,6 +25,7 @@
       { "source": "/counter", "destination": "/counter.html" },
       { "source": "/admin", "destination": "/super-admin.html" },
       { "source": "/register", "destination": "/register.html" },
+      { "source": "/login", "destination": "/login.html" },
       { "source": "/plans", "destination": "/plans.html" },
       { "source": "/blocked", "destination": "/blocked.html" },
       { "source": "/payment-waiting", "destination": "/payment-waiting.html" },
@@ -32,6 +33,7 @@
       { "source": "/book", "destination": "/book.html" },
       { "source": "/demo", "destination": "/demo.html" },
       { "source": "/r/*/book", "destination": "/book.html" },
+      { "source": "/r/*/table/*", "destination": "/index.html" },
       { "source": "/r/*", "destination": "/index.html" },
       { "source": "/r/**", "destination": "/index.html" },
       { "source": "**", "destination": "/index.html" }

@@ -47,6 +47,11 @@
   status = 200
 
 [[redirects]]
+  from = "/login"
+  to = "/login.html"
+  status = 200
+
+[[redirects]]
   from = "/plans"
   to = "/plans.html"
   status = 200
@@ -69,6 +74,11 @@
 [[redirects]]
   from = "/r/*/book"
   to = "/book.html"
+  status = 200
+
+[[redirects]]
+  from = "/r/*/table/*"
+  to = "/index.html"
   status = 200
 
 [[redirects]]

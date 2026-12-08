@@ -881,10 +881,10 @@
 
     onAuthStateChangedListener((user) => {
       if (!user || !user.isActive || !allowed.includes(user.role)) {
-        document.getElementById('mgr-app').classList.add('hidden');
-        document.getElementById('sub-blocked-gate').classList.add('hidden');
-        document.getElementById('auth-gate').classList.remove('hidden');
-        renderStaffAuthGate(document.getElementById('auth-gate'), allowed, 'Manager Login', startMgr, { mode: 'manager' });
+        const qs = new URLSearchParams();
+        qs.set('next', location.pathname + location.search);
+        if (restParam) qs.set('restaurant', restParam);
+        location.replace(`/login?${qs.toString()}`);
       } else {
         startMgr(user);
       }

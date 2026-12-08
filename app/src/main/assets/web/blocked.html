@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <title>Trial / Subscription Ended — Restaurant Portal</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen flex flex-col">
+  <main class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-[440px] bg-card border-2 border-red-200 rounded-3xl shadow-2xl p-6 sm:p-7 text-center space-y-5">
+      <!-- Restaurant Identity -->
+      <div class="flex flex-col items-center gap-2">
+        <img id="blk-rest-logo" src="" alt="Restaurant Logo" class="hidden w-14 h-14 rounded-2xl object-cover border border-warm shadow-sm bg-white" />
+        <div id="blk-rest-initials" class="w-14 h-14 rounded-2xl bg-brand-green text-white font-extrabold text-xl flex items-center justify-center shadow-sm">🍽️</div>
+        <div id="blk-rest-name" class="font-bold text-base text-main">Your Restaurant</div>
+      </div>
+
+      <!-- Large Lock Icon -->
+      <div class="mx-auto w-20 h-20 rounded-full bg-red-100 border-2 border-red-200 flex items-center justify-center text-4xl">
+        🔒
+      </div>
+
+      <!-- Title & Subtitle -->
+      <div class="space-y-2">
+        <h1 id="blk-title" class="font-serif-display text-2xl sm:text-[26px] font-extrabold text-main leading-tight">
+          Your 10 Days Free Trial Has Ended
+        </h1>
+        <p id="blk-subtitle" class="text-xs sm:text-sm text-muted-warm leading-relaxed">
+          Thank you for trying our QR ordering platform. To continue taking orders, please choose a plan.
+        </p>
+      </div>
+
+      <!-- Expiry Date Badge -->
+      <div>
+        <span id="blk-expiry-badge" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-extrabold">
+          Trial Ended On: --
+        </span>
+      </div>
+
+      <!-- Primary Actions -->
+      <div class="space-y-2.5 pt-1">
+        <a id="blk-btn-plans" href="/plans" class="w-full py-3.5 px-4 rounded-2xl bg-brand-green text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 hover:opacity-95 transition">
+          <span>💳</span><span>View Plans</span>
+        </a>
+        <a id="blk-btn-contact" href="https://wa.me/917730048665" target="_blank" rel="noopener" class="w-full py-3.5 px-4 rounded-2xl bg-white border-2 border-emerald-600 text-emerald-800 font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-emerald-50 transition">
+          <span>💬</span><span>Contact Me</span>
+        </a>
+      </div>
+
+      <!-- Help Text (from settings/companyDetails) -->
+      <div id="blk-help-text" class="text-[11px] text-muted-warm leading-relaxed pt-1">
+        Need Help? Call: +91 77300 48665 | Email: vamsi.nextwavetechnologies@gmail.com
+      </div>
+
+      <div class="pt-2 border-t border-warm flex items-center justify-center gap-4 text-xs">
+        <button id="blk-btn-logout" type="button" class="text-muted-warm font-bold underline">Switch Account / Logout</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import {
+      initBackend, resolveTenantContext, getActiveRestaurantId, subscribeDoc, isSubscriptionBlocked,
+      isSuperAdminRole, onAuthStateChangedListener, DEFAULT_COMPANY_DETAILS, slugify
+    } from '/firebase-config.js';
+    import { applyThemeFromStorage, showToast, handleLogout, mountNextWaveFooter } from '/app.js';
+
+    applyThemeFromStorage();
+    mountNextWaveFooter();
+    await initBackend();
+
+    const params = new URLSearchParams(location.search);
+    const resolved = await resolveTenantContext({ allowDefaultOnPlatform: true });
+    let restId = resolved?.restaurant?.id || getActiveRestaurantId();
+    let currentUser = null;
+    let unsubRest = null;
+
+    function fmtDate(dStr) {
+      if (!dStr || String(dStr).toLowerCase() === 'never') return dStr || '--';
+      const dt = new Date(`${dStr}T00:00:00`);
+      return Number.isNaN(dt.getTime()) ? dStr : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    let company = { ...DEFAULT_COMPANY_DETAILS };
+    let currentRest = resolved?.restaurant || null;
+
+    function renderBlockedView() {
+      const r = currentRest || {};
+      const rName = r.name || params.get('name') || 'Your Restaurant';
+      const slug = r.slug || slugify(rName);
+
+      document.getElementById('blk-rest-name').textContent = rName;
+      const logoEl = document.getElementById('blk-rest-logo');
+      const initEl = document.getElementById('blk-rest-initials');
+      if (r.logo) {
+        logoEl.src = r.logo;
+        logoEl.classList.remove('hidden');
+        initEl.classList.add('hidden');
+      } else {
+        logoEl.classList.add('hidden');
+        initEl.classList.remove('hidden');
+        initEl.textContent = rName.trim().slice(0, 2).toUpperCase() || '🍽️';
+      }
+
+      const st = String(r.status || '').toLowerCase();
+      const chk = isSubscriptionBlocked(r);
+      const isTrialEnded = chk.expiredTrial || String(r.plan || '').toLowerCase() === 'trial' || (!!r.trialEnd && !r.verifiedAt);
+
+      document.getElementById('blk-title').textContent = st === 'paused'
+        ? 'Your Account Is Temporarily Paused'
+        : isTrialEnded
+          ? 'Your 10 Days Free Trial Has Ended'
+          : 'Your Subscription Has Expired';
+
+      const expDate = r.trialEnd || r.expiryDate || '';
+      document.getElementById('blk-expiry-badge').textContent = st === 'paused'
+        ? 'Status: Paused'
+        : `${isTrialEnded ? 'Trial Ended On' : 'Subscription Expired On'}: ${fmtDate(expDate)}`;
+
+      document.getElementById('blk-btn-plans').href = `/plans.html?restaurant=${encodeURIComponent(slug)}&restId=${encodeURIComponent(r.id || restId)}`;
+
+      const rawWa = String(company.whatsappNumber || '917730048665').replace(/\D/g, '');
+      const waDigits = rawWa.length === 10 ? `91${rawWa}` : (rawWa || '917730048665');
+      const waMsg = `Hi, My Trial Ended, I want to continue - Restaurant: ${rName}`;
+      document.getElementById('blk-btn-contact').href = `https://wa.me/${waDigits}?text=${encodeURIComponent(waMsg)}`;
+
+      document.getElementById('blk-help-text').textContent =
+        `Need Help? Call: ${company.supportPhone || '+91 77300 48665'} | Email: ${company.supportEmail || 'vamsi.nextwavetechnologies@gmail.com'}`;
+    }
+
+    function bindRestListener(targetId) {
+      if (!targetId) return;
+      if (unsubRest) { try { unsubRest(); } catch (_) {} }
+      unsubRest = subscribeDoc('restaurants', targetId, (doc) => {
+        if (!doc) return;
+        currentRest = doc;
+        const chk = isSubscriptionBlocked(doc);
+        const stLower = String(doc.status || '').toLowerCase();
+        if (stLower === 'pending_verification' || chk.pendingVerification) {
+          location.replace(`/payment-waiting.html?restaurant=${encodeURIComponent(doc.slug || doc.id)}&restId=${encodeURIComponent(doc.id)}`);
+          return;
+        }
+        if (!chk.blocked && doc.isBlocked !== true) {
+          showToast('Welcome Back! Subscription Active', 'success');
+          setTimeout(() => {
+            location.href = `/manager.html?restaurant=${encodeURIComponent(doc.slug || doc.id)}&activated=1`;
+          }, 500);
+          return;
+        }
+        renderBlockedView();
+      });
+    }
+
+    subscribeDoc('settings', 'companyDetails', (doc) => {
+      if (doc) {
+        company = { ...DEFAULT_COMPANY_DETAILS, ...doc };
+        renderBlockedView();
+      }
+    });
+
+    onAuthStateChangedListener((user) => {
+      currentUser = user;
+      if (user && !isSuperAdminRole(user.role) && user.restaurantId && user.restaurantId !== '*') {
+        restId = user.restaurantId;
+      }
+      bindRestListener(restId);
+    });
+
+    renderBlockedView();
+    bindRestListener(restId);
+
+    document.getElementById('blk-btn-logout').onclick = () => {
+      handleLogout(false).then(() => {
+        location.href = '/manager.html';
+      });
+    };
+  </script>
+</body>
+</html>

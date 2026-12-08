@@ -1,4 +1,17 @@
 // QR Card Template Gallery (12 Templates) + Color Theme Picker + Promote My Restaurant Poster Generator (4 Templates)
+import { getConfiguredPlatformDomain, getRestaurantPublicBaseUrl } from '/firebase-config.js';
+
+function getQrFooterLabel() {
+  const d = getConfiguredPlatformDomain();
+  return d ? `Powered by ${d}` : 'Made by NextWave Services';
+}
+
+function getQrFooterHtml(highlightColor, escFn) {
+  const d = getConfiguredPlatformDomain();
+  return d
+    ? `Powered by <span style="color:${escFn(highlightColor)};">${escFn(d)}</span>`
+    : `Made by <span style="color:${escFn(highlightColor)};">NextWave Services</span>`;
+}
 
 export const QR_COLOR_THEMES = [
   { id: 'green', name: 'Green', hex: '#0F3D2E' },
@@ -450,7 +463,7 @@ export function renderQrCardsHtml({ cards, templateId, accentColor, restaurant, 
         </div>
         <div class="px-4 py-2.5 text-center text-xs font-extrabold tracking-wide border-t"
           style="background:${escHtml(tpl.footerBg)}; color:${escHtml(tpl.footerText)}; border-color:${escHtml(borderCol)}44;">
-          Powered by <span style="color:${escHtml(tpl.isDark ? borderCol : accentColor)};">MyQRorder.com</span>
+          ${getQrFooterHtml(tpl.isDark ? borderCol : accentColor, escHtml)}
         </div>
       </div>
     </article>
@@ -678,7 +691,7 @@ export async function renderQrCardToCanvas({ cardSpec, templateId, accentColor, 
   ctx.fillRect(10, H - 90, W - 20, 80);
   ctx.fillStyle = tpl.footerText;
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('Powered by MyQRorder.com', W / 2, H - 40);
+  ctx.fillText(getQrFooterLabel(), W / 2, H - 40);
 
   return canvas;
 }
@@ -825,9 +838,10 @@ export async function renderPromotionPosterCanvas({
   foodPhotoUrl = '',
   offerHeadline = '20% OFF ON DINE-IN & TAKEAWAY!',
   offerSubtext = 'Scan Table QR & Order Direct • Valid Today Only • Use Code: DINE20',
-  qrUrl = 'https://annapurna.myqrorder.com/?table=T1',
+  qrUrl = '',
   superAdminPhone = '+91 77300 48665'
 }) {
+  const effectiveQrUrl = qrUrl || `${getRestaurantPublicBaseUrl(restaurant)}?table=T1`;
   const spec = POSTER_TEMPLATES.find(p => p.id === posterType) || POSTER_TEMPLATES[0];
   const W = spec.width;
   const H = spec.height;
@@ -983,7 +997,7 @@ export async function renderPromotionPosterCanvas({
     ctx.beginPath();
     ctx.roundRect(x, y, boxW, boxH, 20);
     ctx.fill();
-    const qrCanvas = makePosterQrCanvas(qrUrl, accent, qrSize);
+    const qrCanvas = makePosterQrCanvas(effectiveQrUrl, accent, qrSize);
     if (qrCanvas) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(qrCanvas, x + qrPad, y + qrPad, qrSize, qrSize);
@@ -993,7 +1007,10 @@ export async function renderPromotionPosterCanvas({
   };
 
   // Helper to draw Mandatory Footer strictly inside 80px safe zone (y <= SAFE_BOTTOM)
-  const footerText = `Powered by MyQRorder.com - Call ${displaySaPhone}`;
+  const cfgDomain = getConfiguredPlatformDomain();
+  const footerText = cfgDomain
+    ? `Powered by ${cfgDomain} - Call ${displaySaPhone}`
+    : `Made by NextWave Services - Call ${displaySaPhone}`;
   const footerFitted = fitTextBlock(ctx, footerText, {
     maxWidth: SAFE_W - 24,
     maxLines: 2,
@@ -1396,7 +1413,7 @@ export async function renderPromotionPosterCanvas({
     ctx.beginPath();
     ctx.roundRect(SAFE, botY, qrCardW, qrCardH, 22);
     ctx.fill();
-    const revQrCanvas = makePosterQrCanvas(qrUrl, accent, qrSize);
+    const revQrCanvas = makePosterQrCanvas(effectiveQrUrl, accent, qrSize);
     if (revQrCanvas) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(revQrCanvas, SAFE + Math.floor((qrCardW - qrSize) / 2), botY + qrPad, qrSize, qrSize);

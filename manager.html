@@ -43,6 +43,14 @@
       </div>
     </div>
 
+    <!-- 10-Day Free Trial Welcome Banner -->
+    <div id="trial-welcome-banner" class="hidden bg-indigo-600 text-white px-3 sm:px-4 py-2 text-xs font-bold border-b border-indigo-700 no-print">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <span id="trial-welcome-msg" class="font-extrabold">🎉 Welcome! You have 10 Days Free Trial</span>
+        <button id="btn-trial-view-plans" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-black font-extrabold shadow">View Plans</button>
+      </div>
+    </div>
+
     <header class="bg-brand-green text-white px-4 py-3 shadow-md no-print">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
@@ -698,8 +706,8 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div>
-                <span class="font-bold text-muted-warm block">Subdomain URL</span>
-                <code id="rs-subdomain-lbl" class="text-brand-green font-bold">https://slug.myqrorder.com</code>
+                <span class="font-bold text-muted-warm block">Public Menu URL</span>
+                <code id="rs-subdomain-lbl" class="text-brand-green font-bold">/r/slug</code>
               </div>
               <div>
                 <span class="font-bold text-muted-warm block">Path Fallback URL</span>
@@ -774,12 +782,12 @@
       initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, subscribeCollection, subscribeDoc,
       setDocument, addDocument, updateDocument, deleteDocument, uploadImageAsset, onAuthStateChangedListener,
       startImpersonatingRestaurant, stopImpersonatingRestaurant, isSuperAdminRole, isSubscriptionBlocked,
-      getTodayYYYYMMDD, addDaysYYYYMMDD, SAAS_MAIN_DOMAIN, sanitizeDomain, getRestaurantPublicBaseUrl, DEMO_RESTAURANT_ID, isDemoRestaurant,
-      resolveTenantContext, clearRestaurantSwitchCache, ensureDemoSeeded, checkAndAutoResetDemoOrders
+      getTodayYYYYMMDD, addDaysYYYYMMDD, getConfiguredPlatformDomain, sanitizeDomain, getRestaurantPublicBaseUrl, DEMO_RESTAURANT_ID, isDemoRestaurant,
+      resolveTenantContext, clearRestaurantSwitchCache, ensureDemoSeeded, checkAndAutoResetDemoOrders, logActivity
     } from '/firebase-config.js';
     import {
       applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, getDaysUntilExpiry, handleLogout, formatINR, showToast,
-      getSparkLimitWarningHtml, mountBranchSelector, mountTenantSubscriptionPortal, handleSubscriptionPgReturn
+      getSparkLimitWarningHtml, mountBranchSelector, mountTenantSubscriptionPortal, handleSubscriptionPgReturn, mountNextWaveFooter
     } from '/app.js';
     import {
       QR_TEMPLATES, POSTER_TEMPLATES, DEFAULT_FOOD_PHOTOS, getTemplateById,
@@ -810,7 +818,11 @@
     syncMgrInstallBtn();
 
     applyThemeFromStorage();
+    mountNextWaveFooter({ containerEl: document.getElementById('mgr-app') });
     const urlParams = new URLSearchParams(location.search);
+    if (urlParams.get('activated') === '1') {
+      showToast('Payment Verified - Welcome Back!', 'success');
+    }
     const impersonateParam = urlParams.get('impersonate');
     const urlRestParam = urlParams.get('restaurant');
     if (impersonateParam) {
@@ -855,7 +867,9 @@
       posterAutoFilled: false,
       resView: 'day',
       payChart: null,
-      tbChart: null
+      tbChart: null,
+      redirectingLock: false,
+      trialMarkedExpired: false
     };
 
     await initBackend();
@@ -907,6 +921,13 @@
     document.getElementById('btn-sub-pay-now').onclick = () => {
       switchMgrTab('subscription');
     };
+    const trialPlansBtn = document.getElementById('btn-trial-view-plans');
+    if (trialPlansBtn) {
+      trialPlansBtn.onclick = () => {
+        const slug = state.restaurant?.slug || restId;
+        location.href = `/plans.html?restaurant=${encodeURIComponent(slug)}&restId=${encodeURIComponent(restId)}`;
+      };
+    }
 
     function formatMgrDisplayDate(dateStr) {
       if (!dateStr || String(dateStr).toLowerCase() === 'never') return dateStr || 'N/A';
@@ -979,25 +1000,43 @@
         settingsSumEl.textContent = `Current Plan: ${r.plan || 'Trial'} • Expiry: ${formatMgrDisplayDate(r.expiryDate)} • Status: ${(r.status || 'active').toUpperCase()}`;
       }
 
-      // Hard Subscription Block for non-superAdmin
+      // Hard Subscription Block / Pending Verification Gate for non-superAdmin
       const subChk = isSubscriptionBlocked(r);
+      const stLower = String(r.status || '').toLowerCase();
+      if ((stLower === 'pending_verification' || subChk.pendingVerification) && !superMode) {
+        if (!state.redirectingLock) {
+          state.redirectingLock = true;
+          location.replace(`/payment-waiting.html?restaurant=${encodeURIComponent(r.slug || r.id)}&restId=${encodeURIComponent(r.id)}`);
+        }
+        return;
+      }
       if (subChk.blocked && !superMode) {
-        document.getElementById('mgr-app').classList.add('hidden');
-        const blk = document.getElementById('sub-blocked-gate');
-        blk.classList.remove('hidden');
-        const pendingPg = state.pgReturnResult;
-        state.pgReturnResult = null;
-        renderSubscriptionBlocked(blk, r, {
-          isCustomer: false,
-          onLogout: () => handleLogout(),
-          saasPayments: state.saasPayments,
-          paymentsHistory: state.subscriptionPayments,
-          initialPgResult: pendingPg
-        });
+        if (!state.trialMarkedExpired && (r.isBlocked !== true || subChk.expiredTrial)) {
+          state.trialMarkedExpired = true;
+          const nextStatus = stLower === 'paused' ? 'paused' : 'expired';
+          updateDocument('restaurants', r.id, { isBlocked: true, status: nextStatus }).catch(() => {});
+        }
+        if (!state.redirectingLock) {
+          state.redirectingLock = true;
+          location.replace(`/blocked.html?restaurant=${encodeURIComponent(r.slug || r.id)}&restId=${encodeURIComponent(r.id)}`);
+        }
         return;
       } else {
         document.getElementById('sub-blocked-gate').classList.add('hidden');
         document.getElementById('mgr-app').classList.remove('hidden');
+      }
+
+      // Trial Welcome Banner
+      const trialBanner = document.getElementById('trial-welcome-banner');
+      if (trialBanner) {
+        const isTrial = stLower === 'trial' || String(r.plan || '').toLowerCase() === 'trial';
+        if (!isDemoRestaurant(r) && !subChk.blocked && isTrial) {
+          trialBanner.classList.remove('hidden');
+          const endStr = formatMgrDisplayDate(r.trialEnd || r.expiryDate);
+          document.getElementById('trial-welcome-msg').textContent = `🎉 Welcome! You have 10 Days Free Trial - Ends on ${endStr}`;
+        } else {
+          trialBanner.classList.add('hidden');
+        }
       }
 
       // Urgent Red Expiry Warning Banner (when expiring in <= 3 days for non-Demo)
@@ -1070,7 +1109,7 @@
       document.getElementById('mgr-app').classList.remove('hidden');
       document.getElementById('mgr-user-label').textContent = `${user.name} (${user.role.toUpperCase()})`;
       document.getElementById('spark-meter-wrap').innerHTML = getSparkLimitWarningHtml();
-      document.getElementById('qr-base-url').value = `https://${initialSlug}.${SAAS_MAIN_DOMAIN}`;
+      document.getElementById('qr-base-url').value = getRestaurantPublicBaseUrl({ id: restId, slug: initialSlug });
       document.getElementById('res-filter-date').value = getTodayYYYYMMDD();
       if (isDemoRestaurant(restId)) {
         ensureDemoSeeded().then(() => checkAndAutoResetDemoOrders());
@@ -1092,8 +1131,7 @@
           renderDemoBanner(d, { isSuperAdmin: superMode, superAdminPhone: state.saasPayments?.whatsapp });
           const slugOrId = d.slug || restId;
           document.getElementById('mgr-link-menu').href = `/r/${encodeURIComponent(slugOrId)}`;
-          const domainBase = d.customDomain ? `https://${sanitizeDomain(d.customDomain)}` : `https://${slugOrId}.${SAAS_MAIN_DOMAIN}`;
-          document.getElementById('qr-base-url').value = domainBase;
+          document.getElementById('qr-base-url').value = getRestaurantPublicBaseUrl(d);
           if (!state.qrThemeSynced && d.themeColor) {
             state.qrThemeColor = d.themeColor;
             state.qrThemeSynced = true;
@@ -1390,6 +1428,16 @@
       const existingId = document.getElementById('d-id').value;
       if (existingId) await setDocument('menuItems', existingId, payload, true);
       else await addDocument('menuItems', payload);
+      logActivity({
+        actor: state.user?.name || state.user?.email || 'Manager',
+        actorRole: state.user?.role || 'manager',
+        restaurantId: restId,
+        restaurantName: state.restaurant?.name || '',
+        actionType: 'change',
+        description: `${existingId ? 'Updated' : 'Added'} menu item "${payload.name}" (₹${payload.price})`,
+        oldValue: existingId ? 'Menu Item Edited' : 'New Dish',
+        newValue: `${payload.name} - ₹${payload.price}`
+      }).catch(() => {});
       e.target.reset();
       document.getElementById('d-id').value = '';
       showToast('Dish saved!', 'success');
@@ -1676,10 +1724,7 @@
     }
 
     function getDefaultSubdomainBase() {
-      const r = state.restaurant || {};
-      if (r.customDomain) return `https://${sanitizeDomain(r.customDomain)}`;
-      const slug = r.slug || restId || 'annapurna';
-      return `https://${slug}.${SAAS_MAIN_DOMAIN}`;
+      return getRestaurantPublicBaseUrl(state.restaurant || { id: restId, slug: restId });
     }
 
     function buildTableQrUrl(baseRaw, tableNo, branchId) {
@@ -2087,7 +2132,9 @@
       const offerExtra = state.posterType === 'offer'
         ? `\n🔥 *${document.getElementById('po-offer-headline').value.trim()}* — ${document.getElementById('po-offer-subtext').value.trim()}`
         : '';
-      const msg = `🍽️ *${rName}* — Now Ordering Live on QR!${offerExtra}\n📲 View Menu / Order Online: ${qrUrl}\n📍 ${addr} • 📞 ${phone}\n_Powered by MyQRorder.com_`;
+      const cfgDomain = getConfiguredPlatformDomain();
+      const poweredLine = cfgDomain ? `\n_Powered by ${cfgDomain}_` : '';
+      const msg = `🍽️ *${rName}* — Now Ordering Live on QR!${offerExtra}\n📲 View Menu / Order Online: ${qrUrl}\n📍 ${addr} • 📞 ${phone}${poweredLine}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     };
 
@@ -2262,6 +2309,7 @@
       const upiIdVal = document.getElementById('ps-upi').value.trim();
       const upiNameVal = document.getElementById('ps-upi-name').value.trim() || document.getElementById('ps-merchant').value.trim();
       const merchVal = document.getElementById('ps-merchant').value.trim() || upiNameVal;
+      const oldUpi = state.paymentSettings?.upiId || '';
       await setDocument('settings', `payments_${restId}`, {
         restaurantId: restId,
         razorpayKeyId: document.getElementById('ps-rzp-key').value.trim(),
@@ -2277,6 +2325,16 @@
         enableCash: document.getElementById('ps-en-cash').checked,
         testMode: document.getElementById('ps-test-mode').checked
       }, true);
+      logActivity({
+        actor: state.user?.name || state.user?.email || 'Manager',
+        actorRole: state.user?.role || 'manager',
+        restaurantId: restId,
+        restaurantName: state.restaurant?.name || '',
+        actionType: 'change',
+        description: `Updated restaurant payment settings (${state.restaurant?.name || restId})`,
+        oldValue: oldUpi ? `UPI: ${oldUpi}` : 'Default',
+        newValue: `UPI: ${upiIdVal || 'Not set'} • Mode: ${document.getElementById('ps-pay-mode').value}`
+      }).catch(() => {});
       renderTablesQr();
       showToast('Payment & UPI QR settings saved!', 'success');
     };
@@ -2303,7 +2361,7 @@
       document.getElementById('rs-tk-min').value = r.takeawayMinOrder ?? 150;
 
       const slug = r.slug || restId;
-      document.getElementById('rs-subdomain-lbl').textContent = `https://${slug}.${SAAS_MAIN_DOMAIN}`;
+      document.getElementById('rs-subdomain-lbl').textContent = getRestaurantPublicBaseUrl(r);
       const pathEl = document.getElementById('rs-path-link');
       pathEl.textContent = `/r/${slug}`;
       pathEl.href = `/r/${encodeURIComponent(slug)}?table=T4`;
@@ -2317,7 +2375,7 @@
         ? 'text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-emerald-100 text-emerald-800'
         : 'text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-amber-100 text-amber-900';
       document.getElementById('rs-domain-hint').textContent = isPro
-        ? 'Point your domain CNAME to myqrorder.com — requests matching this host load your menu automatically.'
+        ? 'Point your custom domain CNAME/A record to your hosting server — requests matching this host load your menu automatically.'
         : 'Custom Domains are available on the Pro Plan. Contact Super Admin to upgrade.';
 
       if (!state.hpThemeSynced) {
@@ -2452,6 +2510,16 @@
         happyHours: `${hhStart}-${hhEnd}`,
         happyHourDiscountPct: Number(document.getElementById('hs-hh-pct').value) || 0
       }, true);
+      logActivity({
+        actor: state.user?.name || state.user?.email || 'Manager',
+        actorRole: state.user?.role || 'manager',
+        restaurantId: restId,
+        restaurantName: document.getElementById('rs-name').value.trim(),
+        actionType: 'change',
+        description: `Updated Restaurant & Takeaway Settings (${document.getElementById('rs-name').value.trim()})`,
+        oldValue: state.restaurant?.name || restId,
+        newValue: `${document.getElementById('rs-name').value.trim()} • Open=${document.getElementById('rs-open').checked}`
+      }).catch(() => {});
       showToast('Restaurant, Theme, Domain, Happy Hours & Takeaway settings saved!', 'success');
     };
 

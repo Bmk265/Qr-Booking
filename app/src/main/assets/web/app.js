@@ -18,6 +18,7 @@ import {
   getActiveBranchId,
   setActiveBranchId,
   subscribeCollection,
+  subscribeDoc,
   addDocument,
   updateDocument,
   uploadImageAsset,
@@ -26,6 +27,11 @@ import {
   isDemoRestaurant,
   isSuperAdminRole,
   resetDemoRestaurant,
+  logActivity,
+  DEFAULT_COMPANY_DETAILS,
+  DEFAULT_APP_SETTINGS,
+  getConfiguredPlatformDomain,
+  setConfiguredPlatformDomain,
   DEMO_RESTAURANT_ID
 } from '/firebase-config.js';
 
@@ -470,6 +476,7 @@ export async function handleSubscriptionPgReturn({ restaurant, saasPayments = {}
     }
 
     const today = getTodayYYYYMMDD();
+    const oldExp = restaurant.expiryDate || restaurant.trialEnd || '';
     const base = (restaurant.expiryDate && restaurant.expiryDate > today) ? restaurant.expiryDate : today;
     const newExp = addDaysYYYYMMDD(base, plan.days);
 
@@ -477,16 +484,21 @@ export async function handleSubscriptionPgReturn({ restaurant, saasPayments = {}
       await addDocument('subscriptionPayments', {
         restaurantId: restaurant.id,
         restaurantName: restaurant.name || '',
+        ownerName: restaurant.ownerName || '',
         planId: plan.id,
         planName: `${plan.label} Plan`,
         billingType: plan.billingType,
         extendDays: plan.days,
         date: today,
+        oldExpiry: oldExp,
+        newExpiry: newExp,
         amount: plan.amount,
         method: methodLabel,
         pgOrderId: orderId,
         utr: data.utr || data.bankRef || orderId,
         status: 'paid',
+        verifiedBy: 'Auto PG',
+        doneBy: 'Auto PG',
         note: `Verified ${methodLabel} Order ${orderId}`,
         verifiedAt: Date.now(),
         createdAt: Date.now()
@@ -498,7 +510,25 @@ export async function handleSubscriptionPgReturn({ restaurant, saasPayments = {}
         pricePerMonth: plan.amount,
         expiryDate: newExp,
         status: 'active',
-        isActive: true
+        isBlocked: false,
+        isActive: true,
+        pendingPaymentId: '',
+        pendingPlanName: '',
+        pendingAmount: 0,
+        pendingUtr: '',
+        pendingMethod: '',
+        pendingSubmittedAt: 0
+      });
+      await logActivity({
+        actor: 'Auto PG',
+        actorRole: 'system',
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name || '',
+        actionType: 'renewal',
+        description: `${methodLabel} Auto-Renewed ${restaurant.name || ''} (${plan.label})`,
+        oldValue: oldExp || 'Trial/Expired',
+        newValue: newExp,
+        meta: { planName: `${plan.label} Plan`, amount: plan.amount, method: methodLabel, doneBy: 'Auto PG' }
       });
     }
     return {
@@ -536,14 +566,15 @@ export function mountTenantSubscriptionPortal(containerEl, {
   paymentsHistory = [],
   isExpiredGate = false,
   onLogout = null,
-  initialPgResult = null
+  initialPgResult = null,
+  initialPlanId = ''
 } = {}) {
   if (!containerEl) return;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   if (!containerEl.__subState) {
     containerEl.__subState = {
-      selectedPlanId: '1m',
+      selectedPlanId: initialPlanId || '1m',
       activePayTab: 'online', // 'online' | 'upi' | 'bank'
       pgError: '',
       pgSuccess: '',
@@ -553,8 +584,11 @@ export function mountTenantSubscriptionPortal(containerEl, {
       bankScreenshotUrl: '',
       submitting: false
     };
+  } else if (initialPlanId && containerEl.__subState.lastInitialPlanId !== initialPlanId) {
+    containerEl.__subState.selectedPlanId = initialPlanId;
   }
   const ui = containerEl.__subState;
+  if (initialPlanId) ui.lastInitialPlanId = initialPlanId;
 
   if (initialPgResult) {
     if (initialPgResult.ok) {
@@ -579,15 +613,19 @@ export function mountTenantSubscriptionPortal(containerEl, {
   const selectedPlan = SAAS_SUBSCRIPTION_PLANS.find(p => p.id === ui.selectedPlanId) || SAAS_SUBSCRIPTION_PLANS[0];
   const pendingList = paymentsHistory.filter(p => String(p.status || '').toLowerCase() === 'pending');
   const daysLeft = getDaysUntilExpiry(r.expiryDate);
-  const effStatus = isExpiredGate || daysLeft < 0 || String(r.status || '').toLowerCase() === 'expired'
-    ? 'EXPIRED'
-    : String(r.status || 'ACTIVE').toUpperCase();
+  const effStatus = String(r.status || '').toUpperCase() === 'PENDING_VERIFICATION'
+    ? 'PENDING_VERIFICATION'
+    : (isExpiredGate || daysLeft < 0 || String(r.status || '').toLowerCase() === 'expired'
+      ? 'EXPIRED'
+      : String(r.status || 'ACTIVE').toUpperCase());
 
-  const statusBadgeCls = effStatus === 'EXPIRED' || effStatus === 'PAUSED'
-    ? 'bg-red-100 text-red-700 border-red-300'
-    : effStatus === 'TRIAL'
-      ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
-      : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+  const statusBadgeCls = effStatus === 'PENDING_VERIFICATION'
+    ? 'bg-amber-100 text-amber-900 border-amber-300'
+    : effStatus === 'EXPIRED' || effStatus === 'PAUSED'
+      ? 'bg-red-100 text-red-700 border-red-300'
+      : effStatus === 'TRIAL'
+        ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+        : 'bg-emerald-100 text-emerald-800 border-emerald-200';
 
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merch)}&am=${selectedPlan.amount}&tn=${encodeURIComponent(`SaaS ${r.name || r.id || 'Renewal'} ${selectedPlan.label}`)}&cu=INR`;
 
@@ -956,7 +994,7 @@ export function mountTenantSubscriptionPortal(containerEl, {
               billingType: curPlan.billingType,
               extendDays: curPlan.days,
               customerPhone: r.phone || '9999999999',
-              customerEmail: r.email || 'owner@myqrorder.com',
+              customerEmail: r.email || 'owner@restaurant.local',
               returnUrl: retUrl
             })
           });
@@ -1006,7 +1044,7 @@ export function mountTenantSubscriptionPortal(containerEl, {
           const furl = `${baseRet}&pg_status=failure`;
           const productinfo = `${curPlan.label} SaaS Plan`;
           const firstname = (r.ownerName || r.name || 'Restaurant').slice(0, 40);
-          const email = r.email || 'owner@myqrorder.com';
+          const email = r.email || 'owner@restaurant.local';
           const phone = (r.phone || '9999999999').replace(/\D/g, '').slice(-10) || '9999999999';
 
           const res = await fetch(endpoint, {
@@ -1093,27 +1131,51 @@ export function mountTenantSubscriptionPortal(containerEl, {
         ui.submitting = true;
         render();
         try {
-          await addDocument('subscriptionPayments', {
+          const submittedAt = Date.now();
+          const payId = await addDocument('subscriptionPayments', {
             restaurantId: r.id,
             restaurantName: r.name || '',
+            ownerName: r.ownerName || '',
             planId: curPlan.id,
             planName: `${curPlan.label} Plan`,
             billingType: curPlan.billingType,
             extendDays: curPlan.days,
             date: getTodayYYYYMMDD(),
             amount: curPlan.amount,
-            method: 'UPI',
+            method: 'Direct UPI',
             utr,
             screenshotUrl: ui.screenshotUrl || '',
             status: 'pending',
             note: `Direct UPI UTR: ${utr}`,
-            createdAt: Date.now()
+            createdAt: submittedAt
+          });
+          await updateDocument('restaurants', r.id, {
+            isBlocked: true,
+            status: 'PENDING_VERIFICATION',
+            pendingPaymentId: payId || '',
+            pendingPlanName: `${curPlan.label} Plan`,
+            pendingAmount: curPlan.amount,
+            pendingUtr: utr,
+            pendingMethod: 'Direct UPI',
+            pendingSubmittedAt: submittedAt
+          });
+          await logActivity({
+            actor: r.ownerName || r.name || 'Tenant',
+            actorRole: 'manager',
+            restaurantId: r.id,
+            restaurantName: r.name || '',
+            actionType: 'payment',
+            description: `Submitted Direct UPI UTR ${utr} for ${curPlan.label} (₹${curPlan.amount})`,
+            newValue: `Pending Verification • UTR ${utr}`,
+            meta: { amount: curPlan.amount, method: 'Direct UPI', planName: `${curPlan.label} Plan`, utr }
           });
           ui.utrValue = '';
           ui.screenshotUrl = '';
           ui.pgError = '';
-          ui.pgSuccess = 'Payment submitted for verification. Super Admin will activate shortly.';
-          showToast('Payment submitted for verification. Super Admin will activate shortly.', 'success');
+          showToast('Payment details received! Redirecting to verification status...', 'info');
+          const waitUrl = `/payment-waiting.html?restaurant=${encodeURIComponent(r.slug || r.id)}&restId=${encodeURIComponent(r.id)}&payId=${encodeURIComponent(payId || '')}&plan=${encodeURIComponent(`${curPlan.label} Plan`)}&amount=${encodeURIComponent(curPlan.amount)}&utr=${encodeURIComponent(utr)}&ts=${submittedAt}`;
+          setTimeout(() => { location.href = waitUrl; }, 350);
+          return;
         } finally {
           ui.submitting = false;
           render();
@@ -1146,9 +1208,11 @@ export function mountTenantSubscriptionPortal(containerEl, {
         ui.submitting = true;
         render();
         try {
-          await addDocument('subscriptionPayments', {
+          const submittedAt = Date.now();
+          const payId = await addDocument('subscriptionPayments', {
             restaurantId: r.id,
             restaurantName: r.name || '',
+            ownerName: r.ownerName || '',
             planId: curPlan.id,
             planName: `${curPlan.label} Plan`,
             billingType: curPlan.billingType,
@@ -1160,12 +1224,34 @@ export function mountTenantSubscriptionPortal(containerEl, {
             screenshotUrl: ui.bankScreenshotUrl || '',
             status: 'pending',
             note: `Bank Transfer Ref: ${utr}`,
-            createdAt: Date.now()
+            createdAt: submittedAt
+          });
+          await updateDocument('restaurants', r.id, {
+            isBlocked: true,
+            status: 'PENDING_VERIFICATION',
+            pendingPaymentId: payId || '',
+            pendingPlanName: `${curPlan.label} Plan`,
+            pendingAmount: curPlan.amount,
+            pendingUtr: utr,
+            pendingMethod: 'Bank Transfer',
+            pendingSubmittedAt: submittedAt
+          });
+          await logActivity({
+            actor: r.ownerName || r.name || 'Tenant',
+            actorRole: 'manager',
+            restaurantId: r.id,
+            restaurantName: r.name || '',
+            actionType: 'payment',
+            description: `Submitted Bank Transfer Ref ${utr} for ${curPlan.label} (₹${curPlan.amount})`,
+            newValue: `Pending Verification • Ref ${utr}`,
+            meta: { amount: curPlan.amount, method: 'Bank Transfer', planName: `${curPlan.label} Plan`, utr }
           });
           ui.bankUtrValue = '';
           ui.bankScreenshotUrl = '';
-          ui.pgSuccess = 'Bank transfer proof submitted for verification. Super Admin will activate shortly.';
-          showToast('Payment submitted for verification. Super Admin will activate shortly.', 'success');
+          showToast('Payment details received! Redirecting to verification status...', 'info');
+          const waitUrl = `/payment-waiting.html?restaurant=${encodeURIComponent(r.slug || r.id)}&restId=${encodeURIComponent(r.id)}&payId=${encodeURIComponent(payId || '')}&plan=${encodeURIComponent(`${curPlan.label} Plan`)}&amount=${encodeURIComponent(curPlan.amount)}&utr=${encodeURIComponent(utr)}&ts=${submittedAt}`;
+          setTimeout(() => { location.href = waitUrl; }, 350);
+          return;
         } finally {
           ui.submitting = false;
           render();
@@ -1491,5 +1577,128 @@ export function mountBranchSelector({ selectEl, headerTitleEl, roleLabel, branch
     showToast(`Switched to Branch: ${nextBranch.name}`, 'success');
     if (typeof onBranchChange === 'function') onBranchChange(nextId, nextBranch);
   };
+}
+
+let _nwFooterMounted = false;
+let _nwCompanyData = { ...DEFAULT_COMPANY_DETAILS };
+let _nwAppDomain = getConfiguredPlatformDomain();
+
+export function mountNextWaveFooter({ containerEl = null, extraClass = '' } = {}) {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let footerEl = document.getElementById('nw-global-footer');
+  if (!footerEl) {
+    footerEl = document.createElement('footer');
+    footerEl.id = 'nw-global-footer';
+    footerEl.className = `no-print w-full bg-[#111111] text-white text-center py-3 px-3 text-[13px] ${extraClass}`.trim();
+    if (containerEl) {
+      containerEl.appendChild(footerEl);
+    } else {
+      document.body.appendChild(footerEl);
+    }
+  } else {
+    if (extraClass) {
+      footerEl.className = `no-print w-full bg-[#111111] text-white text-center py-3 px-3 text-[13px] ${extraClass}`.trim();
+    }
+    if (containerEl && footerEl.parentElement !== containerEl) {
+      containerEl.appendChild(footerEl);
+    }
+  }
+
+  let sheetEl = document.getElementById('nw-footer-sheet');
+  if (!sheetEl) {
+    sheetEl = document.createElement('div');
+    sheetEl.id = 'nw-footer-sheet';
+    sheetEl.className = 'hidden fixed inset-0 z-[9998] bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4 no-print';
+    document.body.appendChild(sheetEl);
+    sheetEl.addEventListener('click', (e) => {
+      if (e.target === sheetEl) sheetEl.classList.add('hidden');
+    });
+  }
+
+  const renderFooterAndSheet = () => {
+    const c = _nwCompanyData || DEFAULT_COMPANY_DETAILS;
+    const companyName = c.companyName || 'NextWave Services';
+    const supportEmail = c.supportEmail || 'vamsi.nextwavetechnologies@gmail.com';
+    const rawWa = String(c.whatsappNumber || '917730048665').replace(/\D/g, '');
+    const waDigits = rawWa.length === 10 ? `91${rawWa}` : (rawWa || '917730048665');
+    const supportPhone = c.supportPhone || '+91 77300 48665';
+    const telHref = `tel:${supportPhone.replace(/[^\d+]/g, '')}`;
+    const tagline = c.tagline || 'We build QR Ordering, Websites & Apps for Restaurants';
+    const supportHours = c.supportHours || 'Support: Mon-Sat, 10 AM - 8 PM';
+    const domain = c.websiteDomain || _nwAppDomain || getConfiguredPlatformDomain();
+    const waBase = `https://wa.me/${waDigits}`;
+    const demoText = encodeURIComponent(`Hi ${companyName}, I want a live QR Ordering demo for my restaurant!`);
+    const contactText = encodeURIComponent(`Hi ${companyName}, I need assistance with your QR Ordering platform.`);
+
+    footerEl.innerHTML = `
+      <button type="button" id="nw-footer-trigger" class="inline-flex flex-wrap items-center justify-center gap-1 text-[13px] text-white/95 hover:text-white cursor-pointer bg-transparent border-0 p-1">
+        <span>Made by</span>
+        <strong class="font-extrabold underline decoration-white/60 hover:decoration-white">${esc(companyName)}</strong>
+        ${domain ? `<span class="text-white/75">• Powered by ${esc(domain)}</span>` : ''}
+      </button>
+    `;
+
+    sheetEl.innerHTML = `
+      <div class="bg-card text-main border border-warm w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-brand-terracotta">Technology Partner</div>
+            <h3 class="font-serif-display text-xl font-bold text-main">${esc(companyName)}</h3>
+            <p class="text-xs text-muted-warm mt-0.5">${esc(tagline)}</p>
+          </div>
+          <button type="button" id="nw-sheet-close" class="btn-compact w-9 h-9 rounded-full bg-muted-warm font-bold shrink-0">✕</button>
+        </div>
+
+        <div class="space-y-2.5 text-sm font-bold">
+          <a href="${waBase}?text=${contactText}" target="_blank" rel="noopener" class="w-full py-3 px-4 rounded-2xl bg-emerald-600 text-white flex items-center justify-center gap-2 shadow">
+            <span>💬</span><span>WhatsApp Us</span>
+          </a>
+          <a href="mailto:${esc(supportEmail)}" class="w-full py-3 px-4 rounded-2xl bg-indigo-600 text-white flex items-center justify-center gap-2 shadow">
+            <span>📧</span><span>Email Us (${esc(supportEmail)})</span>
+          </a>
+          <a href="${waBase}?text=${demoText}" target="_blank" rel="noopener" class="w-full py-3 px-4 rounded-2xl bg-brand-terracotta text-white flex items-center justify-center gap-2 shadow">
+            <span>🎥</span><span>Want a Demo? - Book Demo</span>
+          </a>
+          <a href="${esc(telHref)}" class="w-full py-3 px-4 rounded-2xl bg-muted-warm border border-warm text-main flex items-center justify-center gap-2">
+            <span>📞</span><span>Call ${esc(supportPhone)}</span>
+          </a>
+        </div>
+
+        <div class="text-center text-xs text-muted-warm font-semibold">${esc(supportHours)}</div>
+        <button type="button" id="nw-sheet-close-btn" class="w-full py-2.5 rounded-xl bg-gray-900 text-white text-xs font-extrabold">Close</button>
+      </div>
+    `;
+
+    const trigger = footerEl.querySelector('#nw-footer-trigger');
+    if (trigger) trigger.onclick = () => sheetEl.classList.remove('hidden');
+    const c1 = sheetEl.querySelector('#nw-sheet-close');
+    const c2 = sheetEl.querySelector('#nw-sheet-close-btn');
+    if (c1) c1.onclick = () => sheetEl.classList.add('hidden');
+    if (c2) c2.onclick = () => sheetEl.classList.add('hidden');
+  };
+
+  renderFooterAndSheet();
+
+  if (!_nwFooterMounted) {
+    _nwFooterMounted = true;
+    try {
+      subscribeDoc('settings', 'companyDetails', (doc) => {
+        if (doc) {
+          _nwCompanyData = { ...DEFAULT_COMPANY_DETAILS, ...doc };
+          if (doc.websiteDomain !== undefined) {
+            _nwAppDomain = setConfiguredPlatformDomain(doc.websiteDomain);
+          }
+          renderFooterAndSheet();
+        }
+      });
+      subscribeDoc('settings', 'appSettings', (doc) => {
+        if (doc && doc.domain !== undefined) {
+          _nwAppDomain = setConfiguredPlatformDomain(doc.domain);
+          renderFooterAndSheet();
+        }
+      });
+    } catch (_) {}
+  }
 }
 

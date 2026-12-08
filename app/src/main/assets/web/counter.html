@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MyQRorder Counter" />
+  <meta name="apple-mobile-web-app-title" content="Counter POS" />
   <title>Counter & Captain — Shree Annapurna</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -188,13 +188,14 @@
       isSuperAdminRole, isSubscriptionBlocked, DEMO_RESTAURANT_ID, resolveTenantContext, reserveNextBillNo,
       isDemoRestaurant, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
-    import { applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, formatINR, showToast, mountBranchSelector, playKitchenBeep, notifyBrowser } from '/app.js';
+    import { applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, formatINR, showToast, mountBranchSelector, playKitchenBeep, notifyBrowser, mountNextWaveFooter } from '/app.js';
     import { initPwaFeatures } from '/pwa.js';
     import {
       normalizePaymentStatus, getPaymentStatusMeta, getOrderBillNo, renderBillPreviewHtml, mountBillQrCodes, downloadBillPdf
     } from '/billing.js';
 
     applyThemeFromStorage();
+    mountNextWaveFooter();
     initPwaFeatures({ mode: 'manager', showSplash: false });
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const urlRestParam = new URLSearchParams(location.search).get('restaurant');

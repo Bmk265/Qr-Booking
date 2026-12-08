@@ -47,7 +47,12 @@ service cloud.firestore {
     // Restaurants (Single-Project Multi-Tenant Root)
     match /restaurants/{restaurantId} {
       allow read: if true;
-      allow create, delete: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (
+        isSignedIn()
+        && request.resource.data.status == 'trial'
+        && request.resource.data.source == 'self_register'
+      );
+      allow delete: if isSuperAdmin();
       allow update: if isSuperAdmin()
         || (hasRole(['manager']) && belongsToRestaurant(restaurantId))
         || (
@@ -162,6 +167,8 @@ service cloud.firestore {
         hasRole(['manager'])
         && docId != 'saasPayments'
         && docId != 'global'
+        && docId != 'companyDetails'
+        && docId != 'appSettings'
         && belongsToRestaurant(request.resource.data.restaurantId)
       );
       allow delete: if isSuperAdmin();
@@ -171,6 +178,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if canReadTenant(resource.data.restaurantId);
       allow create: if isSuperAdmin() || (
+        isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == 'manager'
+      ) || (
         hasRole(['manager'])
         && belongsToRestaurant(request.resource.data.restaurantId)
         && request.resource.data.role in ['kitchen', 'counter', 'waiter']
@@ -237,6 +248,13 @@ service cloud.firestore {
     // Super Admin Data Cleanup Audit Log
     match /cleanupLogs/{id} {
       allow read, create: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    // SaaS Platform Activity Log (Super Admin History / Audit Trail)
+    match /activityLogs/{id} {
+      allow read: if isSuperAdmin();
+      allow create: if isSignedIn();
       allow update, delete: if false;
     }
 

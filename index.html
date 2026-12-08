@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0F3D2E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MyQRorder" />
+  <meta name="apple-mobile-web-app-title" content="QR Menu" />
   <title>QR Menu &amp; Table Ordering</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -20,6 +20,87 @@
   <!-- Offline Queue Banner -->
   <div id="offline-banner" class="hidden bg-amber-500 text-black text-center text-xs font-bold py-1.5 px-3 sticky top-0 z-50 no-print"></div>
   <div id="sub-blocked-gate" class="hidden"></div>
+
+  <!-- Public SaaS Landing Page (root / ?landing=1 / /landing) -->
+  <section id="saas-landing-view" class="hidden min-h-screen flex flex-col bg-cream text-main no-print">
+    <header class="bg-brand-green text-white px-4 py-3 shadow-sm sticky top-0 z-30">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="font-serif-display text-lg sm:text-xl font-bold flex items-center gap-2">
+          <span>🍽️</span><span>QR Menu SaaS</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <a href="/plans" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">View Plans</a>
+          <a href="/r/demo?table=T4" class="px-3 py-1.5 rounded-xl bg-amber-400 text-black font-extrabold">Live Demo</a>
+          <a href="/manager" class="px-3 py-1.5 rounded-xl bg-white text-brand-green font-extrabold">Login</a>
+          <a href="/register" class="px-3 py-1.5 rounded-xl bg-brand-terracotta text-white font-extrabold">Start Free Trial</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 sm:py-14 space-y-10">
+      <div class="bg-card border border-warm rounded-3xl p-6 sm:p-10 shadow-xl text-center space-y-5">
+        <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wide">
+          🚀 Zero Commission • QR Menu • KOT • GST Billing
+        </span>
+        <h1 class="font-serif-display text-3xl sm:text-5xl font-extrabold text-main leading-tight max-w-3xl mx-auto">
+          QR Menu, Table Ordering &amp; Kitchen KOT for Modern Restaurants
+        </h1>
+        <p class="text-xs sm:text-base text-muted-warm max-w-2xl mx-auto leading-relaxed">
+          Let guests scan table QR codes to order in English, Hindi, or Telugu — with live Kitchen Display, Takeaway Counters, UPI Payment Verification &amp; GST Tax Invoices.
+        </p>
+        <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 pt-2">
+          <a href="/register" class="px-6 py-3.5 rounded-2xl bg-brand-terracotta text-white font-extrabold text-sm shadow-lg hover:opacity-95 transition">
+            🎉 Start Free Trial - 10 Days Free
+          </a>
+          <a href="/manager" class="px-6 py-3.5 rounded-2xl bg-brand-green text-white font-extrabold text-sm shadow hover:opacity-95 transition">
+            🔐 Login
+          </a>
+          <a href="/plans" class="px-6 py-3.5 rounded-2xl bg-card border-2 border-warm text-main font-extrabold text-sm hover:bg-muted-warm transition">
+            💳 View Plans
+          </a>
+          <a href="/r/demo?table=T4" class="px-6 py-3.5 rounded-2xl bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-sm hover:bg-amber-200 transition">
+            🎭 Try Live Demo
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
+          <div class="text-2xl">📲</div>
+          <h2 class="font-serif-display text-base font-bold">Instant Table QR</h2>
+          <p class="text-muted-warm">Shared table cart, live order tracking, Call Waiter &amp; Ask for Bill from any phone.</p>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
+          <div class="text-2xl">🍳</div>
+          <h2 class="font-serif-display text-base font-bold">Live Kitchen KOT</h2>
+          <p class="text-muted-warm">Real-time ticket audio alerts, station filtering &amp; 1-tap Preparing / Ready status.</p>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
+          <div class="text-2xl">🧾</div>
+          <h2 class="font-serif-display text-base font-bold">GST &amp; Thermal Bills</h2>
+          <p class="text-muted-warm">CGST/SGST/FSSAI invoices, A4 PDF, 80mm/58mm thermal receipts &amp; dynamic UPI QR.</p>
+        </div>
+        <div class="bg-card border border-warm rounded-2xl p-4 space-y-1.5 shadow-sm">
+          <div class="text-2xl">💬</div>
+          <h2 class="font-serif-display text-base font-bold">WhatsApp &amp; Offers</h2>
+          <p class="text-muted-warm">Coupons, Happy Hours, Takeaway Parcels &amp; WhatsApp order updates with 0% commission.</p>
+        </div>
+      </div>
+
+      <div class="bg-brand-green text-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+        <div class="space-y-1 text-center sm:text-left">
+          <div class="text-xs font-extrabold uppercase text-emerald-200">Simple Pricing Starting at ₹499/month</div>
+          <h3 class="font-serif-display text-2xl font-bold">Try Free for 10 Days — Go Live in 30 Seconds</h3>
+          <p class="text-xs text-emerald-100">Includes sample dishes &amp; tables so you can test every feature immediately.</p>
+        </div>
+        <a href="/register" class="px-6 py-3.5 rounded-2xl bg-brand-terracotta text-white font-extrabold text-sm shadow-lg whitespace-nowrap shrink-0">
+          Start Free Trial →
+        </a>
+      </div>
+    </div>
+
+    <div id="landing-nw-footer-slot"></div>
+  </section>
 
   <!-- Loading Gate (prevents stale restaurant header flash before Firestore resolves) -->
   <div id="route-loading" class="min-h-screen flex items-center justify-center p-6 bg-cream text-center no-print">
@@ -157,6 +238,7 @@
         <button id="btn-cust-install-pwa" type="button" class="btn-compact hidden text-[10px] underline text-brand-green font-bold">📲 Add To Home Screen</button>
         <button id="btn-staff-login" type="button" class="btn-compact text-[10px] text-gray-400 hover:text-gray-600 underline">Staff Login</button>
       </div>
+      <div id="cust-nw-footer-slot" class="pt-3"></div>
     </footer>
   </main>
 
@@ -434,7 +516,8 @@
     } from '/firebase-config.js';
     import {
       t, getLang, setLang, formatINR, applyThemeFromStorage, toggleDarkMode,
-      isHappyHourNow, showToast, setupOfflineBanner, renderSubscriptionBlocked, renderRestaurantNotFound, renderDemoBanner
+      isHappyHourNow, showToast, setupOfflineBanner, renderSubscriptionBlocked, renderRestaurantNotFound, renderDemoBanner,
+      mountNextWaveFooter
     } from '/app.js';
     import {
       applyHomepageTheme, renderCustomerHeroBanner, getMenuGridClass, renderDishCardByTemplate, getHomepageTemplate
@@ -667,8 +750,9 @@
       cleanupTenantDataListeners();
       activeBoundRestId = '';
       restId = '';
-      document.title = 'Restaurant Not Found — MyQRorder';
+      document.title = 'Restaurant Not Found — QR Menu';
       document.getElementById('route-loading').classList.add('hidden');
+      document.getElementById('saas-landing-view')?.classList.add('hidden');
       document.getElementById('cust-header').classList.add('hidden');
       document.getElementById('cust-main').classList.add('hidden');
       document.getElementById('sticky-cart-bar').classList.add('hidden');
@@ -677,6 +761,24 @@
       const blk = document.getElementById('sub-blocked-gate');
       blk.classList.remove('hidden');
       renderRestaurantNotFound(blk, { reason, host, slug });
+      mountNextWaveFooter();
+      hidePwaSplash();
+    }
+
+    function showSaasLandingView() {
+      cleanupAllTenantListeners();
+      activeBoundRestId = '';
+      restId = '';
+      document.title = 'QR Menu, Table Ordering & Kitchen KOT';
+      document.getElementById('route-loading').classList.add('hidden');
+      document.getElementById('sub-blocked-gate').classList.add('hidden');
+      document.getElementById('cust-header').classList.add('hidden');
+      document.getElementById('cust-main').classList.add('hidden');
+      document.getElementById('sticky-cart-bar').classList.add('hidden');
+      document.getElementById('cust-bottom-nav')?.classList.add('hidden');
+      syncInstallBannerForCart(false);
+      document.getElementById('saas-landing-view')?.classList.remove('hidden');
+      mountNextWaveFooter({ containerEl: document.getElementById('landing-nw-footer-slot') });
       hidePwaSplash();
     }
 
@@ -747,9 +849,11 @@
         const blk = document.getElementById('sub-blocked-gate');
         blk.classList.remove('hidden');
         renderSubscriptionBlocked(blk, doc, { isCustomer: true });
+        mountNextWaveFooter();
         hidePwaSplash();
         return;
       }
+      document.getElementById('saas-landing-view')?.classList.add('hidden');
       document.getElementById('sub-blocked-gate').classList.add('hidden');
       document.getElementById('cust-header').classList.remove('hidden');
       document.getElementById('cust-main').classList.remove('hidden');
@@ -767,6 +871,7 @@
         logoEl.classList.add('hidden');
       }
       document.getElementById('rest-address-footer').textContent = [doc.address, doc.phone].filter(Boolean).join(' • ');
+      mountNextWaveFooter({ containerEl: document.getElementById('cust-nw-footer-slot'), extraClass: 'rounded-2xl overflow-hidden' });
       syncHeaderStatusPill();
       syncFooterAndHelpInfo(doc);
       if (doc.googleReviewUrl) document.getElementById('google-review-link').href = doc.googleReviewUrl;
@@ -880,13 +985,21 @@
       applyTranslations();
 
       cleanupAllTenantListeners();
+      document.getElementById('saas-landing-view')?.classList.add('hidden');
       document.getElementById('sub-blocked-gate').classList.add('hidden');
       document.getElementById('cust-header').classList.add('hidden');
       document.getElementById('cust-main').classList.add('hidden');
       document.getElementById('cust-bottom-nav')?.classList.add('hidden');
       document.getElementById('route-loading').classList.remove('hidden');
 
+      const locParams = new URLSearchParams(location.search);
+      const normPath = (location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
       const hint = detectTenantFromLocation();
+      if (normPath === '/landing' || normPath === '/landing.html' || locParams.get('landing') === '1' || hint.type === 'mainRoot') {
+        showSaasLandingView();
+        return;
+      }
+
       if (hint.explicit) {
         clearRestaurantSwitchCache('');
       }

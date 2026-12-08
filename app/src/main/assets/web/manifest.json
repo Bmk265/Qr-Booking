@@ -1,6 +1,6 @@
 {
-  "name": "MyQRorder Restaurant App",
-  "short_name": "MyQRorder",
+  "name": "QR Order Restaurant App",
+  "short_name": "QR Order",
   "description": "Scan QR to order Dine-In, Takeaway, or Book Tables.",
   "start_url": "/?source=pwa",
   "scope": "/",

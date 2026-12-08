@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <title>Subscription Plans — QR Menu Ordering</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="bg-cream text-main min-h-screen flex flex-col">
+  <header class="bg-brand-green text-white px-4 py-3 shadow-sm">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <a href="/?landing=1" class="font-serif-display text-lg font-bold flex items-center gap-2">
+        <span>🍽️</span><span>QR Menu SaaS</span>
+      </a>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+        <a id="plans-back-mgr" href="/manager" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25">Manager Dashboard</a>
+        <a href="/register" class="px-3 py-1.5 rounded-xl bg-brand-terracotta text-white">Start Free Trial</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-6 sm:py-10 space-y-7">
+    <section class="text-center space-y-2 max-w-2xl mx-auto">
+      <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase">
+        Zero Commission • Unlimited QR Orders
+      </span>
+      <h1 class="font-serif-display text-2xl sm:text-4xl font-bold text-main">Choose Your Restaurant Plan</h1>
+      <p id="plans-rest-subtitle" class="text-xs sm:text-sm text-muted-warm">
+        Unlimited Orders, QR Menu, KOT, Bills &amp; WhatsApp Orders included in every plan.
+      </p>
+    </section>
+
+    <!-- 3 Plan Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+      <!-- Card 1: 1 Month -->
+      <div class="bg-card border border-warm rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif-display text-xl font-bold">1 Month</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-muted-warm text-[10px] font-extrabold uppercase">Starter</span>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="font-serif-display text-3xl sm:text-4xl font-extrabold text-brand-green">₹499</span>
+            <span class="text-xs text-muted-warm font-semibold">/ 30 days</span>
+          </div>
+          <ul class="space-y-2 text-xs text-main pt-2">
+            <li>✓ Unlimited Orders</li>
+            <li>✓ QR Menu &amp; Table Ordering</li>
+            <li>✓ KOT Kitchen Display &amp; Counter</li>
+            <li>✓ GST Bills &amp; Tax Invoices</li>
+            <li>✓ WhatsApp Order Notifications</li>
+          </ul>
+        </div>
+        <button type="button" data-choose-plan="1m" class="w-full py-3 rounded-2xl bg-brand-green text-white font-extrabold text-sm shadow hover:opacity-95 transition">
+          Pay Now — ₹499
+        </button>
+      </div>
+
+      <!-- Card 2: 3 Months (Most Popular) -->
+      <div class="bg-card border-2 border-brand-terracotta rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5 relative">
+        <span class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-brand-terracotta text-white text-[11px] font-extrabold uppercase shadow">
+          ★ Most Popular
+        </span>
+        <div class="space-y-3">
+          <div class="flex items-center justify-between pt-1">
+            <h2 class="font-serif-display text-xl font-bold">3 Months</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Save ₹198</span>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="font-serif-display text-3xl sm:text-4xl font-extrabold text-brand-terracotta">₹1,299</span>
+            <span class="text-xs text-muted-warm font-semibold">/ 90 days</span>
+          </div>
+          <ul class="space-y-2 text-xs text-main pt-2">
+            <li>✓ Everything in 1 Month Plan</li>
+            <li>✓ Unlimited Orders, QR Menu, KOT, Bills</li>
+            <li>✓ WhatsApp Orders &amp; Customer Offers</li>
+            <li>✓ Multiple Tables &amp; Takeaway QR</li>
+            <li>✓ Priority WhatsApp Support</li>
+          </ul>
+        </div>
+        <button type="button" data-choose-plan="3m" class="w-full py-3 rounded-2xl bg-brand-terracotta text-white font-extrabold text-sm shadow-lg hover:opacity-95 transition">
+          Pay Now — ₹1,299
+        </button>
+      </div>
+
+      <!-- Card 3: 1 Year (Best Value) -->
+      <div class="bg-card border border-warm rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif-display text-xl font-bold">1 Year</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">Save ₹989</span>
+          </div>
+          <div class="flex items-baseline gap-1">
+            <span class="font-serif-display text-3xl sm:text-4xl font-extrabold text-brand-green">₹4,999</span>
+            <span class="text-xs text-muted-warm font-semibold">/ 365 days</span>
+          </div>
+          <ul class="space-y-2 text-xs text-main pt-2">
+            <li>✓ Unlimited Orders, QR Menu, KOT, Bills</li>
+            <li>✓ WhatsApp Orders &amp; Analytics</li>
+            <li>✓ 10 Homepage Themes &amp; Banner</li>
+            <li>✓ Custom Domain Setup Support</li>
+            <li>✓ Maximum Savings (Just ₹416/mo)</li>
+          </ul>
+        </div>
+        <button type="button" data-choose-plan="1y" class="w-full py-3 rounded-2xl bg-brand-green text-white font-extrabold text-sm shadow hover:opacity-95 transition">
+          Pay Now — ₹4,999
+        </button>
+      </div>
+    </section>
+
+    <!-- Multi-Method Payment Section (Cashfree / PayU / Direct UPI QR + UTR / Bank Transfer) -->
+    <section id="plans-checkout-wrap" class="pt-2">
+      <div id="plans-guest-box" class="hidden bg-card border border-warm rounded-3xl p-6 text-center space-y-4 max-w-xl mx-auto shadow-sm">
+        <h3 class="font-serif-display text-xl font-bold">Ready to Activate Your Restaurant?</h3>
+        <p class="text-xs text-muted-warm">Start your 10-day free trial first, or sign in to your existing restaurant manager account to pay and activate instantly.</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <a href="/register" class="px-5 py-3 rounded-2xl bg-brand-terracotta text-white text-xs font-extrabold shadow">🚀 Start 10 Days Free Trial</a>
+          <a href="/manager?tab=subscription" class="px-5 py-3 rounded-2xl bg-brand-green text-white text-xs font-extrabold shadow">🔐 Sign In to Pay</a>
+        </div>
+      </div>
+      <div id="plans-portal-mount"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      initBackend, resolveTenantContext, getActiveRestaurantId, subscribeDoc, subscribeCollection,
+      isSubscriptionBlocked, onAuthStateChangedListener, isSuperAdminRole
+    } from '/firebase-config.js';
+    import {
+      applyThemeFromStorage, showToast, mountTenantSubscriptionPortal, handleSubscriptionPgReturn, mountNextWaveFooter
+    } from '/app.js';
+
+    applyThemeFromStorage();
+    mountNextWaveFooter();
+    await initBackend();
+
+    const params = new URLSearchParams(location.search);
+    const paramRestId = params.get('restId') || '';
+    const resolved = await resolveTenantContext({ allowDefaultOnPlatform: false });
+
+    const state = {
+      user: null,
+      restaurant: resolved?.restaurant || null,
+      saasPayments: {
+        upiId: '9392525194@okhdfcbank',
+        merchantName: 'Annapurna SaaS Billing',
+        whatsapp: '917730048665'
+      },
+      paymentsHistory: [],
+      selectedPlanId: params.get('plan') || '3m',
+      pgChecked: false,
+      pgResult: null,
+      initialBlockChecked: false,
+      wasBlockedInitially: resolved?.restaurant ? (isSubscriptionBlocked(resolved.restaurant).blocked || resolved.restaurant.isBlocked === true) : false
+    };
+
+    let targetRestId = paramRestId || resolved?.restaurant?.id || '';
+
+    function renderPortal() {
+      const mount = document.getElementById('plans-portal-mount');
+      const guestBox = document.getElementById('plans-guest-box');
+      if (!state.restaurant || !state.restaurant.id) {
+        mount.innerHTML = '';
+        guestBox.classList.remove('hidden');
+        return;
+      }
+      guestBox.classList.add('hidden');
+      document.getElementById('plans-rest-subtitle').textContent =
+        `Upgrading / Renewing: ${state.restaurant.name} • Unlimited Orders, QR Menu, KOT, Bills, WhatsApp Orders`;
+      document.getElementById('plans-back-mgr').href = `/manager.html?restaurant=${encodeURIComponent(state.restaurant.slug || state.restaurant.id)}`;
+
+      const pendingPg = state.pgResult;
+      state.pgResult = null;
+      mountTenantSubscriptionPortal(mount, {
+        restaurant: state.restaurant,
+        saasPayments: state.saasPayments,
+        paymentsHistory: state.paymentsHistory,
+        isExpiredGate: false,
+        initialPgResult: pendingPg,
+        initialPlanId: state.selectedPlanId
+      });
+    }
+
+    async function checkPgReturn() {
+      if (state.pgChecked || !state.restaurant?.id) return;
+      state.pgChecked = true;
+      const res = await handleSubscriptionPgReturn({
+        restaurant: state.restaurant,
+        saasPayments: state.saasPayments,
+        paymentsHistory: state.paymentsHistory
+      });
+      if (res) {
+        state.pgResult = res;
+        showToast(res.ok ? res.message : res.reason, res.ok ? 'success' : 'error');
+        renderPortal();
+      }
+    }
+
+    let unsubRest = null;
+    let unsubPay = null;
+    function bindRestaurant(rId) {
+      if (!rId) {
+        renderPortal();
+        return;
+      }
+      if (unsubRest) { try { unsubRest(); } catch (_) {} }
+      if (unsubPay) { try { unsubPay(); } catch (_) {} }
+
+      unsubRest = subscribeDoc('restaurants', rId, (doc) => {
+        if (!doc) return;
+        const chk = isSubscriptionBlocked(doc);
+        const stLower = String(doc.status || '').toLowerCase();
+        if ((stLower === 'pending_verification' || chk.pendingVerification) && !isSuperAdminRole(state.user?.role)) {
+          location.replace(`/payment-waiting.html?restaurant=${encodeURIComponent(doc.slug || doc.id)}&restId=${encodeURIComponent(doc.id)}`);
+          return;
+        }
+        const nowBlocked = chk.blocked || doc.isBlocked === true;
+        if (!state.initialBlockChecked) {
+          state.initialBlockChecked = true;
+          state.wasBlockedInitially = nowBlocked;
+        } else if (state.wasBlockedInitially && !nowBlocked) {
+          showToast('Welcome Back! Subscription Active', 'success');
+          setTimeout(() => {
+            location.href = `/manager.html?restaurant=${encodeURIComponent(doc.slug || doc.id)}&activated=1`;
+          }, 600);
+          return;
+        }
+        state.restaurant = doc;
+        renderPortal();
+        checkPgReturn();
+      });
+
+      unsubPay = subscribeCollection('subscriptionPayments', (list) => {
+        state.paymentsHistory = list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderPortal();
+      }, rId);
+    }
+
+    subscribeDoc('settings', 'saasPayments', (pg) => {
+      if (pg) {
+        state.saasPayments = pg;
+        renderPortal();
+      }
+    });
+
+    onAuthStateChangedListener((user) => {
+      state.user = user;
+      if (user && !isSuperAdminRole(user.role) && user.restaurantId && user.restaurantId !== '*') {
+        targetRestId = user.restaurantId;
+        bindRestaurant(targetRestId);
+      } else if (!targetRestId && user) {
+        targetRestId = getActiveRestaurantId();
+        bindRestaurant(targetRestId);
+      }
+    });
+
+    if (targetRestId) {
+      bindRestaurant(targetRestId);
+    } else {
+      renderPortal();
+    }
+
+    document.querySelectorAll('[data-choose-plan]').forEach(btn => {
+      btn.onclick = () => {
+        state.selectedPlanId = btn.dataset.choosePlan;
+        renderPortal();
+        document.getElementById('plans-checkout-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    });
+  </script>
+</body>
+</html>

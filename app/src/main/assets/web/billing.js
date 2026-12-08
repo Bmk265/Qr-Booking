@@ -75,6 +75,12 @@ export function buildUpiUri({ upiId, upiName = 'Restaurant', paymentMode = 'dyna
 }
 
 import { resolveTaxConfig } from '/coupons.js';
+import { getConfiguredPlatformDomain, sanitizeDomain } from '/firebase-config.js';
+
+function getBillPoweredByText() {
+  const cfgDomain = getConfiguredPlatformDomain();
+  return cfgDomain ? `Powered by ${cfgDomain}` : 'Made by NextWave Services';
+}
 
 export function computeBillBreakdown(order = {}, paymentSettings = {}, restaurant = {}) {
   const items = Array.isArray(order.items) ? order.items : [];
@@ -191,12 +197,16 @@ export function makeOffscreenQrCanvas(text, size = 180, colorDark = '#000000') {
 }
 
 export function buildMenuQrFallbackUrl(restaurant = {}) {
-  if (restaurant?.customDomain) return `https://${String(restaurant.customDomain).replace(/^https?:\/\//, '')}`;
+  if (restaurant?.customDomain) return `https://${sanitizeDomain(restaurant.customDomain)}`;
   const slug = restaurant?.slug || restaurant?.id || 'annapurna';
-  if (typeof window !== 'undefined' && window.location?.origin?.startsWith('http') && !window.location.hostname.includes('myqrorder.com')) {
+  const cfgDomain = getConfiguredPlatformDomain();
+  if (cfgDomain) {
+    return `https://${cfgDomain}/r/${encodeURIComponent(slug)}`;
+  }
+  if (typeof window !== 'undefined' && window.location?.origin?.startsWith('http')) {
     return `${window.location.origin}/r/${encodeURIComponent(slug)}`;
   }
-  return `https://${slug}.myqrorder.com`;
+  return `/r/${encodeURIComponent(slug)}`;
 }
 
 export function renderBillPreviewHtml({
@@ -244,7 +254,7 @@ export function renderBillPreviewHtml({
   const html = `
     <div class="bg-white text-black ${isThermal ? 'p-3 font-mono text-[11px]' : 'p-4 rounded-2xl border border-gray-200 text-xs'} space-y-2.5">
       <div class="text-center border-b border-dashed border-gray-400 pb-2.5 space-y-0.5">
-        <div class="${isThermal ? 'text-sm' : 'font-serif-display text-lg'} font-extrabold">${escBill(restaurant?.name || 'MyQRorder Restaurant')}</div>
+        <div class="${isThermal ? 'text-sm' : 'font-serif-display text-lg'} font-extrabold">${escBill(restaurant?.name || 'Restaurant')}</div>
         ${restaurant?.address ? `<div class="text-[11px] text-gray-700">${escBill(restaurant.address)}</div>` : ''}
         ${restaurant?.phone ? `<div class="text-[11px] text-gray-700">Ph: ${escBill(restaurant.phone)}</div>` : ''}
         ${gstFssaiLine ? `<div class="text-[10px] font-bold text-gray-800 pt-0.5">${gstFssaiLine}</div>` : ''}
@@ -326,7 +336,7 @@ export function renderBillPreviewHtml({
       <div class="text-center text-[10px] text-gray-600 pt-1 border-t border-dashed border-gray-300 space-y-0.5">
         <div class="font-semibold text-gray-800">${escBill(footerMsg)}</div>
         ${restaurant?.fssai ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-gray-300 text-[9px] font-extrabold text-gray-800"><span>FSSAI</span><span>Lic. No. ${escBill(restaurant.fssai)}</span></div>` : ''}
-        <div>Powered by MyQRorder.com</div>
+        <div>${escBill(getBillPoweredByText())}</div>
       </div>
     </div>
   `;
@@ -390,7 +400,7 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
   pdf.setTextColor(15, 23, 42);
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(isNarrow ? 11 : 17);
-  pdf.text(String(restaurant?.name || 'MyQRorder Restaurant').slice(0, 48), pageW / 2, y, { align: 'center' });
+  pdf.text(String(restaurant?.name || 'Restaurant').slice(0, 48), pageW / 2, y, { align: 'center' });
   y += isNarrow ? 4 : 6;
 
   pdf.setFont('helvetica', 'normal');
@@ -575,7 +585,7 @@ function drawOrderPageOnPdf(pdf, { order, restaurant = {}, paymentSettings = {},
   }
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(isNarrow ? 6.5 : 8);
-  pdf.text('Powered by MyQRorder.com', pageW / 2, y, { align: 'center' });
+  pdf.text(getBillPoweredByText(), pageW / 2, y, { align: 'center' });
 }
 
 export function downloadBillPdf({ order, restaurant = {}, paymentSettings = {}, format = null }) {
@@ -674,8 +684,9 @@ export function buildWhatsAppBillShareUrl(order = {}, restaurant = {}, paymentSe
   const billNo = getOrderBillNo(order);
   const b = computeBillBreakdown(order, paymentSettings, restaurant);
   const payMeta = getPaymentStatusMeta(order.paymentStatus);
-  const rName = restaurant?.name || 'MyQRorder Restaurant';
+  const rName = restaurant?.name || 'Restaurant';
   const menuLink = buildMenuQrFallbackUrl(restaurant);
+  const cfgDomain = getConfiguredPlatformDomain();
   const itemsLines = b.items.map(i => `• ${i.qty}x ${i.name} - Rs.${(Number(i.price) * Number(i.qty)).toFixed(0)}`).join('\n');
   const taxLine = (b.showTaxOnBill && b.gstType === 'registered' && b.gstAmount > 0)
     ? (b.isOutOfState ? `IGST (${b.igstPct}%): Rs.${b.igst.toFixed(2)}` : `CGST (${b.cgstPct}%): Rs.${b.cgst.toFixed(2)} | SGST (${b.sgstPct}%): Rs.${b.sgst.toFixed(2)}`)
@@ -693,7 +704,7 @@ export function buildWhatsAppBillShareUrl(order = {}, restaurant = {}, paymentSe
     `*Grand Total: Rs.${b.total.toFixed(2)}*`,
     `Payment Status: *${payMeta.label}* (${String(order.paymentMethod || 'upi').toUpperCase()})`,
     `View Menu / Re-order: ${menuLink}`,
-    `_Powered by MyQRorder.com_`
+    cfgDomain ? `_Powered by ${cfgDomain}_` : ''
   ].filter(Boolean).join('\n');
 
   return `https://wa.me/?text=${encodeURIComponent(msg)}`;

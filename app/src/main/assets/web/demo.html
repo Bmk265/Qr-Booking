@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Demo Bistro" />
-  <title>Live Interactive Demo — MyQROrder SaaS</title>
+  <title>Live Interactive Demo — QR Menu Ordering</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/style.css" />
@@ -96,7 +96,7 @@
       <div>
         <div class="font-bold text-sm">Routing Formats Supported for Demo</div>
         <div class="text-muted-warm mt-0.5">
-          Subdomain: <code>demo.myqrorder.com</code> • Path: <code>/r/demo</code> • Query: <code>?restaurant=demo</code> • Public Hub: <code>/demo</code>
+          Path: <code>/r/demo</code> • Query: <code>?restaurant=demo</code> • Public Hub: <code>/demo</code>
         </div>
       </div>
       <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold">Notifications Disabled in Demo</span>
@@ -108,10 +108,11 @@
       initBackend, DEMO_RESTAURANT_ID, setActiveRestaurantId, setActiveBranchId,
       loginWithEmail, loginStaffWithPin, ensureDemoSeeded, checkAndAutoResetDemoOrders, subscribeDoc
     } from '/firebase-config.js';
-    import { applyThemeFromStorage, toggleDarkMode, showToast, renderDemoBanner } from '/app.js';
+    import { applyThemeFromStorage, toggleDarkMode, showToast, renderDemoBanner, mountNextWaveFooter } from '/app.js';
     import { initPwaFeatures } from '/pwa.js';
 
     applyThemeFromStorage();
+    mountNextWaveFooter();
     document.getElementById('theme-toggle').onclick = () => toggleDarkMode();
 
     await initBackend();

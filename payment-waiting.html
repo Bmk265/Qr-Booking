@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3D2E" />
+  <title>Thank You For Your Payment! — Verification In Progress</title>
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    @keyframes hourglassPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+      50% { transform: scale(1.08) rotate(8deg); opacity: 0.78; }
+    }
+    .hourglass-pulse {
+      animation: hourglassPulse 1.8s ease-in-out infinite;
+      font-size: 64px;
+      line-height: 1;
+      color: #EA580C;
+    }
+  </style>
+</head>
+<body class="bg-cream text-main min-h-screen flex flex-col">
+  <main class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-white text-gray-900 rounded-[20px] p-6 shadow-xl border border-gray-200 text-center space-y-5">
+      <!-- Top Pulsing Hourglass -->
+      <div class="flex flex-col items-center justify-center pt-1">
+        <div class="w-24 h-24 rounded-full bg-orange-50 border-2 border-orange-200 flex items-center justify-center">
+          <span class="hourglass-pulse" aria-hidden="true">⏳</span>
+        </div>
+      </div>
+
+      <!-- Title & Subtitle -->
+      <div class="space-y-1.5">
+        <h1 class="font-serif-display text-2xl font-extrabold text-gray-900 leading-tight">
+          Thank You For Your Payment!
+        </h1>
+        <p class="text-sm font-bold text-orange-700">
+          We Have Received Your Payment Details
+        </p>
+      </div>
+
+      <!-- Details Box (Light Grey) -->
+      <div class="bg-gray-100 border border-gray-200 rounded-2xl p-4 text-left text-xs space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-gray-500 font-semibold">Restaurant</span>
+          <strong id="pw-rest-name" class="text-gray-900 font-extrabold text-right break-words">Loading...</strong>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-gray-500 font-semibold">Plan</span>
+          <strong id="pw-plan" class="text-gray-900 font-bold text-right">--</strong>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-gray-500 font-semibold">Amount</span>
+          <strong id="pw-amount" class="text-emerald-700 font-extrabold text-right">₹--</strong>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-gray-500 font-semibold">UTR / Ref</span>
+          <strong id="pw-utr" class="text-gray-900 font-mono font-bold text-right break-all">--</strong>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-gray-500 font-semibold">Submitted On</span>
+          <strong id="pw-submitted" class="text-gray-800 font-semibold text-right">--</strong>
+        </div>
+      </div>
+
+      <!-- Polite Verification Message -->
+      <p class="text-xs text-gray-600 leading-relaxed">
+        Our team is verifying your payment. This usually takes 10-30 minutes during working hours (10 AM - 8 PM, Mon-Sat). Your restaurant will be activated automatically once verified.
+      </p>
+
+      <!-- Progress Steps -->
+      <div class="bg-orange-50/70 border border-orange-200 rounded-2xl p-3">
+        <div class="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-extrabold leading-tight">
+          <span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800">Payment Received ✓</span>
+          <span class="text-gray-400">→</span>
+          <span class="px-2 py-1 rounded-lg bg-orange-100 text-orange-800">Verification In Progress ⏳</span>
+          <span class="text-gray-400">→</span>
+          <span class="px-2 py-1 rounded-lg bg-gray-200 text-gray-600">Activation Soon</span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-2.5">
+        <button id="pw-check-btn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-[#0F3D2E] text-white font-extrabold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-2">
+          <span>🔄</span><span>Check Status - Refresh</span>
+        </button>
+        <a id="pw-wa-btn" href="https://wa.me/917730048665" target="_blank" rel="noopener" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 text-white font-extrabold text-sm shadow hover:opacity-95 transition flex items-center justify-center gap-2">
+          <span>💬</span><span>WhatsApp Support</span>
+        </a>
+      </div>
+
+      <div id="pw-last-check" class="text-[11px] text-gray-500 font-semibold">
+        Auto-checking verification status every 30 seconds...
+      </div>
+
+      <!-- Help Line -->
+      <div id="pw-help-line" class="text-[11px] text-gray-600 pt-2 border-t border-gray-200 leading-relaxed">
+        Call: +91 77300 48665 | Email: vamsi.nextwavetechnologies@gmail.com
+      </div>
+
+      <div class="flex items-center justify-center gap-4 text-xs">
+        <button id="pw-logout-btn" type="button" class="text-gray-500 underline font-semibold">Switch Account / Logout</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import {
+      initBackend, resolveTenantContext, getActiveRestaurantId, subscribeDoc, subscribeCollection,
+      fetchDocument, isSubscriptionBlocked, onAuthStateChangedListener, isSuperAdminRole,
+      DEFAULT_COMPANY_DETAILS
+    } from '/firebase-config.js';
+    import { applyThemeFromStorage, showToast, handleLogout, mountNextWaveFooter, formatINR } from '/app.js';
+
+    applyThemeFromStorage();
+    mountNextWaveFooter();
+    await initBackend();
+
+    const params = new URLSearchParams(location.search);
+    const paramRestId = params.get('restId') || '';
+    const paramPayId = params.get('payId') || '';
+    const resolved = await resolveTenantContext({ allowDefaultOnPlatform: false });
+
+    let restId = paramRestId || resolved?.restaurant?.id || getActiveRestaurantId();
+    let currentRest = resolved?.restaurant || null;
+    let latestPayment = null;
+    let company = { ...DEFAULT_COMPANY_DETAILS };
+    let saasWa = '917730048665';
+    let redirected = false;
+
+    function formatSubmittedAt(ts) {
+      if (!ts) return new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+      const d = new Date(Number(ts) || ts);
+      if (Number.isNaN(d.getTime())) return String(ts);
+      return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+
+    function redirectIfActivated(doc) {
+      if (!doc || redirected) return false;
+      const st = String(doc.status || '').toLowerCase();
+      const chk = isSubscriptionBlocked(doc);
+      if (st !== 'pending_verification' && !chk.pendingVerification && !chk.blocked && doc.isBlocked !== true) {
+        redirected = true;
+        showToast('Payment Verified - Welcome Back!', 'success');
+        setTimeout(() => {
+          location.replace(`/manager.html?restaurant=${encodeURIComponent(doc.slug || doc.id)}&activated=1`);
+        }, 500);
+        return true;
+      }
+      return false;
+    }
+
+    function renderWaitingCard() {
+      const r = currentRest || {};
+      const p = latestPayment || {};
+      const restName = r.name || p.restaurantName || params.get('name') || 'Your Restaurant';
+      const planName = r.pendingPlanName || p.planName || params.get('plan') || 'Subscription Plan';
+      const amount = Number(r.pendingAmount || p.amount || params.get('amount') || 0);
+      const utr = r.pendingUtr || p.utr || params.get('utr') || 'Submitted';
+      const submittedAt = r.pendingSubmittedAt || p.createdAt || params.get('ts') || Date.now();
+
+      document.getElementById('pw-rest-name').textContent = restName;
+      document.getElementById('pw-plan').textContent = planName;
+      document.getElementById('pw-amount').textContent = amount > 0 ? formatINR(amount) : '₹--';
+      document.getElementById('pw-utr').textContent = utr;
+      document.getElementById('pw-submitted').textContent = formatSubmittedAt(submittedAt);
+
+      const rawWa = String(company.whatsappNumber || saasWa || '917730048665').replace(/\D/g, '');
+      const waDigits = rawWa.length === 10 ? `91${rawWa}` : (rawWa || '917730048665');
+      const waMsg = `Hi, I paid ₹${amount || 499} for ${restName}, UTR ${utr}, Please verify`;
+      document.getElementById('pw-wa-btn').href = `https://wa.me/${waDigits}?text=${encodeURIComponent(waMsg)}`;
+
+      const phone = company.supportPhone || '+91 77300 48665';
+      const email = company.supportEmail || 'vamsi.nextwavetechnologies@gmail.com';
+      document.getElementById('pw-help-line').textContent = `Call: ${phone} | Email: ${email}`;
+    }
+
+    let unsubRest = null;
+    let unsubPay = null;
+    function bindListeners(targetId) {
+      if (!targetId) return;
+      if (unsubRest) { try { unsubRest(); } catch (_) {} }
+      if (unsubPay) { try { unsubPay(); } catch (_) {} }
+
+      unsubRest = subscribeDoc('restaurants', targetId, (doc) => {
+        if (!doc) return;
+        currentRest = doc;
+        if (redirectIfActivated(doc)) return;
+        renderWaitingCard();
+      });
+
+      unsubPay = subscribeCollection('subscriptionPayments', (list) => {
+        const sorted = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        latestPayment = (paramPayId ? sorted.find(x => x.id === paramPayId) : null)
+          || sorted.find(x => String(x.status || '').toLowerCase() === 'pending')
+          || sorted[0]
+          || null;
+        renderWaitingCard();
+      }, targetId);
+    }
+
+    async function manualRefreshCheck(showFeedback = true) {
+      if (!restId) return;
+      const btn = document.getElementById('pw-check-btn');
+      if (showFeedback) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span><span>Checking Verification Status...</span>';
+      }
+      try {
+        const fresh = await fetchDocument('restaurants', restId);
+        if (fresh) {
+          currentRest = fresh;
+          if (redirectIfActivated(fresh)) return;
+        }
+        const st = String(currentRest?.status || '').toLowerCase();
+        const chk = isSubscriptionBlocked(currentRest || {});
+        document.getElementById('pw-last-check').textContent = `Last checked: ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        if (showFeedback) {
+          if (st === 'pending_verification' || chk.pendingVerification || currentRest?.isBlocked === true) {
+            showToast('Verification in progress — please check again in a few minutes.', 'info');
+          } else if (chk.blocked) {
+            location.replace(`/blocked.html?restaurant=${encodeURIComponent(currentRest.slug || currentRest.id)}`);
+          }
+        }
+      } catch (_) {
+        if (showFeedback) showToast('Could not refresh right now — retrying automatically.', 'info');
+      } finally {
+        if (showFeedback) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>🔄</span><span>Check Status - Refresh</span>';
+        }
+      }
+    }
+
+    subscribeDoc('settings', 'companyDetails', (doc) => {
+      if (doc) {
+        company = { ...DEFAULT_COMPANY_DETAILS, ...doc };
+        renderWaitingCard();
+      }
+    });
+
+    subscribeDoc('settings', 'saasPayments', (doc) => {
+      if (doc?.whatsapp) {
+        saasWa = doc.whatsapp;
+        renderWaitingCard();
+      }
+    });
+
+    onAuthStateChangedListener((user) => {
+      if (user && !isSuperAdminRole(user.role) && user.restaurantId && user.restaurantId !== '*') {
+        restId = user.restaurantId;
+        bindListeners(restId);
+      }
+    });
+
+    bindListeners(restId);
+    renderWaitingCard();
+
+    document.getElementById('pw-check-btn').onclick = () => manualRefreshCheck(true);
+    document.getElementById('pw-logout-btn').onclick = () => {
+      handleLogout(false).then(() => {
+        location.href = '/manager.html';
+      });
+    };
+
+    // Auto-check every 30 seconds
+    setInterval(() => manualRefreshCheck(false), 30000);
+  </script>
+</body>
+</html>

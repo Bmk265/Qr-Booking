@@ -12,7 +12,8 @@ const LS_KEYS = {
   SPARK_USAGE: 'annapurna_spark_usage',
   DEMO_USER: 'annapurna_demo_user',
   IMPERSONATE_REST: 'annapurna_impersonate_rest_id',
-  DEMO_LAST_RESET: 'annapurna_demo_last_reset_v1'
+  DEMO_LAST_RESET: 'annapurna_demo_last_reset_v1',
+  PLATFORM_DOMAIN: 'qrorder_platform_domain'
 };
 
 const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('annapurna_sync') : null;
@@ -51,7 +52,33 @@ export function parseFirebaseConfigSnippet(text) {
   return (result.apiKey && result.projectId) ? result : null;
 }
 
-export const SAAS_MAIN_DOMAIN = 'myqrorder.com';
+export const DEFAULT_APP_SETTINGS = {
+  id: 'appSettings',
+  domain: ''
+};
+
+let cachedPlatformDomain = '';
+try {
+  if (typeof localStorage !== 'undefined') {
+    cachedPlatformDomain = sanitizeDomain(localStorage.getItem(LS_KEYS.PLATFORM_DOMAIN) || '');
+  }
+} catch (_) {}
+
+export function getConfiguredPlatformDomain() {
+  return cachedPlatformDomain || '';
+}
+
+export function setConfiguredPlatformDomain(domain) {
+  const clean = sanitizeDomain(domain || '');
+  cachedPlatformDomain = clean;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (clean) localStorage.setItem(LS_KEYS.PLATFORM_DOMAIN, clean);
+      else localStorage.removeItem(LS_KEYS.PLATFORM_DOMAIN);
+    }
+  } catch (_) {}
+  return clean;
+}
 
 export function slugify(text) {
   return String(text || '')
@@ -85,6 +112,11 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
 
   const KNOWN_STATIC_PATHS = new Set([
     '/', '/index', '/index.html',
+    '/landing', '/landing.html',
+    '/register', '/register.html',
+    '/plans', '/plans.html',
+    '/blocked', '/blocked.html',
+    '/payment-waiting', '/payment-waiting.html',
     '/super-admin', '/super-admin.html',
     '/super-admin/handbook', '/handbook', '/handbook.html',
     '/admin', '/admin.html',
@@ -95,18 +127,18 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
     '/demo', '/demo.html'
   ]);
 
+  const cfgPlatformDomain = getConfiguredPlatformDomain();
   let subSlug = '';
-  if (cleanHost.endsWith(`.${SAAS_MAIN_DOMAIN}`)) {
-    subSlug = cleanHost.slice(0, -(SAAS_MAIN_DOMAIN.length + 1));
+  if (cfgPlatformDomain && cleanHost.endsWith(`.${cfgPlatformDomain}`)) {
+    subSlug = cleanHost.slice(0, -(cfgPlatformDomain.length + 1));
   } else if (cleanHost.endsWith('.localhost')) {
     subSlug = cleanHost.slice(0, -'.localhost'.length);
   }
 
   const isPlatformHost =
-    cleanHost === SAAS_MAIN_DOMAIN ||
+    (cfgPlatformDomain && (cleanHost === cfgPlatformDomain || cleanHost.endsWith(`.${cfgPlatformDomain}`))) ||
     cleanHost === 'localhost' ||
     cleanHost === '127.0.0.1' ||
-    cleanHost.endsWith(`.${SAAS_MAIN_DOMAIN}`) ||
     cleanHost.endsWith('.localhost') ||
     cleanHost.endsWith('.run.app') ||
     cleanHost.endsWith('.web.app') ||
@@ -135,7 +167,7 @@ export function detectTenantFromLocation(loc = (typeof window !== 'undefined' ? 
   if (cleanHost && !isPlatformHost) {
     return { explicit: true, type: 'customDomain', host: cleanHost, slug: '', query: '', customHost: cleanHost };
   }
-  if (cleanHost === SAAS_MAIN_DOMAIN) {
+  if (cfgPlatformDomain && cleanHost === cfgPlatformDomain) {
     return { explicit: true, type: 'mainRoot', host: cleanHost, slug: '', query: '', customHost: '' };
   }
   return { explicit: false, type: 'none', host: cleanHost, slug: '', query: '', customHost: '' };
@@ -281,7 +313,7 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = false } = 
     }
   }
 
-  // 2. Subdomain match: {slug}.myqrorder.com (strict priority #2)
+  // 2. Subdomain match under configured platform domain (strict priority #2)
   if (hint.type === 'subdomain' && hint.slug) {
     const directSub = await queryRestaurantByField('slug', hint.slug);
     if (directSub && directSub.isActive !== false) {
@@ -312,14 +344,14 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = false } = 
     }
   }
 
-  // 2. Subdomain match: {slug}.myqrorder.com
+  // 2. Subdomain match: {slug}.{configuredDomain}
   if (hint.type === 'subdomain') {
     const bySub = restaurants.find(r => matchSlugOrName(r, hint.slug));
     if (bySub) {
       clearRestaurantSwitchCache(bySub.id);
       return { found: true, restaurant: bySub, matchedBy: 'subdomain', hint };
     }
-    return { found: false, restaurant: null, matchedBy: 'subdomain', hint, reason: `Subdomain "${hint.slug}.${SAAS_MAIN_DOMAIN}" is not registered.` };
+    return { found: false, restaurant: null, matchedBy: 'subdomain', hint, reason: `Subdomain "${hint.slug}" is not registered.` };
   }
 
   // 3. Path fallback match: /r/{restaurantSlug}
@@ -347,9 +379,9 @@ export async function resolveTenantContext({ allowDefaultOnPlatform = false } = 
     return { found: false, restaurant: null, matchedBy: 'customDomain', hint, reason: `Custom domain "${hint.customHost}" is not linked to any restaurant.` };
   }
 
-  // 6. Main domain root (myqrorder.com/) with no restaurant slug/param
+  // 6. Configured root domain with no restaurant slug/param
   if (hint.type === 'mainRoot') {
-    return { found: false, restaurant: null, matchedBy: 'mainRoot', hint, reason: 'Specify a restaurant subdomain, /r/{slug}, or ?restaurant= parameter.' };
+    return { found: false, restaurant: null, matchedBy: 'mainRoot', hint, reason: 'Specify a restaurant path /r/{slug} or ?restaurant= parameter.' };
   }
 
   // 7. Platform root (/) only: NEVER override an explicit slug/subdomain/query/customDomain
@@ -368,14 +400,16 @@ export function getRestaurantPublicBaseUrl(restaurant, currentOrigin = '') {
   if (restaurant?.customDomain) {
     return `https://${sanitizeDomain(restaurant.customDomain)}`;
   }
-  const slug = restaurant?.slug || restaurant?.id || 'annapurna';
-  if (currentOrigin && currentOrigin.includes(SAAS_MAIN_DOMAIN)) {
-    return `https://${slug}.${SAAS_MAIN_DOMAIN}`;
+  const slug = restaurant?.slug || restaurant?.id || 'restaurant';
+  const cfgDomain = getConfiguredPlatformDomain();
+  if (cfgDomain) {
+    return `https://${cfgDomain}/r/${encodeURIComponent(slug)}`;
   }
-  if (currentOrigin && currentOrigin.startsWith('http')) {
-    return `${currentOrigin.replace(/\/$/, '')}/r/${encodeURIComponent(slug)}`;
+  const origin = currentOrigin || (typeof window !== 'undefined' ? window.location?.origin || '' : '');
+  if (origin && origin.startsWith('http')) {
+    return `${origin.replace(/\/$/, '')}/r/${encodeURIComponent(slug)}`;
   }
-  return `https://${slug}.${SAAS_MAIN_DOMAIN}`;
+  return `/r/${encodeURIComponent(slug)}`;
 }
 
 export function getActiveRestaurantId() {
@@ -441,22 +475,30 @@ export function isDemoRestaurant(restOrId) {
 }
 
 export function isSubscriptionBlocked(restaurant) {
-  if (!restaurant) return { blocked: false, reason: '' };
+  if (!restaurant) return { blocked: false, pendingVerification: false, reason: '', expiredTrial: false };
   if (isDemoRestaurant(restaurant) || String(restaurant.expiryDate || '').toLowerCase() === 'never') {
-    return { blocked: false, reason: '' };
+    return { blocked: false, pendingVerification: false, reason: '', expiredTrial: false };
   }
   const today = getTodayYYYYMMDD();
   const st = (restaurant.status || 'active').toLowerCase();
+  const hadTrial = st === 'trial' || !!restaurant.trialEnd;
+  if (st === 'pending_verification') {
+    return { blocked: true, pendingVerification: true, reason: 'Payment verification is in progress by Super Admin.', expiredTrial: false };
+  }
   if (st === 'paused') {
-    return { blocked: true, reason: 'Restaurant subscription is currently paused.' };
+    return { blocked: true, pendingVerification: false, reason: 'Restaurant subscription is currently paused.', expiredTrial: false };
+  }
+  if (restaurant.isBlocked === true) {
+    return { blocked: true, pendingVerification: false, reason: hadTrial ? 'Your 10 Days Free Trial has ended.' : 'Restaurant subscription is blocked.', expiredTrial: hadTrial && String(restaurant.plan || '').toLowerCase() === 'trial' };
   }
   if (st === 'expired') {
-    return { blocked: true, reason: 'Restaurant subscription has expired.' };
+    return { blocked: true, pendingVerification: false, reason: 'Restaurant subscription has expired.', expiredTrial: hadTrial && String(restaurant.plan || '').toLowerCase() === 'trial' };
   }
-  if (restaurant.expiryDate && restaurant.expiryDate < today) {
-    return { blocked: true, reason: `Subscription expired on ${restaurant.expiryDate}.` };
+  const effExpiry = st === 'trial' ? (restaurant.trialEnd || restaurant.expiryDate) : restaurant.expiryDate;
+  if (effExpiry && effExpiry < today) {
+    return { blocked: true, pendingVerification: false, reason: st === 'trial' ? `Trial ended on ${effExpiry}.` : `Subscription expired on ${effExpiry}.`, expiredTrial: st === 'trial' };
   }
-  return { blocked: false, reason: '' };
+  return { blocked: false, pendingVerification: false, reason: '', expiredTrial: false };
 }
 
 export function getEffectiveRestaurantStatus(restaurant) {
@@ -466,8 +508,12 @@ export function getEffectiveRestaurantStatus(restaurant) {
   }
   const today = getTodayYYYYMMDD();
   const st = (restaurant.status || 'active').toLowerCase();
-  if (st === 'paused' || st === 'expired') return st;
-  if (restaurant.expiryDate && restaurant.expiryDate < today) return 'expired';
+  if (st === 'pending_verification') return 'pending_verification';
+  if (st === 'paused') return 'paused';
+  if (restaurant.isBlocked === true) return 'blocked';
+  if (st === 'expired') return 'expired';
+  const effExpiry = st === 'trial' ? (restaurant.trialEnd || restaurant.expiryDate) : restaurant.expiryDate;
+  if (effExpiry && effExpiry < today) return 'expired';
   return st;
 }
 
@@ -570,11 +616,11 @@ export function buildDemoRestaurantSeed() {
   });
 
   const tables = {
-    demo_T1: { id: 'demo_T1', restaurantId: rd, branchId: br, tableNo: 'T1', capacity: 4, status: 'occupied', currentOrderId: 'demo_ord_d102', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T1` },
-    demo_T2: { id: 'demo_T2', restaurantId: rd, branchId: br, tableNo: 'T2', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T2` },
-    demo_T3: { id: 'demo_T3', restaurantId: rd, branchId: br, tableNo: 'T3', capacity: 4, status: 'bill_requested', currentOrderId: 'demo_ord_d103', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T3` },
-    demo_T4: { id: 'demo_T4', restaurantId: rd, branchId: br, tableNo: 'T4', capacity: 4, status: 'occupied', currentOrderId: 'demo_ord_d101', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T4` },
-    demo_T5: { id: 'demo_T5', restaurantId: rd, branchId: br, tableNo: 'T5', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `https://demo.${SAAS_MAIN_DOMAIN}/?table=T5` }
+    demo_T1: { id: 'demo_T1', restaurantId: rd, branchId: br, tableNo: 'T1', capacity: 4, status: 'occupied', currentOrderId: 'demo_ord_d102', qrCodeUrl: `/r/demo?table=T1` },
+    demo_T2: { id: 'demo_T2', restaurantId: rd, branchId: br, tableNo: 'T2', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `/r/demo?table=T2` },
+    demo_T3: { id: 'demo_T3', restaurantId: rd, branchId: br, tableNo: 'T3', capacity: 4, status: 'bill_requested', currentOrderId: 'demo_ord_d103', qrCodeUrl: `/r/demo?table=T3` },
+    demo_T4: { id: 'demo_T4', restaurantId: rd, branchId: br, tableNo: 'T4', capacity: 4, status: 'occupied', currentOrderId: 'demo_ord_d101', qrCodeUrl: `/r/demo?table=T4` },
+    demo_T5: { id: 'demo_T5', restaurantId: rd, branchId: br, tableNo: 'T5', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `/r/demo?table=T5` }
   };
 
   const makeInclusiveBillAmounts = (total) => {
@@ -864,9 +910,9 @@ function buildDefaultSeedDataBase() {
   const plus30 = addDaysYYYYMMDD(today, 30);
   const plus14 = addDaysYYYYMMDD(today, 14);
   const minus5 = addDaysYYYYMMDD(today, -5);
-  const baseDomain = (typeof window !== 'undefined' && window.location.origin !== 'null' && !window.location.origin.startsWith('file'))
+  const baseDomain = (typeof window !== 'undefined' && window.location?.origin?.startsWith('http'))
     ? window.location.origin
-    : 'https://shree-annapurna.web.app';
+    : '';
 
   return {
     plans: buildDefaultPlans(now),
@@ -1237,25 +1283,25 @@ function buildDefaultSeedDataBase() {
       }
     },
     tables: {
-      T1: { id: 'T1', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T1', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_banjara` },
-      T2: { id: 'T2', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T2', capacity: 4, status: 'occupied', currentOrderId: 'ord_demo_101', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T2&branch=br_banjara` },
-      T3: { id: 'T3', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T3', capacity: 4, status: 'preparing', currentOrderId: 'ord_demo_102', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T3&branch=br_banjara` },
-      T4: { id: 'T4', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T4', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T4&branch=br_banjara` },
-      T5: { id: 'T5', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T5', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T5&branch=br_banjara` },
-      T6: { id: 'T6', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T6', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T6&branch=br_banjara` },
-      T7: { id: 'T7', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T7', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T7&branch=br_banjara` },
-      T8: { id: 'T8', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T8', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T8&branch=br_banjara` },
-      T9: { id: 'T9', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T9', capacity: 8, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T9&branch=br_banjara` },
-      T10: { id: 'T10', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T10', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T10&branch=br_banjara` },
-      J_T1: { id: 'J_T1', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T1', capacity: 4, status: 'occupied', currentOrderId: 'ord_jdc_101', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_jadcherla` },
-      J_T2: { id: 'J_T2', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T2&branch=br_jadcherla` },
-      J_T3: { id: 'J_T3', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T3', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T3&branch=br_jadcherla` },
-      J_T4: { id: 'J_T4', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T4', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T4&branch=br_jadcherla` },
-      M_T1: { id: 'M_T1', restaurantId: r1, branchId: 'br_madhapur', tableNo: 'T1', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_madhapur` },
-      M_T2: { id: 'M_T2', restaurantId: r1, branchId: 'br_madhapur', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://annapurna.${SAAS_MAIN_DOMAIN}/?table=T2&branch=br_madhapur` },
-      D_T1: { id: 'D_T1', restaurantId: r2, branchId: 'br_dakshin_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://dakshinspice.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_dakshin_main` },
-      D_T2: { id: 'D_T2', restaurantId: r2, branchId: 'br_dakshin_main', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://dakshinspice.${SAAS_MAIN_DOMAIN}/?table=T2&branch=br_dakshin_main` },
-      R_T1: { id: 'R_T1', restaurantId: r3, branchId: 'br_royal_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `https://royaltandoor.${SAAS_MAIN_DOMAIN}/?table=T1&branch=br_royal_main` },
+      T1: { id: 'T1', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T1', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T1&branch=br_banjara` },
+      T2: { id: 'T2', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T2', capacity: 4, status: 'occupied', currentOrderId: 'ord_demo_101', qrCodeUrl: `/r/annapurna?table=T2&branch=br_banjara` },
+      T3: { id: 'T3', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T3', capacity: 4, status: 'preparing', currentOrderId: 'ord_demo_102', qrCodeUrl: `/r/annapurna?table=T3&branch=br_banjara` },
+      T4: { id: 'T4', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T4', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T4&branch=br_banjara` },
+      T5: { id: 'T5', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T5', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T5&branch=br_banjara` },
+      T6: { id: 'T6', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T6', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T6&branch=br_banjara` },
+      T7: { id: 'T7', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T7', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T7&branch=br_banjara` },
+      T8: { id: 'T8', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T8', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T8&branch=br_banjara` },
+      T9: { id: 'T9', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T9', capacity: 8, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T9&branch=br_banjara` },
+      T10: { id: 'T10', restaurantId: r1, branchId: 'br_banjara', tableNo: 'T10', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T10&branch=br_banjara` },
+      J_T1: { id: 'J_T1', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T1', capacity: 4, status: 'occupied', currentOrderId: 'ord_jdc_101', qrCodeUrl: `/r/annapurna?table=T1&branch=br_jadcherla` },
+      J_T2: { id: 'J_T2', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T2&branch=br_jadcherla` },
+      J_T3: { id: 'J_T3', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T3', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T3&branch=br_jadcherla` },
+      J_T4: { id: 'J_T4', restaurantId: r1, branchId: 'br_jadcherla', tableNo: 'T4', capacity: 6, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T4&branch=br_jadcherla` },
+      M_T1: { id: 'M_T1', restaurantId: r1, branchId: 'br_madhapur', tableNo: 'T1', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T1&branch=br_madhapur` },
+      M_T2: { id: 'M_T2', restaurantId: r1, branchId: 'br_madhapur', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/annapurna?table=T2&branch=br_madhapur` },
+      D_T1: { id: 'D_T1', restaurantId: r2, branchId: 'br_dakshin_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/dakshinspice?table=T1&branch=br_dakshin_main` },
+      D_T2: { id: 'D_T2', restaurantId: r2, branchId: 'br_dakshin_main', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/dakshinspice?table=T2&branch=br_dakshin_main` },
+      R_T1: { id: 'R_T1', restaurantId: r3, branchId: 'br_royal_main', tableNo: 'T1', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `/r/royaltandoor?table=T1&branch=br_royal_main` },
       MOD_T1: { id: 'MOD_T1', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T1', capacity: 2, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T1` },
       MOD_T2: { id: 'MOD_T2', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T2', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T2` },
       MOD_T3: { id: 'MOD_T3', restaurantId: r4, branchId: 'br_modern_main', tableNo: 'T3', capacity: 4, status: 'free', currentOrderId: '', qrCodeUrl: `${baseDomain}/r/modern-restaurant?table=T3` },
@@ -1384,8 +1430,11 @@ function buildDefaultSeedDataBase() {
         defaultCurrency: 'INR',
         defaultGst: 5,
         defaultThemeColor: '#0F3D2E'
-      }
+      },
+      companyDetails: { ...DEFAULT_COMPANY_DETAILS },
+      appSettings: { ...DEFAULT_APP_SETTINGS }
     },
+    activityLogs: {},
     subscriptionPayments: {
       sp_1: {
         id: 'sp_1',
@@ -1476,17 +1525,17 @@ export function buildDefaultHandbookDoc(today = getTodayYYYYMMDD()) {
     version: 'v2.0',
     lastUpdated: today,
     deploymentGuide: [
-      '1. Single Firebase Project Setup: Create ONE Firebase project for MyQRorder SaaS. Enable Firestore Database, Authentication (Email/Password + Google), and Firebase Hosting.',
+      '1. Single Firebase Project Setup: Create ONE Firebase project for QR Order SaaS. Enable Firestore Database, Authentication (Email/Password + Google), and Firebase Hosting.',
       '2. Deploy Security Rules & Hosting: Run `firebase deploy --only firestore:rules,hosting` from the project root.',
-      '3. Subdomain & Custom Domain DNS: Point wildcard `*.myqrorder.com` and root `myqrorder.com` to Firebase Hosting. For Pro restaurant custom domains, add the domain under Firebase Console > Hosting > Add custom domain (Auto SSL via Let\'s Encrypt).',
+      '3. Custom Domain & Routing: Add your platform domain in Super Admin > Settings > Company Details once purchased. For Pro restaurant custom domains, add the domain under Firebase Console > Hosting > Add custom domain (Auto SSL via Let\'s Encrypt).',
       '4. First-Time Data Seed: Open `/super-admin`, connect Firebase Config under Firebase, Users & Backup, and click Seed Multi-Tenant Sample Data.'
     ].join('\n\n'),
     superAdminGuide: [
       '1. Dashboard KPIs: Monitor Total Restaurants, Active, Trial, Expired/Paused counts, and Monthly Revenue (MRR excluding Demo Bistro).',
       '2. Onboarding Tenants: Click + Create Restaurant to auto-provision a default branch, tables T1–T10, starter category, payment/hours settings, and manager account.',
       '3. Impersonation: Click Manage on any restaurant row to open its Manager panel without needing its password, then click Back to Super Admin when finished.',
-      '4. Billing & Renewals: Use Renew (+30/+90/+365 days), Payments -> Mark as Paid (UPI/Cash/Card/Razorpay), or Send WhatsApp Reminder. Configure Razorpay & UPI under Settings > Payment Gateway.',
-      '5. Demo Sandbox Control: Click Reset Demo Restaurant anytime to wipe sandbox orders and restore the 20 dishes, T1–T10, 4 demo staff logins, and 15 report orders.'
+      '4. Billing & Renewals: Use Renew (+30/+90/+365 days), Payments -> Mark as Paid (UPI/Cash/Card/Online), or Send WhatsApp Reminder. Configure Direct UPI & Payment Gateways under Settings > Payment Collection.',
+      '5. Demo Sandbox Control: Click Reset Demo Restaurant anytime to wipe sandbox orders and restore the 20 dishes, T1–T10, 4 demo staff logins, and report orders.'
     ].join('\n\n'),
     managerGuide: [
       '1. Branch Switcher: Use the top Branch Selector dropdown on Manager, KDS, and Counter screens to switch outlets cleanly.',
@@ -1501,7 +1550,7 @@ export function buildDefaultHandbookDoc(today = getTodayYYYYMMDD()) {
     ].join('\n\n'),
     projectDecisions: [
       '1. Single Firebase Project Multi-Tenancy: All tenants share one Firestore DB, one Auth pool, and one Hosting site; every scoped document stores `restaurantId` and `branchId`.',
-      '2. Tenant Resolution Order: Every page resolves the active tenant strictly by 1) customDomain match, 2) `{slug}.myqrorder.com` subdomain, 3) `/r/{slug}` path fallback.',
+      '2. Tenant Resolution Order: Every page resolves the active tenant strictly by 1) customDomain match, 2) Subdomain (when platform domain is configured), 3) `/r/{slug}` path fallback.',
       '3. Zero-Cost Spark Efficiency: Filtered `where(\'restaurantId\', \'==\', ...)` listeners and client-side image compression keep daily Firestore reads/writes minimal.'
     ].join('\n\n')
   };
@@ -1661,6 +1710,19 @@ function getLocalDb() {
         parsed.coupons = seed.coupons;
         dirty = true;
       }
+      if (!parsed.settings) parsed.settings = {};
+      if (!parsed.settings.companyDetails) {
+        parsed.settings.companyDetails = { ...DEFAULT_COMPANY_DETAILS };
+        dirty = true;
+      }
+      if (!parsed.settings.appSettings) {
+        parsed.settings.appSettings = { ...DEFAULT_APP_SETTINGS };
+        dirty = true;
+      }
+      if (!parsed.activityLogs) {
+        parsed.activityLogs = {};
+        dirty = true;
+      }
       if (dirty) localStorage.setItem(LS_KEYS.LOCAL_DB, JSON.stringify(parsed));
       return parsed;
     }
@@ -1744,6 +1806,12 @@ export async function initBackend() {
     const auth = authMod.getAuth(app);
     const storage = stMod.getStorage(app);
     fb = { app, db, auth, storage, fs: fsMod, authMod, stMod };
+    try {
+      const appSetSnap = await fsMod.getDoc(fsMod.doc(db, 'settings', 'appSettings'));
+      if (appSetSnap.exists()) {
+        setConfiguredPlatformDomain(appSetSnap.data()?.domain || '');
+      }
+    } catch (_) {}
     return { mode: 'firebase', ready: true, projectId: cfg.projectId };
   } catch (err) {
     console.error('Firebase init failed, falling back to local mode:', err);
@@ -2147,13 +2215,13 @@ export async function createRestaurantTenant({
     name: 'Chef Specials', order: 1, isActive: true, station: 'hot_kitchen'
   }, false);
 
-  const qrBase = cleanDomain ? `https://${cleanDomain}` : `https://${cleanSlug}.${SAAS_MAIN_DOMAIN}`;
+  const qrBase = getRestaurantPublicBaseUrl({ slug: cleanSlug, customDomain: cleanDomain });
   for (let i = 1; i <= 10; i++) {
     const tNo = `T${i}`;
     await setDocument('tables', `${brId}_${tNo}`, {
       id: `${brId}_${tNo}`, restaurantId: rId, branchId: brId, tableNo: tNo,
       capacity: i <= 2 ? 2 : i >= 9 ? 6 : 4, status: 'free', currentOrderId: '',
-      qrCodeUrl: `${qrBase}/?table=${tNo}&branch=${brId}`
+      qrCodeUrl: `${qrBase}?table=${tNo}&branch=${brId}`
     }, false);
   }
 
@@ -2181,6 +2249,303 @@ export async function createRestaurantTenant({
     });
   }
   return { id: rId, branchId: brId };
+}
+
+export const DEFAULT_COMPANY_DETAILS = {
+  id: 'companyDetails',
+  companyName: 'NextWave Services',
+  supportEmail: 'vamsi.nextwavetechnologies@gmail.com',
+  whatsappNumber: '917730048665',
+  supportPhone: '+91 77300 48665',
+  tagline: 'We build QR Ordering, Websites & Apps for Restaurants',
+  supportHours: 'Support: Mon-Sat, 10 AM - 8 PM',
+  websiteDomain: ''
+};
+
+export async function logActivity({
+  actor = 'System',
+  actorRole = 'system',
+  restaurantId = '',
+  restaurantName = '',
+  actionType = 'change',
+  description = '',
+  oldValue = '',
+  newValue = '',
+  meta = {}
+} = {}) {
+  try {
+    const now = Date.now();
+    const payload = {
+      timestamp: now,
+      date: getTodayYYYYMMDD(),
+      actor: String(actor || 'System'),
+      actorRole: String(actorRole || 'system'),
+      restaurantId: String(restaurantId || ''),
+      restaurantName: String(restaurantName || ''),
+      actionType: String(actionType || 'change'),
+      description: String(description || ''),
+      oldValue: typeof oldValue === 'object' ? JSON.stringify(oldValue) : String(oldValue ?? ''),
+      newValue: typeof newValue === 'object' ? JSON.stringify(newValue) : String(newValue ?? ''),
+      meta: meta && typeof meta === 'object' ? meta : {},
+      createdAt: now
+    };
+    return await addDocument('activityLogs', payload);
+  } catch (err) {
+    console.warn('Activity log write skipped:', err?.message || err);
+    return null;
+  }
+}
+
+export async function registerSelfServeRestaurant({
+  ownerName,
+  restaurantName,
+  phone,
+  email = '',
+  city,
+  password
+}) {
+  const cleanOwner = String(ownerName || '').trim();
+  const cleanRest = String(restaurantName || '').trim();
+  const cleanCity = String(city || '').trim();
+  const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+  const rawEmail = String(email || '').trim().toLowerCase();
+  const cleanPass = String(password || '');
+
+  if (!cleanOwner) throw new Error('Owner Name is required.');
+  if (!cleanRest) throw new Error('Restaurant Name is required.');
+  if (cleanPhone.length < 10) throw new Error('Enter a valid 10-digit Phone Number.');
+  if (!cleanCity) throw new Error('City is required.');
+  if (cleanPass.length < 6) throw new Error('Password must be at least 6 characters.');
+
+  const existing = await fetchAllRestaurants();
+  let cleanSlug = slugify(cleanRest);
+  if (existing.some(r => String(r.slug || '').toLowerCase() === cleanSlug)) {
+    cleanSlug = `${cleanSlug}-${Math.random().toString(36).slice(2, 5)}`;
+  }
+  const authEmail = rawEmail || `${cleanSlug}.${cleanPhone.slice(-4)}@qrorder.app`;
+
+  const rId = `rest_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const brId = `br_${Date.now()}_main`;
+  const today = getTodayYYYYMMDD();
+  const trialEnd = addDaysYYYYMMDD(today, 10);
+  const pwHash = await hashSecret(cleanPass);
+
+  let uid = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  if (fb) {
+    const { auth, authMod } = fb;
+    const cred = await authMod.createUserWithEmailAndPassword(auth, authEmail, cleanPass);
+    uid = cred.user.uid;
+    try { await authMod.updateProfile(cred.user, { displayName: cleanOwner }); } catch (_) {}
+  } else {
+    const localDb = getLocalDb();
+    const dupUser = Object.values(localDb.users || {}).find(
+      u => (u.email || '').toLowerCase() === authEmail && u.isActive !== false
+    );
+    if (dupUser) throw new Error(`An account with email ${authEmail} already exists.`);
+  }
+
+  // Step 1: Write users/{uid} FIRST so Firestore zero-trust staff rules pass on all subsequent writes
+  const userDoc = {
+    uid,
+    id: uid,
+    restaurantId: rId,
+    branchId: '*',
+    role: 'manager',
+    name: cleanOwner,
+    email: authEmail,
+    contactEmail: rawEmail,
+    phone: cleanPhone,
+    passwordHash: pwHash,
+    pin: '1111',
+    isActive: true,
+    createdAt: Date.now()
+  };
+  await setDocument('users', uid, userDoc, false);
+
+  // Step 2: Create trial Restaurant document (10 Days Free Trial)
+  const restDoc = {
+    id: rId,
+    slug: cleanSlug,
+    customDomain: '',
+    name: cleanRest,
+    city: cleanCity,
+    ownerName: cleanOwner,
+    ownerUid: uid,
+    phone: cleanPhone,
+    email: authEmail,
+    contactEmail: rawEmail,
+    planId: 'plan_trial',
+    plan: 'Trial',
+    billingType: 'monthly',
+    pricePerMonth: 0,
+    startDate: today,
+    trialStart: today,
+    trialEnd,
+    expiryDate: trialEnd,
+    status: 'trial',
+    isBlocked: false,
+    isActive: true,
+    source: 'self_register',
+    createdBy: 'self_register',
+    createdAt: Date.now(),
+    logo: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=200&q=80',
+    address: cleanCity,
+    whatsapp: `91${cleanPhone}`,
+    upiId: '',
+    gstin: '',
+    fssai: '',
+    billFooterMessage: `Thank you for dining at ${cleanRest}! Visit again.`,
+    billFormat: 'a4',
+    billCounter: 1000,
+    currency: 'INR',
+    isOpen: true,
+    wifiPassword: '',
+    themeColor: '#0F3D2E',
+    homepageTemplate: 'classic_list',
+    bannerImage: '',
+    takeawayEnabled: true,
+    packingCharge: 20,
+    takeawayMinOrder: 100,
+    reservationAdvance: 200,
+    reservationSlots: ['12:30 PM', '01:30 PM', '07:00 PM', '08:00 PM', '09:00 PM'],
+    blockedDates: []
+  };
+  await setDocument('restaurants', rId, restDoc, false);
+
+  // Step 3: Default Starter Data (1 Branch, 1 Category "Biryani", 2 Sample Dishes, 2 Tables T1 & T2)
+  await setDocument('branches', brId, {
+    id: brId,
+    restaurantId: rId,
+    name: `${cleanCity} Main`,
+    address: cleanCity,
+    phone: cleanPhone,
+    isActive: true
+  }, false);
+
+  const catId = `cat_${rId}_biryani`;
+  await setDocument('categories', catId, {
+    id: catId,
+    restaurantId: rId,
+    branchId: brId,
+    name: 'Biryani',
+    order: 1,
+    station: 'hot_kitchen',
+    isActive: true
+  }, false);
+
+  await setDocument('menuItems', `item_${rId}_chk_biryani`, {
+    id: `item_${rId}_chk_biryani`,
+    restaurantId: rId,
+    branchId: brId,
+    categoryId: catId,
+    name: 'Chicken Dum Biryani',
+    teluguName: 'చికెన్ దమ్ బిర్యానీ',
+    description: 'Slow-cooked aromatic basmati rice layered with marinated chicken & spices.',
+    price: 249,
+    mrp: 299,
+    happyHourPrice: 219,
+    prepTime: 18,
+    spiceLevel: 'medium',
+    isVeg: false,
+    isJain: false,
+    isVegan: false,
+    isTodaySpecial: true,
+    isPopular: true,
+    isAvailable: true,
+    image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80',
+    addons: [{ name: 'Extra Raita', price: 30 }]
+  }, false);
+
+  await setDocument('menuItems', `item_${rId}_veg_biryani`, {
+    id: `item_${rId}_veg_biryani`,
+    restaurantId: rId,
+    branchId: brId,
+    categoryId: catId,
+    name: 'Veg Dum Biryani',
+    teluguName: 'వెజ్ దమ్ బిర్యానీ',
+    description: 'Fragrant saffron basmati rice cooked with garden vegetables & mint.',
+    price: 199,
+    mrp: 239,
+    happyHourPrice: 179,
+    prepTime: 15,
+    spiceLevel: 'mild',
+    isVeg: true,
+    isJain: false,
+    isVegan: false,
+    isTodaySpecial: false,
+    isPopular: true,
+    isAvailable: true,
+    image: 'https://images.unsplash.com/photo-1642821373181-696a54913e93?auto=format&fit=crop&w=600&q=80',
+    addons: [{ name: 'Paneer Add-on', price: 50 }]
+  }, false);
+
+  const qrBase = getRestaurantPublicBaseUrl({ slug: cleanSlug });
+  for (const tNo of ['T1', 'T2']) {
+    await setDocument('tables', `${brId}_${tNo}`, {
+      id: `${brId}_${tNo}`,
+      restaurantId: rId,
+      branchId: brId,
+      tableNo: tNo,
+      capacity: 4,
+      status: 'free',
+      currentOrderId: '',
+      qrCodeUrl: `${qrBase}?table=${tNo}&branch=${brId}`
+    }, false);
+  }
+
+  await setDocument('settings', `payments_${rId}`, {
+    restaurantId: rId,
+    razorpayKeyId: '',
+    razorpayKeySecret: '',
+    upiId: '',
+    upiName: cleanRest,
+    paymentMode: 'dynamic',
+    showUPIQRonBill: true,
+    merchantName: cleanRest,
+    enableUPI: true,
+    enableCard: true,
+    enableCash: true,
+    gstPercent: 5,
+    testMode: true
+  }, false);
+
+  await setDocument('settings', `hours_${rId}`, {
+    restaurantId: rId,
+    openTime: '11:00',
+    closeTime: '23:00',
+    happyHoursEnabled: true,
+    happyHours: '15:00-17:00',
+    happyHourDiscountPct: 15
+  }, false);
+
+  // Step 4: Auto-login session & active tenant selection
+  setActiveRestaurantId(rId);
+  setActiveBranchId(brId);
+  if (!fb) {
+    localStorage.setItem(LS_KEYS.DEMO_USER, JSON.stringify({ ...userDoc, authType: 'email' }));
+  }
+
+  // Step 5: Log registration activity
+  await logActivity({
+    actor: cleanOwner,
+    actorRole: 'owner',
+    restaurantId: rId,
+    restaurantName: cleanRest,
+    actionType: 'registration',
+    description: `New Registration - ${cleanRest}, ${cleanPhone}, ${cleanCity}, ${today}`,
+    newValue: `Trial (${today} → ${trialEnd})`,
+    meta: {
+      ownerName: cleanOwner,
+      phone: cleanPhone,
+      email: authEmail,
+      city: cleanCity,
+      source: 'Self Register',
+      trialStart: today,
+      trialEnd
+    }
+  });
+
+  return { id: rId, branchId: brId, slug: cleanSlug, trialStart: today, trialEnd, authEmail, uid };
 }
 
 // Offline Queue Support

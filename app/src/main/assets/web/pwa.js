@@ -1,7 +1,7 @@
 /**
  * Full Multi-Tenant PWA Engine:
  * - Dynamic per-restaurant Web App Manifest (name, short_name, 192/512 PNG icons from logo, themeColor, #FFFFFF, standalone, start_url)
- * - Super Admin Manifest ("MyQRorder Admin")
+ * - Super Admin Manifest ("QR Order Admin")
  * - Branded Splash Screen (restaurant logo + name)
  * - "Add To Home Screen" Install Banner (Android Chrome beforeinstallprompt + iPhone Safari Share instructions)
  * - Standalone detection & Service Worker registration
@@ -125,9 +125,9 @@ export function buildManifestObject({ restaurant = null, mode = 'customer', orig
     const startUrl = safeOrigin ? `${safeOrigin}/super-admin?source=pwa` : '/super-admin?source=pwa';
     return {
       id: '/super-admin',
-      name: 'MyQRorder Admin',
-      short_name: 'MyQRorder Admin',
-      description: 'MyQRorder Multi-Tenant SaaS Super Admin Control Console.',
+      name: 'QR Order Admin',
+      short_name: 'QR Order Admin',
+      description: 'QR Order Multi-Tenant SaaS Super Admin Control Console.',
       start_url: startUrl,
       scope: safeOrigin ? `${safeOrigin}/` : '/',
       display: 'standalone',
@@ -142,7 +142,7 @@ export function buildManifestObject({ restaurant = null, mode = 'customer', orig
   }
 
   const slug = restaurant?.slug || restaurant?.id || 'annapurna';
-  const restName = String(restaurant?.name || 'MyQRorder Restaurant').trim();
+  const restName = String(restaurant?.name || 'QR Order Restaurant').trim();
   const themeColor = restaurant?.themeColor || '#0F3D2E';
   const targetPath = mode === 'manager'
     ? `/manager.html?restaurant=${encodeURIComponent(slug)}&source=pwa`
@@ -177,7 +177,7 @@ export async function applyDynamicPwaManifest({ restaurant = null, mode = 'custo
 
   const isSA = mode === 'superAdmin';
   const themeColor = isSA ? '#0F3D2E' : (restaurant?.themeColor || '#0F3D2E');
-  const titleName = isSA ? 'MyQRorder Admin' : (restaurant?.name || 'MyQRorder Restaurant');
+  const titleName = isSA ? 'QR Order Admin' : (restaurant?.name || 'QR Order Restaurant');
   const logoSrc = isSA ? '' : (restaurant?.logo || '');
 
   const [icon192, icon512] = await Promise.all([
@@ -210,7 +210,7 @@ export async function applyDynamicPwaManifest({ restaurant = null, mode = 'custo
 
 /* ==================== SPLASH SCREEN ==================== */
 
-export function showPwaSplash({ name = 'Loading...', logo = '', themeColor = '#0F3D2E', subtitle = 'Powered by MyQRorder.com' } = {}) {
+export function showPwaSplash({ name = 'Loading...', logo = '', themeColor = '#0F3D2E', subtitle = 'QR Menu & Table Ordering' } = {}) {
   if (typeof document === 'undefined') return;
   let el = document.getElementById('pwa-splash-screen');
   if (!el) {
@@ -288,7 +288,7 @@ function renderInstallBanner({ name = 'This App', logo = '', themeColor = '#0F3D
     banner.classList.remove('hidden');
   }
 
-  const label = mode === 'superAdmin' ? 'MyQRorder Admin' : name;
+  const label = mode === 'superAdmin' ? 'QR Order Admin' : name;
   banner.innerHTML = `
     <div class="h-[44px] bg-card border rounded-xl px-2.5 shadow-lg flex items-center justify-between gap-2 flex-nowrap" style="border-color:${esc(themeColor)}">
       <div class="flex items-center gap-2 min-w-0 flex-1">
@@ -339,7 +339,7 @@ export function syncInstallBannerForCart(isCartVisible) {
   }
 }
 
-let lastBannerCtx = { name: 'MyQRorder', logo: '', themeColor: '#0F3D2E', mode: 'customer' };
+let lastBannerCtx = { name: 'QR Order', logo: '', themeColor: '#0F3D2E', mode: 'customer' };
 
 export function initPwaFeatures({ restaurant = null, mode = 'customer', showSplash = true } = {}) {
   applyStandaloneModeClass();
@@ -347,7 +347,7 @@ export function initPwaFeatures({ restaurant = null, mode = 'customer', showSpla
 
   const isSA = mode === 'superAdmin';
   lastBannerCtx = {
-    name: isSA ? 'MyQRorder Admin' : (restaurant?.name || 'MyQRorder'),
+    name: isSA ? 'QR Order Admin' : (restaurant?.name || 'QR Order'),
     logo: isSA ? '' : (restaurant?.logo || ''),
     themeColor: isSA ? '#0F3D2E' : (restaurant?.themeColor || '#0F3D2E'),
     mode

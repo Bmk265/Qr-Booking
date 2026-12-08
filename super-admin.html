@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0F3D2E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MyQRorder Admin" />
-  <title>MyQRorder Admin — Super Admin SaaS Console</title>
+  <meta name="apple-mobile-web-app-title" content="QR Order Admin" />
+  <title>QR Order Admin — Super Admin SaaS Console</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/style.css" />
@@ -29,7 +29,7 @@
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="font-serif-display text-lg sm:text-xl font-bold">🛡️ Super Admin SaaS Dashboard</h1>
-          <p id="sa-user-label" class="text-xs text-emerald-100">myqrorder.com/super-admin</p>
+          <p id="sa-user-label" class="text-xs text-emerald-100">/super-admin</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <div id="spark-meter-wrap"></div>
@@ -49,6 +49,7 @@
       <div id="sa-tabs" class="max-w-7xl mx-auto flex gap-2 text-xs font-bold">
         <button data-tab="tenants" class="px-4 py-2 rounded-xl bg-brand-green text-white shrink-0">🏢 Restaurants (Tenants)</button>
         <button data-tab="payments" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">💳 Payments / Subscriptions <span id="sa-tab-pending-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold">0</span></button>
+        <button data-tab="history" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">📜 History / Activity Log</button>
         <button data-tab="coupons" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🎟️ Coupons (Global &amp; All)</button>
         <button data-tab="gateway" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">⚙️ Settings &amp; Payment Collection</button>
         <button data-tab="firebase" class="px-4 py-2 rounded-xl bg-muted-warm shrink-0">🔥 Firebase, Users &amp; Backup</button>
@@ -466,25 +467,68 @@
             <button type="submit" class="px-6 py-3 rounded-xl bg-brand-green text-white font-bold text-xs shadow">Save Payment Collection Settings</button>
           </form>
 
-          <form id="global-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
-            <h2 class="font-serif-display text-xl font-bold">🌐 Platform Defaults &amp; Backup</h2>
-            <div class="grid grid-cols-3 gap-2.5 items-end text-xs">
-              <div><label class="font-bold">Currency</label><input id="gl-curr" type="text" value="INR" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
-              <div><label class="font-bold">Default GST %</label><input id="gl-gst" type="number" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
-              <div><label class="font-bold">Theme Color</label><input id="gl-color" type="color" value="#0F3D2E" class="w-full h-9 mt-1 rounded" /></div>
-            </div>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Save Platform Defaults</button>
-
-            <div class="pt-3 border-t border-warm space-y-2 text-xs">
-              <p class="font-bold text-muted-warm">SaaS Data Export (CSV / JSON)</p>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <button type="button" data-exp="restaurants" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Restaurants CSV</button>
-                <button type="button" data-exp="subscriptionPayments" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Payments CSV</button>
-                <button type="button" data-exp="orders" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Orders CSV</button>
-                <button type="button" id="btn-export-json" class="col-span-2 sm:col-span-3 py-2 px-3 rounded-xl bg-brand-green text-white font-bold">⬇ Download Full Multi-Tenant JSON</button>
+          <div class="space-y-5">
+            <form id="company-details-form" class="bg-card border border-warm rounded-2xl p-5 space-y-3.5 shadow-sm text-xs">
+              <div>
+                <h2 class="font-serif-display text-xl font-bold">🏢 Company Details &amp; Website Domain</h2>
+                <p class="text-xs text-muted-warm mt-0.5">Saved to <code>settings/companyDetails</code> &amp; <code>settings/appSettings</code>. Updates the global footer, support sheet, QR posters &amp; bills live.</p>
               </div>
-            </div>
-          </form>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="font-bold block mb-1">Company Name</label>
+                  <input id="cd-name" type="text" required placeholder="NextWave Services" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream font-bold" />
+                </div>
+                <div>
+                  <label class="font-bold block mb-1">Support Phone</label>
+                  <input id="cd-phone" type="text" placeholder="+91 77300 48665" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream" />
+                </div>
+                <div>
+                  <label class="font-bold block mb-1">Support Email</label>
+                  <input id="cd-email" type="email" placeholder="vamsi.nextwavetechnologies@gmail.com" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream" />
+                </div>
+                <div>
+                  <label class="font-bold block mb-1">WhatsApp Number (91...)</label>
+                  <input id="cd-wa" type="text" placeholder="917730048665" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream font-mono" />
+                </div>
+              </div>
+              <div>
+                <label class="font-bold block mb-1">Tagline</label>
+                <input id="cd-tagline" type="text" placeholder="We build QR Ordering, Websites &amp; Apps for Restaurants" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="font-bold block mb-1">Support Hours</label>
+                  <input id="cd-hours" type="text" placeholder="Support: Mon-Sat, 10 AM - 8 PM" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream" />
+                </div>
+                <div>
+                  <label class="font-bold block mb-1">Website Domain - Optional</label>
+                  <input id="cd-website-domain" type="text" placeholder="e.g. order.example.com" class="w-full px-3 py-2 rounded-xl border border-warm bg-cream font-mono" />
+                  <p class="text-[11px] text-muted-warm mt-1">Leave empty if you have not bought domain yet. App will not show any website link until you add it.</p>
+                </div>
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-green text-white font-bold shadow-sm">Save Company &amp; Domain Settings</button>
+            </form>
+
+            <form id="global-form" class="bg-card border border-warm rounded-2xl p-5 space-y-4 shadow-sm">
+              <h2 class="font-serif-display text-xl font-bold">🌐 Platform Defaults &amp; Backup</h2>
+              <div class="grid grid-cols-3 gap-2.5 items-end text-xs">
+                <div><label class="font-bold">Currency</label><input id="gl-curr" type="text" value="INR" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
+                <div><label class="font-bold">Default GST %</label><input id="gl-gst" type="number" value="5" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" /></div>
+                <div><label class="font-bold">Theme Color</label><input id="gl-color" type="color" value="#0F3D2E" class="w-full h-9 mt-1 rounded" /></div>
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-terracotta text-white text-xs font-bold">Save Platform Defaults</button>
+
+              <div class="pt-3 border-t border-warm space-y-2 text-xs">
+                <p class="font-bold text-muted-warm">SaaS Data Export (CSV / JSON)</p>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <button type="button" data-exp="restaurants" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Restaurants CSV</button>
+                  <button type="button" data-exp="subscriptionPayments" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Payments CSV</button>
+                  <button type="button" data-exp="orders" class="py-2 px-3 rounded-xl bg-muted-warm font-bold">⬇ Orders CSV</button>
+                  <button type="button" id="btn-export-json" class="col-span-2 sm:col-span-3 py-2 px-3 rounded-xl bg-brand-green text-white font-bold">⬇ Download Full Multi-Tenant JSON</button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -552,7 +596,7 @@
             <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Auto SSL Enabled</span>
           </div>
           <div class="bg-muted-warm border border-warm rounded-xl p-3 text-xs space-y-1">
-            <div class="font-bold text-main">Resolution Order on App Load: 1) Custom Domain match → 2) Subdomain (<code>{slug}.myqrorder.com</code>) → 3) Path fallback (<code>/r/{slug}</code>)</div>
+            <div class="font-bold text-main">Resolution Order on App Load: 1) Custom Domain match → 2) Configured Platform Domain (when set) → 3) Path fallback (<code>/r/{slug}</code>)</div>
             <div class="text-muted-warm">Connect any restaurant custom domain under <strong>Firebase Console &gt; Hosting &gt; Add custom domain</strong> (auto SSL via Let's Encrypt), then save its domain below.</div>
           </div>
           <div class="border border-warm rounded-2xl overflow-x-auto">
@@ -560,7 +604,7 @@
               <thead>
                 <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
                   <th class="p-3">Restaurant</th>
-                  <th class="p-3">Subdomain &amp; /r/ Fallback</th>
+                  <th class="p-3">Route &amp; /r/ Fallback</th>
                   <th class="p-3">Custom Domain</th>
                   <th class="p-3 text-right">Action</th>
                 </tr>
@@ -568,6 +612,68 @@
               <tbody id="domains-tbody" class="divide-y divide-warm"></tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: HISTORY / ACTIVITY LOG -->
+      <section id="panel-history" class="sa-panel hidden space-y-4">
+        <div class="bg-card border border-warm rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif-display text-xl font-bold">📜 SaaS History &amp; Activity Log</h2>
+              <p class="text-xs text-muted-warm">Track all subscription payments, renewals, self-registrations, and audit changes across tenants.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold">
+                Total Received This Month: <span id="hist-month-total" class="text-brand-green">₹0</span>
+              </div>
+              <button type="button" id="btn-hist-exp-pay" class="px-3 py-2 rounded-xl bg-brand-green text-white font-bold">⬇ Export Payments CSV</button>
+              <button type="button" id="btn-hist-exp-reg" class="px-3 py-2 rounded-xl bg-brand-terracotta text-white font-bold">⬇ Export Registrations CSV</button>
+            </div>
+          </div>
+
+          <div id="hist-subtabs" class="flex flex-wrap gap-2 text-xs font-bold">
+            <button type="button" data-hist-sub="all" class="px-3.5 py-2 rounded-xl bg-brand-green text-white">All Activity</button>
+            <button type="button" data-hist-sub="payment" class="px-3.5 py-2 rounded-xl bg-muted-warm">💳 Payments</button>
+            <button type="button" data-hist-sub="renewal" class="px-3.5 py-2 rounded-xl bg-muted-warm">🔄 Renewals</button>
+            <button type="button" data-hist-sub="registration" class="px-3.5 py-2 rounded-xl bg-muted-warm">🆕 Registrations</button>
+            <button type="button" data-hist-sub="change" class="px-3.5 py-2 rounded-xl bg-muted-warm">📝 Changes</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <input id="hist-search" type="search" placeholder="Search restaurant, UTR, actor..." class="px-3 py-2 rounded-xl border border-warm bg-cream" />
+            <select id="hist-rest" class="px-3 py-2 rounded-xl border border-warm bg-cream font-semibold">
+              <option value="all">All Restaurants</option>
+            </select>
+            <select id="hist-method" class="px-3 py-2 rounded-xl border border-warm bg-cream font-semibold">
+              <option value="all">All Methods</option>
+              <option value="Cashfree">Cashfree</option>
+              <option value="PayU">PayU</option>
+              <option value="Direct UPI">Direct UPI</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+            </select>
+            <input id="hist-from" type="date" class="px-3 py-2 rounded-xl border border-warm bg-cream" title="From Date" />
+            <input id="hist-to" type="date" class="px-3 py-2 rounded-xl border border-warm bg-cream" title="To Date" />
+          </div>
+
+          <div class="hidden md:block border border-warm rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-muted-warm border-b border-warm text-[11px] uppercase text-muted-warm">
+                  <th class="p-3">Time &amp; Date</th>
+                  <th class="p-3">Type</th>
+                  <th class="p-3">Restaurant</th>
+                  <th class="p-3">Details / Old → New</th>
+                  <th class="p-3">Actor / Method</th>
+                  <th class="p-3 text-right">Inspect</th>
+                </tr>
+              </thead>
+              <tbody id="hist-tbody" class="divide-y divide-warm"></tbody>
+            </table>
+          </div>
+          <div id="hist-cards" class="md:hidden space-y-2.5"></div>
         </div>
       </section>
 
@@ -588,9 +694,9 @@
           <input id="rf-name" type="text" required placeholder="e.g. Spice Route Hyderabad" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream" />
         </div>
         <div>
-          <label class="font-bold">Subdomain Slug ({slug}.myqrorder.com)</label>
+          <label class="font-bold">URL Slug (/r/{slug})</label>
           <input id="rf-slug" type="text" required placeholder="e.g. spiceroute" class="w-full mt-1 px-3 py-2 rounded-xl border border-warm bg-cream font-mono" />
-          <div id="rf-slug-preview" class="text-[10px] text-muted-warm mt-0.5 truncate">https://slug.myqrorder.com • /r/slug</div>
+          <div id="rf-slug-preview" class="text-[10px] text-muted-warm mt-0.5 truncate">/r/slug</div>
         </div>
         <div>
           <label class="font-bold">Custom Domain (Firebase Hosting + Auto SSL)</label>
@@ -866,6 +972,30 @@
     </div>
   </div>
 
+  <!-- MODAL: ACTIVITY CHANGE DETAILS DIFF -->
+  <div id="sa-change-detail-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-card border border-warm rounded-3xl max-w-lg w-full p-5 space-y-3.5 shadow-2xl text-xs">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="scd-title" class="font-serif-display text-lg font-bold">Change Details</h3>
+          <p id="scd-meta" class="text-[11px] text-muted-warm"></p>
+        </div>
+        <button id="scd-close" type="button" class="w-8 h-8 rounded-full bg-muted-warm font-bold">✕</button>
+      </div>
+      <div id="scd-desc" class="p-3 rounded-xl bg-muted-warm font-semibold"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3 rounded-xl bg-red-50 border border-red-200">
+          <div class="text-[10px] font-extrabold uppercase text-red-700 mb-1">Old Value</div>
+          <pre id="scd-old" class="whitespace-pre-wrap break-all font-mono text-[11px] text-red-900">-</pre>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[10px] font-extrabold uppercase text-emerald-700 mb-1">New Value</div>
+          <pre id="scd-new" class="whitespace-pre-wrap break-all font-mono text-[11px] text-emerald-900">-</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="bill-print-area" class="hidden print:block"></div>
 
   <script type="module">
@@ -875,11 +1005,13 @@
       setDocument, addDocument, updateDocument, deleteDocument, uploadImageAsset, onAuthStateChangedListener,
       createRestaurantTenant, startImpersonatingRestaurant, getActiveRestaurantId, isSuperAdminRole,
       getEffectiveRestaurantStatus, getTodayYYYYMMDD, addDaysYYYYMMDD, hashSecret,
-      SAAS_MAIN_DOMAIN, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant,
+      getConfiguredPlatformDomain, setConfiguredPlatformDomain, getRestaurantPublicBaseUrl,
+      DEFAULT_COMPANY_DETAILS, DEFAULT_APP_SETTINGS, logActivity, slugify, sanitizeDomain, isDemoRestaurant, resetDemoRestaurant,
       PLAN_FEATURE_OPTIONS, ensureDefaultPlansSeeded, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
     import {
-      applyThemeFromStorage, renderStaffAuthGate, handleLogout, showToast, downloadFile, toCsv, getSparkLimitWarningHtml, formatINR
+      applyThemeFromStorage, renderStaffAuthGate, handleLogout, showToast, downloadFile, toCsv,
+      getSparkLimitWarningHtml, formatINR, mountNextWaveFooter
     } from '/app.js';
     import { initPwaFeatures, canInstallPwa, promptInstallPwa } from '/pwa.js';
     import { formatCouponBadge, normalizeCouponCode, getTodayStr } from '/coupons.js';
@@ -908,8 +1040,12 @@
       orders: [],
       takeawayOrders: [],
       subscriptionPayments: [],
+      activityLogs: [],
       coupons: [],
       users: [],
+      companyDetails: { ...DEFAULT_COMPANY_DETAILS },
+      appSettings: { ...DEFAULT_APP_SETTINGS },
+      histSubTab: 'all',
       saasPayments: {
         upiId: 'superadmin@okicici', upiQrUrl: '', bankName: '', accountNo: '', ifsc: '',
         merchantName: 'Annapurna SaaS Billing', whatsapp: '919849000001',
@@ -943,6 +1079,15 @@
     document.getElementById('btn-reset-demo').onclick = async () => {
       if (!confirm('Reset Demo Restaurant (Shree Annapurna - Demo)? This restores 6 categories, 18 bilingual dishes, T1–T5, WELCOME10 & DEMO50 coupons, and 8 orders (#D101–#D108) without touching real restaurants.')) return;
       const res = await resetDemoRestaurant();
+      await logActivity({
+        actor: state.user?.name || state.user?.email || 'Super Admin',
+        actorRole: 'super_admin',
+        restaurantId: 'annapurna_demo',
+        restaurantName: 'Shree Annapurna - Demo',
+        actionType: 'change',
+        description: 'Reset Demo Restaurant dataset',
+        meta: res
+      });
       showToast(`Demo Restaurant reset! (${res.categories} categories, ${res.items} dishes, ${res.tables} tables, ${res.orders} orders)`, 'success');
     };
 
@@ -952,6 +1097,7 @@
         document.querySelectorAll('#sa-tabs button').forEach(b => b.className = b === btn ? 'px-4 py-2 rounded-xl bg-brand-green text-white shrink-0' : 'px-4 py-2 rounded-xl bg-muted-warm shrink-0');
         document.querySelectorAll('.sa-panel').forEach(p => p.classList.add('hidden'));
         document.getElementById(`panel-${btn.dataset.tab}`).classList.remove('hidden');
+        if (btn.dataset.tab === 'history') renderHistoryPanel();
       };
     });
 
@@ -959,6 +1105,7 @@
       state.user = user;
       document.getElementById('auth-gate').classList.add('hidden');
       document.getElementById('sa-app').classList.remove('hidden');
+      mountNextWaveFooter({ containerEl: document.getElementById('sa-app') });
       document.getElementById('sa-user-label').textContent = `${user.name} (${user.email || 'Super Admin'}) • Full SaaS Access`;
       document.getElementById('spark-meter-wrap').innerHTML = getSparkLimitWarningHtml();
 
@@ -991,13 +1138,19 @@
         renderDomainsTable();
         populateCityAndUserDropdowns();
         renderSaCoupons();
+        renderHistoryPanel();
       });
       subscribeCollection('orders', (l) => { state.orders = l; renderDashboard(); if (state.billsTargetRestId) renderSaBillsList(); });
       subscribeCollection('takeawayOrders', (l) => { state.takeawayOrders = l; renderDashboard(); if (state.billsTargetRestId) renderSaBillsList(); });
       subscribeCollection('subscriptionPayments', (l) => {
         state.subscriptionPayments = l.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         renderGlobalPayments();
+        renderHistoryPanel();
         if (state.payHistTargetId) renderRestPayHistory();
+      });
+      subscribeCollection('activityLogs', (l) => {
+        state.activityLogs = [...l].sort((a, b) => (Number(b.timestamp || b.createdAt) || 0) - (Number(a.timestamp || a.createdAt) || 0));
+        renderHistoryPanel();
       });
       subscribeCollection('coupons', (l) => { state.coupons = l; renderSaCoupons(); });
       subscribeCollection('users', (l) => { state.users = l; renderUsers(); });
@@ -1023,6 +1176,33 @@
         renderSaasQrPreview();
       });
 
+      const fillCompanyDomainForm = () => {
+        const cd = state.companyDetails || DEFAULT_COMPANY_DETAILS;
+        const rawDomain = state.appSettings?.domain ?? cd.websiteDomain ?? '';
+        const cleanDomain = sanitizeDomain(rawDomain);
+        setConfiguredPlatformDomain(cleanDomain);
+        document.getElementById('cd-name').value = cd.companyName || DEFAULT_COMPANY_DETAILS.companyName;
+        document.getElementById('cd-phone').value = cd.supportPhone || DEFAULT_COMPANY_DETAILS.supportPhone;
+        document.getElementById('cd-email').value = cd.supportEmail || DEFAULT_COMPANY_DETAILS.supportEmail;
+        document.getElementById('cd-wa').value = cd.whatsappNumber || DEFAULT_COMPANY_DETAILS.whatsappNumber;
+        document.getElementById('cd-tagline').value = cd.tagline || DEFAULT_COMPANY_DETAILS.tagline;
+        document.getElementById('cd-hours').value = cd.supportHours || DEFAULT_COMPANY_DETAILS.supportHours;
+        document.getElementById('cd-website-domain').value = cleanDomain;
+        renderDashboard();
+        renderDomainsTable();
+        refreshSlugPreview();
+      };
+
+      subscribeDoc('settings', 'companyDetails', (cd) => {
+        state.companyDetails = { ...DEFAULT_COMPANY_DETAILS, ...(cd || {}) };
+        fillCompanyDomainForm();
+      });
+
+      subscribeDoc('settings', 'appSettings', (appCfg) => {
+        state.appSettings = { ...DEFAULT_APP_SETTINGS, ...(appCfg || {}) };
+        fillCompanyDomainForm();
+      });
+
       subscribeDoc('settings', 'global', (g) => {
         if (!g) return;
         document.getElementById('gl-curr').value = g.defaultCurrency || 'INR';
@@ -1040,6 +1220,19 @@
     document.getElementById('pay-filter-status').onchange = () => renderGlobalPayments();
     document.getElementById('sac-search').oninput = () => renderSaCoupons();
     document.getElementById('sac-filter-rest').onchange = () => renderSaCoupons();
+    ['hist-search', 'hist-rest', 'hist-method', 'hist-from', 'hist-to'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.oninput = () => renderHistoryPanel();
+    });
+    document.querySelectorAll('#hist-subtabs [data-hist-sub]').forEach(btn => {
+      btn.onclick = () => {
+        state.histSubTab = btn.dataset.histSub || 'all';
+        document.querySelectorAll('#hist-subtabs [data-hist-sub]').forEach(b => {
+          b.className = b === btn ? 'px-3.5 py-2 rounded-xl bg-brand-green text-white' : 'px-3.5 py-2 rounded-xl bg-muted-warm';
+        });
+        renderHistoryPanel();
+      };
+    });
 
     function formatDisplayDate(dateStr) {
       if (!dateStr || String(dateStr).toLowerCase() === 'never') return dateStr || '-';
@@ -1251,6 +1444,12 @@
       const curPf = pf.value;
       pf.innerHTML = `<option value="all">All Restaurants</option>` + state.restaurants.map(r => `<option value="${esc(r.id)}" ${r.id === curPf ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
 
+      const hr = document.getElementById('hist-rest');
+      if (hr) {
+        const curHr = hr.value;
+        hr.innerHTML = `<option value="all">All Restaurants</option>` + state.restaurants.map(r => `<option value="${esc(r.id)}" ${r.id === curHr ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+      }
+
       const cf = document.getElementById('sac-filter-rest');
       if (cf) {
         const curCf = cf.value;
@@ -1324,13 +1523,15 @@
 
         const slugVal = r.slug || slugify(r.name);
         const pathLink = `/r/${encodeURIComponent(slugVal)}?table=T4`;
+        const cfgDomain = getConfiguredPlatformDomain();
+        const routeBadge = cfgDomain ? `${slugVal}.${cfgDomain}` : `/r/${slugVal}`;
         return `
           <tr class="hover:bg-muted-warm/40 transition ${isDemo ? 'bg-amber-50/40' : ''}">
             <td class="p-3.5">
               <div class="font-bold text-sm">${esc(r.name)} ${isDemo ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-amber-300 text-black text-[10px] font-extrabold">DEMO</span>' : ''}</div>
               <div class="text-muted-warm">📍 ${esc(r.city || 'India')} • <code>${esc(r.id)}</code></div>
               <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
-                <span class="px-2 py-0.5 rounded bg-muted-warm font-mono font-bold">${esc(slugVal)}.${SAAS_MAIN_DOMAIN}</span>
+                <span class="px-2 py-0.5 rounded bg-muted-warm font-mono font-bold">${esc(routeBadge)}</span>
                 <a href="${pathLink}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:underline">Open /r/${esc(slugVal)} ↗</a>
                 ${r.customDomain ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">🌐 ${esc(r.customDomain)}</span>` : ''}
               </div>
@@ -1388,8 +1589,23 @@
         rootEl.querySelectorAll('[data-pause]').forEach(b => b.onclick = async () => {
           const r = state.restaurants.find(x => x.id === b.dataset.pause);
           if (!r) return;
+          const prevStatus = r.status || 'active';
           const nextSt = r.status === 'paused' ? 'active' : 'paused';
-          await updateDocument('restaurants', r.id, { status: nextSt, isActive: nextSt === 'active' });
+          await updateDocument('restaurants', r.id, {
+            status: nextSt,
+            isActive: nextSt === 'active',
+            isBlocked: nextSt !== 'active'
+          });
+          await logActivity({
+            actor: state.user?.name || state.user?.email || 'Super Admin',
+            actorRole: 'super_admin',
+            restaurantId: r.id,
+            restaurantName: r.name,
+            actionType: 'change',
+            description: `${nextSt === 'paused' ? 'Paused' : 'Resumed'} restaurant ${r.name}`,
+            oldValue: prevStatus,
+            newValue: nextSt
+          });
           showToast(`${r.name} is now ${nextSt.toUpperCase()}`, 'info');
         });
 
@@ -1402,6 +1618,16 @@
           if (!r) return;
           if (!confirm(`Delete "${r.name}"? This cannot be undone.`)) return;
           await deleteDocument('restaurants', r.id);
+          await logActivity({
+            actor: state.user?.name || state.user?.email || 'Super Admin',
+            actorRole: 'super_admin',
+            restaurantId: r.id,
+            restaurantName: r.name,
+            actionType: 'change',
+            description: `Deleted restaurant ${r.name}`,
+            oldValue: r.status || 'active',
+            newValue: 'deleted'
+          });
           showToast(`${r.name} deleted.`, 'info');
         });
       };
@@ -1422,7 +1648,8 @@
           const waUrl = (!isDemo && waPhone) ? `https://wa.me/${waPhone.startsWith('91') ? waPhone : '91' + waPhone}?text=${encodeURIComponent(waMsg)}` : '#';
           const slugVal = r.slug || slugify(r.name);
           const pathLink = `/r/${encodeURIComponent(slugVal)}?table=T4`;
-          const domainText = `${slugVal}.${SAAS_MAIN_DOMAIN}`;
+          const cfgDomain = getConfiguredPlatformDomain();
+          const domainText = r.customDomain || (cfgDomain ? `${slugVal}.${cfgDomain}` : `/r/${slugVal}`);
           const initials = (r.name || 'R').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'R';
           const expiryText = (isDemo || String(r.expiryDate || '').toLowerCase() === 'never') ? 'No Expiry' : formatDisplayDate(r.expiryDate);
           const managerText = [r.ownerName || 'Owner', r.phone || ''].filter(Boolean).join(' - ');
@@ -1662,12 +1889,13 @@
     function renderDomainsTable() {
       const domBody = document.getElementById('domains-tbody');
       if (!domBody) return;
+      const cfgDomain = getConfiguredPlatformDomain();
       domBody.innerHTML = state.restaurants.map(r => {
         const slugVal = r.slug || slugify(r.name);
         return `
           <tr>
             <td class="p-3 font-bold">${esc(r.name)}</td>
-            <td class="p-3 font-mono text-[11px]">${esc(slugVal)}.${SAAS_MAIN_DOMAIN} <span class="text-muted-warm">• /r/${esc(slugVal)}</span></td>
+            <td class="p-3 font-mono text-[11px]">${cfgDomain ? `${esc(slugVal)}.${esc(cfgDomain)} <span class="text-muted-warm">• </span>` : ''}/r/${esc(slugVal)}</td>
             <td class="p-3">${r.customDomain ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono font-bold">🌐 ${esc(r.customDomain)}</span>` : '<span class="text-muted-warm">Not linked</span>'}</td>
             <td class="p-3 text-right">
               <button data-edit-domain="${esc(r.id)}" class="px-3 py-1.5 rounded-lg bg-brand-green text-white font-bold">${r.customDomain ? 'Edit Domain' : '+ Add Domain'}</button>
@@ -1687,7 +1915,8 @@
     let slugManuallyEdited = false;
     function refreshSlugPreview() {
       const s = slugify(document.getElementById('rf-slug').value || document.getElementById('rf-name').value || 'slug');
-      document.getElementById('rf-slug-preview').textContent = `https://${s}.${SAAS_MAIN_DOMAIN} • /r/${s}`;
+      const cfgDomain = getConfiguredPlatformDomain();
+      document.getElementById('rf-slug-preview').textContent = cfgDomain ? `https://${s}.${cfgDomain} • /r/${s}` : `/r/${s}`;
     }
     function syncRestFormPricingAndExpiry({ updateExpiry = true, updateStatus = true } = {}) {
       const planId = document.getElementById('rf-plan').value;
@@ -1808,13 +2037,37 @@
       };
 
       if (editId) {
-        await updateDocument('restaurants', editId, payload);
+        const prev = state.restaurants.find(x => x.id === editId);
+        await updateDocument('restaurants', editId, {
+          ...payload,
+          isBlocked: status === 'paused' || status === 'expired' || status === 'PENDING_VERIFICATION'
+        });
+        await logActivity({
+          actor: state.user?.name || state.user?.email || 'Super Admin',
+          actorRole: 'super_admin',
+          restaurantId: editId,
+          restaurantName: payload.name,
+          actionType: 'change',
+          description: `Updated restaurant profile/plan for ${payload.name}`,
+          oldValue: prev ? `${prev.plan || ''} (${prev.status || ''}, exp ${prev.expiryDate || ''})` : '',
+          newValue: `${payload.plan} (${payload.status}, exp ${payload.expiryDate})`
+        });
         showToast(`${payload.name} updated!`, 'success');
       } else {
         const created = await createRestaurantTenant({
           ...payload,
           managerPassword: document.getElementById('rf-pass').value || '123456',
           createdBy: state.user?.email || 'super_admin'
+        });
+        await logActivity({
+          actor: state.user?.name || state.user?.email || 'Super Admin',
+          actorRole: 'super_admin',
+          restaurantId: created.id,
+          restaurantName: payload.name,
+          actionType: 'registration',
+          description: `Created tenant ${payload.name} (${payload.city})`,
+          newValue: `${payload.plan} (${payload.status})`,
+          meta: { city: payload.city, phone: payload.phone, ownerName: payload.ownerName }
         });
         startImpersonatingRestaurant(created.id);
         showToast(`${payload.name} created! Opening /r/${cleanSlug} & Manage links are ready.`, 'success');
@@ -1856,20 +2109,26 @@
       const days = billingType === 'yearly' ? 365 : 30;
       const amt = getPlanPriceForBilling(planObj, billingType);
       const today = getTodayYYYYMMDD();
+      const oldExp = r.expiryDate || r.trialEnd || '';
       const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
       const newExp = addDaysYYYYMMDD(base, days);
+      const actorName = state.user?.name || state.user?.email || 'Super Admin';
 
       await addDocument('subscriptionPayments', {
         restaurantId: r.id,
         restaurantName: r.name,
+        ownerName: r.ownerName || '',
         planId,
         planName,
         billingType,
         date: today,
+        oldExpiry: oldExp,
+        newExpiry: newExp,
         amount: amt,
         method: 'UPI',
         status: 'paid',
         extendDays: days,
+        doneBy: actorName,
         note: `Renewed ${planName} (${billingType})`,
         createdAt: Date.now()
       });
@@ -1880,7 +2139,25 @@
         pricePerMonth: amt,
         expiryDate: newExp,
         status: 'active',
-        isActive: true
+        isBlocked: false,
+        isActive: true,
+        pendingPaymentId: '',
+        pendingPlanName: '',
+        pendingAmount: 0,
+        pendingUtr: '',
+        pendingMethod: '',
+        pendingSubmittedAt: 0
+      });
+      await logActivity({
+        actor: actorName,
+        actorRole: 'super_admin',
+        restaurantId: r.id,
+        restaurantName: r.name,
+        actionType: 'renewal',
+        description: `Renewed ${r.name} (${planName} • ${billingType})`,
+        oldValue: oldExp || 'Trial/Expired',
+        newValue: newExp,
+        meta: { amount: amt, method: 'UPI', doneBy: actorName }
       });
       document.getElementById('renew-modal').classList.add('hidden');
       showToast(`${r.name} renewed on ${planName} (${billingType}) until ${formatDisplayDate(newExp)}!`, 'success');
@@ -1892,9 +2169,33 @@
         if (!r) return;
         const days = Number(btn.dataset.rnDays);
         const today = getTodayYYYYMMDD();
+        const oldExp = r.expiryDate || r.trialEnd || '';
         const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
         const newExp = addDaysYYYYMMDD(base, days);
-        await updateDocument('restaurants', r.id, { expiryDate: newExp, status: 'active', isActive: true });
+        const actorName = state.user?.name || state.user?.email || 'Super Admin';
+        await updateDocument('restaurants', r.id, {
+          expiryDate: newExp,
+          status: 'active',
+          isBlocked: false,
+          isActive: true,
+          pendingPaymentId: '',
+          pendingPlanName: '',
+          pendingAmount: 0,
+          pendingUtr: '',
+          pendingMethod: '',
+          pendingSubmittedAt: 0
+        });
+        await logActivity({
+          actor: actorName,
+          actorRole: 'super_admin',
+          restaurantId: r.id,
+          restaurantName: r.name,
+          actionType: 'renewal',
+          description: `Extended ${r.name} expiry by +${days} days`,
+          oldValue: oldExp || 'Trial/Expired',
+          newValue: newExp,
+          meta: { days, doneBy: actorName }
+        });
         document.getElementById('renew-modal').classList.add('hidden');
         showToast(`${r.name} renewed +${days} days (until ${formatDisplayDate(newExp)})!`, 'success');
       };
@@ -1977,16 +2278,21 @@
       const utr = document.getElementById('mp-note').value.trim();
       const note = utr ? `UTR/Ref: ${utr}` : `Manual ${method} renewal`;
       const today = getTodayYYYYMMDD();
+      const oldExp = r.expiryDate || r.trialEnd || '';
       const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
       const newExp = addDaysYYYYMMDD(base, extendDays);
+      const actorName = state.user?.name || state.user?.email || 'Super Admin';
 
       await addDocument('subscriptionPayments', {
         restaurantId: r.id,
         restaurantName: r.name,
+        ownerName: r.ownerName || '',
         planId,
         planName,
         billingType,
         date: today,
+        oldExpiry: oldExp,
+        newExpiry: newExp,
         amount,
         method,
         utr,
@@ -1994,6 +2300,8 @@
         extendDays,
         note,
         verifiedAt: Date.now(),
+        verifiedBy: actorName,
+        doneBy: actorName,
         createdAt: Date.now()
       });
       await updateDocument('restaurants', r.id, {
@@ -2003,7 +2311,25 @@
         pricePerMonth: amount,
         expiryDate: newExp,
         status: 'active',
-        isActive: true
+        isBlocked: false,
+        isActive: true,
+        pendingPaymentId: '',
+        pendingPlanName: '',
+        pendingAmount: 0,
+        pendingUtr: '',
+        pendingMethod: '',
+        pendingSubmittedAt: 0
+      });
+      await logActivity({
+        actor: actorName,
+        actorRole: 'super_admin',
+        restaurantId: r.id,
+        restaurantName: r.name,
+        actionType: 'payment',
+        description: `Recorded ${method} payment ${formatINR(amount)} for ${r.name} (UTR: ${utr || 'Manual'})`,
+        oldValue: oldExp || 'Trial/Expired',
+        newValue: newExp,
+        meta: { amount, method, utr, planName, doneBy: actorName }
       });
       document.getElementById('ph-sub').textContent = `Plan: ${planName} (${billingType}) • New Expiry: ${formatDisplayDate(newExp)}`;
       document.getElementById('mp-note').value = '';
@@ -2033,15 +2359,20 @@
       const bType = p.billingType || (Number(p.extendDays) >= 360 ? 'yearly' : Number(p.extendDays) >= 85 ? 'quarterly' : 'monthly');
       const extendDays = Number(p.extendDays) || (bType === 'yearly' ? 365 : bType === 'quarterly' ? 90 : 30);
       const today = getTodayYYYYMMDD();
+      const oldExp = r?.expiryDate || r?.trialEnd || '';
       const base = (r?.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
       const newExp = addDaysYYYYMMDD(base, extendDays);
+      const actorName = state.user?.name || state.user?.email || 'Super Admin';
 
       await updateDocument('subscriptionPayments', paymentId, {
         status: 'paid',
         utr,
+        oldExpiry: oldExp,
+        newExpiry: newExp,
         note: `Verified UTR: ${utr}`,
         verifiedAt: Date.now(),
-        verifiedBy: state.user?.email || 'super_admin'
+        verifiedBy: actorName,
+        doneBy: actorName
       });
 
       if (r) {
@@ -2052,10 +2383,53 @@
           pricePerMonth: Number(p.amount) || r.pricePerMonth || 499,
           expiryDate: newExp,
           status: 'active',
-          isActive: true
+          isBlocked: false,
+          isActive: true,
+          pendingPaymentId: '',
+          pendingPlanName: '',
+          pendingAmount: 0,
+          pendingUtr: '',
+          pendingMethod: '',
+          pendingSubmittedAt: 0
         });
       }
+
+      await logActivity({
+        actor: actorName,
+        actorRole: 'super_admin',
+        restaurantId: p.restaurantId || '',
+        restaurantName: restName,
+        actionType: 'payment',
+        description: `Verified ${p.method || 'UPI'} payment ${formatINR(p.amount)} for ${restName} (UTR: ${utr})`,
+        oldValue: 'PENDING_VERIFICATION',
+        newValue: `paid (${formatDisplayDate(newExp)})`,
+        meta: { amount: Number(p.amount) || 0, method: p.method || 'UPI', utr, planName: p.planName || '', doneBy: actorName }
+      });
+
+      await logActivity({
+        actor: actorName,
+        actorRole: 'super_admin',
+        restaurantId: p.restaurantId || '',
+        restaurantName: restName,
+        actionType: 'renewal',
+        description: `Activated ${restName} until ${formatDisplayDate(newExp)} after payment verification`,
+        oldValue: oldExp || 'Trial/Expired',
+        newValue: newExp,
+        meta: { amount: Number(p.amount) || 0, method: p.method || 'UPI', doneBy: actorName }
+      });
+
       showToast(`Payment Verified - ${restName} Activated till ${formatDisplayDate(newExp)}`, 'success');
+
+      if (r && !isDemoRestaurant(r)) {
+        const waPhone = (r.phone || r.whatsapp || '').replace(/\D/g, '');
+        if (waPhone.length >= 10) {
+          const waDigits = waPhone.startsWith('91') ? waPhone : `91${waPhone.slice(-10)}`;
+          const waMsg = `Your payment verified, ${restName} is Active now.`;
+          try {
+            window.open(`https://wa.me/${waDigits}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
+          } catch (_) {}
+        }
+      }
     }
 
     function populateRecordManualPayModal() {
@@ -2125,16 +2499,21 @@
       const method = document.getElementById('rmp-method').value;
       const utr = document.getElementById('rmp-utr').value.trim();
       const today = getTodayYYYYMMDD();
+      const oldExp = r.expiryDate || r.trialEnd || '';
       const base = (r.expiryDate && r.expiryDate > today) ? r.expiryDate : today;
       const newExp = addDaysYYYYMMDD(base, extendDays);
+      const actorName = state.user?.name || state.user?.email || 'Super Admin';
 
       await addDocument('subscriptionPayments', {
         restaurantId: r.id,
         restaurantName: r.name,
+        ownerName: r.ownerName || '',
         planId,
         planName,
         billingType,
         date: today,
+        oldExpiry: oldExp,
+        newExpiry: newExp,
         amount,
         method,
         utr,
@@ -2143,7 +2522,8 @@
         extendDays,
         note: `Recorded by Super Admin (${method}${utr ? ` • ${utr}` : ''})`,
         verifiedAt: Date.now(),
-        verifiedBy: state.user?.email || 'super_admin',
+        verifiedBy: actorName,
+        doneBy: actorName,
         createdAt: Date.now()
       });
 
@@ -2154,7 +2534,26 @@
         pricePerMonth: amount,
         expiryDate: newExp,
         status: 'active',
-        isActive: true
+        isBlocked: false,
+        isActive: true,
+        pendingPaymentId: '',
+        pendingPlanName: '',
+        pendingAmount: 0,
+        pendingUtr: '',
+        pendingMethod: '',
+        pendingSubmittedAt: 0
+      });
+
+      await logActivity({
+        actor: actorName,
+        actorRole: 'super_admin',
+        restaurantId: r.id,
+        restaurantName: r.name,
+        actionType: 'payment',
+        description: `Recorded manual ${method} payment ${formatINR(amount)} for ${r.name} (UTR: ${utr || 'N/A'})`,
+        oldValue: oldExp || 'Trial/Expired',
+        newValue: newExp,
+        meta: { amount, method, utr, planName, doneBy: actorName }
       });
 
       document.getElementById('sa-record-pay-modal').classList.add('hidden');
@@ -2512,7 +2911,44 @@
         payuKey: document.getElementById('spg-pu-key').value.trim(),
         payuHashEndpoint: document.getElementById('spg-pu-endpoint').value.trim()
       }, true);
+      await logActivity({
+        actor: state.user?.name || state.user?.email || 'Super Admin',
+        actorRole: 'super_admin',
+        actionType: 'change',
+        description: 'Updated SaaS payment collection & gateway settings'
+      });
       showToast('Payment Collection Settings saved!', 'success');
+    };
+
+    // Company Details & Website Domain Settings
+    document.getElementById('company-details-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const prevDomain = getConfiguredPlatformDomain();
+      const websiteDomain = sanitizeDomain(document.getElementById('cd-website-domain').value);
+      const companyPayload = {
+        companyName: document.getElementById('cd-name').value.trim() || DEFAULT_COMPANY_DETAILS.companyName,
+        supportPhone: document.getElementById('cd-phone').value.trim(),
+        supportEmail: document.getElementById('cd-email').value.trim(),
+        whatsappNumber: document.getElementById('cd-wa').value.trim(),
+        tagline: document.getElementById('cd-tagline').value.trim(),
+        supportHours: document.getElementById('cd-hours').value.trim(),
+        websiteDomain
+      };
+      await setDocument('settings', 'companyDetails', companyPayload, true);
+      await setDocument('settings', 'appSettings', { domain: websiteDomain }, true);
+      setConfiguredPlatformDomain(websiteDomain);
+      await logActivity({
+        actor: state.user?.name || state.user?.email || 'Super Admin',
+        actorRole: 'super_admin',
+        actionType: 'change',
+        description: 'Updated company details & website domain settings',
+        oldValue: prevDomain || '(none)',
+        newValue: websiteDomain || '(none)'
+      });
+      renderDashboard();
+      renderDomainsTable();
+      refreshSlugPreview();
+      showToast('Company & Domain Settings saved!', 'success');
     };
 
     // Global Defaults + Exports
@@ -2523,6 +2959,12 @@
         defaultGst: Number(document.getElementById('gl-gst').value) || 5,
         defaultThemeColor: document.getElementById('gl-color').value
       }, true);
+      await logActivity({
+        actor: state.user?.name || state.user?.email || 'Super Admin',
+        actorRole: 'super_admin',
+        actionType: 'change',
+        description: 'Updated global platform defaults'
+      });
       showToast('Platform defaults saved!', 'success');
     };
 
@@ -2602,6 +3044,192 @@
         updateDocument('users', u.id, { isActive: u.isActive === false });
       });
     }
+
+    // History / Activity Log Panel + Monthly Paid Total + CSV Exports + Change Details Modal
+    function openChangeDetailModal(item) {
+      if (!item) return;
+      document.getElementById('scd-title').textContent = `${(item.actionType || 'change').toUpperCase()} — ${item.restaurantName || 'Platform'}`;
+      const tsStr = item.timestamp ? new Date(item.timestamp).toLocaleString('en-IN') : formatDisplayDate(item.date || getTodayYYYYMMDD());
+      document.getElementById('scd-meta').textContent = `${tsStr} • Actor: ${item.actor || 'System'}`;
+      document.getElementById('scd-desc').textContent = item.description || '-';
+      document.getElementById('scd-old').textContent = item.oldValue || '-';
+      document.getElementById('scd-new').textContent = item.newValue || '-';
+      document.getElementById('sa-change-detail-modal').classList.remove('hidden');
+    }
+    document.getElementById('scd-close').onclick = () => {
+      document.getElementById('sa-change-detail-modal').classList.add('hidden');
+    };
+
+    function getUnifiedHistoryItems() {
+      const restMap = new Map(state.restaurants.map(r => [r.id, r]));
+      const items = (state.activityLogs || []).map(l => ({
+        id: l.id,
+        timestamp: Number(l.timestamp || l.createdAt) || 0,
+        date: l.date || (l.timestamp ? new Date(l.timestamp).toISOString().slice(0, 10) : ''),
+        actionType: String(l.actionType || 'change').toLowerCase(),
+        restaurantId: l.restaurantId || '',
+        restaurantName: l.restaurantName || restMap.get(l.restaurantId)?.name || 'Platform',
+        description: l.description || '',
+        actor: l.actor || 'System',
+        method: l.meta?.method || '',
+        utr: l.meta?.utr || '',
+        amount: Number(l.meta?.amount) || 0,
+        oldValue: l.oldValue || '',
+        newValue: l.newValue || '',
+        raw: l
+      }));
+
+      // Synthesize registration rows if a restaurant was added before activityLogs existed
+      const loggedRegIds = new Set(items.filter(i => i.actionType === 'registration' && i.restaurantId).map(i => i.restaurantId));
+      state.restaurants.forEach(r => {
+        if (isDemoRestaurant(r) || loggedRegIds.has(r.id)) return;
+        const ts = Number(r.createdAt) || (r.startDate ? new Date(`${r.startDate}T00:00:00`).getTime() : 0);
+        items.push({
+          id: `reg_${r.id}`,
+          timestamp: ts,
+          date: r.startDate || (ts ? new Date(ts).toISOString().slice(0, 10) : ''),
+          actionType: 'registration',
+          restaurantId: r.id,
+          restaurantName: r.name || '',
+          description: `Registered ${r.name || ''} (${r.city || 'India'}) — ${r.plan || 'Trial'}`,
+          actor: r.ownerName || 'Owner',
+          method: '',
+          utr: '',
+          amount: 0,
+          oldValue: '',
+          newValue: `${r.plan || 'Trial'} (exp ${r.expiryDate || '-'})`,
+          raw: r
+        });
+      });
+
+      return items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    }
+
+    function renderHistoryPanel() {
+      const monthTotalEl = document.getElementById('hist-month-total');
+      if (monthTotalEl) {
+        const curMonthPrefix = getTodayYYYYMMDD().slice(0, 7);
+        const monthPaid = state.subscriptionPayments
+          .filter(p => String(p.status || 'paid').toLowerCase() === 'paid')
+          .filter(p => {
+            const dStr = p.date || (p.verifiedAt ? new Date(p.verifiedAt).toISOString().slice(0, 10) : (p.createdAt ? new Date(p.createdAt).toISOString().slice(0, 10) : ''));
+            return dStr.startsWith(curMonthPrefix);
+          })
+          .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        monthTotalEl.textContent = formatINR(monthPaid);
+      }
+
+      const tbody = document.getElementById('hist-tbody');
+      const cardsEl = document.getElementById('hist-cards');
+      if (!tbody && !cardsEl) return;
+
+      const sub = state.histSubTab || 'all';
+      const q = (document.getElementById('hist-search')?.value || '').trim().toLowerCase();
+      const fRest = document.getElementById('hist-rest')?.value || 'all';
+      const fMethod = document.getElementById('hist-method')?.value || 'all';
+      const fFrom = document.getElementById('hist-from')?.value || '';
+      const fTo = document.getElementById('hist-to')?.value || '';
+
+      const list = getUnifiedHistoryItems().filter(item => {
+        if (sub !== 'all' && item.actionType !== sub) return false;
+        if (fRest !== 'all' && item.restaurantId !== fRest) return false;
+        if (fMethod !== 'all' && String(item.method || '').toLowerCase() !== fMethod.toLowerCase()) return false;
+        if (fFrom && item.date && item.date < fFrom) return false;
+        if (fTo && item.date && item.date > fTo) return false;
+        if (q) {
+          const hay = `${item.restaurantName} ${item.description} ${item.actor} ${item.utr} ${item.method} ${item.oldValue} ${item.newValue}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const typeBadge = (t) => {
+        if (t === 'payment') return 'bg-emerald-100 text-emerald-800';
+        if (t === 'renewal') return 'bg-indigo-100 text-indigo-800';
+        if (t === 'registration') return 'bg-amber-100 text-amber-900';
+        return 'bg-slate-200 text-slate-800';
+      };
+
+      if (tbody) {
+        tbody.innerHTML = list.slice(0, 200).map((it, idx) => {
+          const timeStr = it.timestamp ? new Date(it.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : formatDisplayDate(it.date);
+          return `
+            <tr>
+              <td class="p-3 whitespace-nowrap text-muted-warm">${esc(timeStr)}</td>
+              <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${typeBadge(it.actionType)}">${esc(it.actionType)}</span></td>
+              <td class="p-3 font-bold">${esc(it.restaurantName)}</td>
+              <td class="p-3">
+                <div class="font-semibold">${esc(it.description)}</div>
+                ${(it.oldValue || it.newValue) ? `<div class="text-[11px] text-muted-warm font-mono mt-0.5">${esc(it.oldValue || '-')} → ${esc(it.newValue || '-')}</div>` : ''}
+              </td>
+              <td class="p-3">
+                <div class="font-bold">${esc(it.actor)}</div>
+                ${it.method ? `<div class="text-[11px] text-muted-warm">${esc(it.method)}</div>` : ''}
+              </td>
+              <td class="p-3 text-right">
+                <button type="button" data-hist-idx="${idx}" class="px-2.5 py-1 rounded-lg bg-muted-warm font-bold">Details</button>
+              </td>
+            </tr>
+          `;
+        }).join('') || `<tr><td colspan="6" class="p-6 text-center text-muted-warm">No activity records match your filters.</td></tr>`;
+      }
+
+      if (cardsEl) {
+        cardsEl.innerHTML = list.slice(0, 200).map((it, idx) => {
+          const timeStr = it.timestamp ? new Date(it.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : formatDisplayDate(it.date);
+          return `
+            <div class="bg-cream border border-warm rounded-2xl p-3 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${typeBadge(it.actionType)}">${esc(it.actionType)}</span>
+                <span class="text-[11px] text-muted-warm">${esc(timeStr)}</span>
+              </div>
+              <div class="font-extrabold text-sm">${esc(it.restaurantName)}</div>
+              <div class="font-semibold">${esc(it.description)}</div>
+              ${(it.oldValue || it.newValue) ? `<div class="text-[11px] font-mono text-muted-warm">${esc(it.oldValue || '-')} → ${esc(it.newValue || '-')}</div>` : ''}
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-[11px] text-muted-warm">By: <strong>${esc(it.actor)}</strong>${it.method ? ` • ${esc(it.method)}` : ''}</span>
+                <button type="button" data-hist-idx="${idx}" class="px-2.5 py-1 rounded-lg bg-muted-warm font-bold">Details</button>
+              </div>
+            </div>
+          `;
+        }).join('') || `<div class="p-6 text-center text-xs text-muted-warm bg-cream rounded-2xl border border-warm">No activity records match your filters.</div>`;
+      }
+
+      document.querySelectorAll('[data-hist-idx]').forEach(btn => {
+        btn.onclick = () => openChangeDetailModal(list[Number(btn.dataset.histIdx)]);
+      });
+    }
+
+    document.getElementById('btn-hist-exp-pay').onclick = () => {
+      const rows = state.subscriptionPayments.map(p => ({
+        Date: p.date || '',
+        Restaurant: p.restaurantName || '',
+        Plan: p.planName || '',
+        Amount: p.amount || 0,
+        Method: p.method || '',
+        UTR: p.utr || '',
+        Status: p.status || '',
+        VerifiedBy: p.verifiedBy || p.doneBy || '',
+        OldExpiry: p.oldExpiry || '',
+        NewExpiry: p.newExpiry || ''
+      }));
+      downloadFile(`saas_payments_${getTodayYYYYMMDD()}.csv`, toCsv(rows), 'text/csv');
+    };
+
+    document.getElementById('btn-hist-exp-reg').onclick = () => {
+      const rows = state.restaurants.map(r => ({
+        Restaurant: r.name || '',
+        Owner: r.ownerName || '',
+        Phone: r.phone || '',
+        Email: r.email || '',
+        City: r.city || '',
+        Plan: r.plan || '',
+        Status: getEffectiveRestaurantStatus(r),
+        StartDate: r.startDate || '',
+        ExpiryDate: r.expiryDate || ''
+      }));
+      downloadFile(`saas_registrations_${getTodayYYYYMMDD()}.csv`, toCsv(rows), 'text/csv');
+    };
   </script>
 </body>
 </html>

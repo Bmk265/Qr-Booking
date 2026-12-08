@@ -1,9 +1,13 @@
-const CACHE_NAME = 'myqrorder-pwa-v10';
-const IMAGE_CACHE = 'myqrorder-images-v10';
+const CACHE_NAME = 'qrorder-pwa-v12';
+const IMAGE_CACHE = 'qrorder-images-v12';
 
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/register.html',
+  '/plans.html',
+  '/blocked.html',
+  '/payment-waiting.html',
   '/book.html',
   '/demo.html',
   '/kitchen.html',
@@ -112,6 +116,10 @@ self.addEventListener('fetch', (event) => {
           if (p.startsWith('/manager')) return caches.match('/manager.html');
           if (p.startsWith('/kitchen')) return caches.match('/kitchen.html');
           if (p.startsWith('/counter')) return caches.match('/counter.html');
+          if (p.startsWith('/register')) return caches.match('/register.html');
+          if (p.startsWith('/plans')) return caches.match('/plans.html');
+          if (p.startsWith('/blocked')) return caches.match('/blocked.html');
+          if (p.startsWith('/payment-waiting')) return caches.match('/payment-waiting.html');
           if (p.startsWith('/book') || p.endsWith('/book')) return caches.match('/book.html');
           if (p.startsWith('/demo')) return caches.match('/demo.html');
           return caches.match('/index.html') || caches.match('/');

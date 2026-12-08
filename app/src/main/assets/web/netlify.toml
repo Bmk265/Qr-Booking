@@ -42,6 +42,31 @@
   status = 200
 
 [[redirects]]
+  from = "/register"
+  to = "/register.html"
+  status = 200
+
+[[redirects]]
+  from = "/plans"
+  to = "/plans.html"
+  status = 200
+
+[[redirects]]
+  from = "/blocked"
+  to = "/blocked.html"
+  status = 200
+
+[[redirects]]
+  from = "/payment-waiting"
+  to = "/payment-waiting.html"
+  status = 200
+
+[[redirects]]
+  from = "/landing"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/r/*/book"
   to = "/book.html"
   status = 200

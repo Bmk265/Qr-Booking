@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MyQRorder Kitchen" />
+  <meta name="apple-mobile-web-app-title" content="Kitchen Display" />
   <title>Kitchen Display (KDS) — Shree Annapurna</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -94,12 +94,13 @@
       isDemoRestaurant, ensureDemoSeeded, checkAndAutoResetDemoOrders
     } from '/firebase-config.js';
     import {
-      applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, playKitchenBeep, notifyBrowser, getMinutesElapsed, showToast, mountBranchSelector
+      applyThemeFromStorage, renderStaffAuthGate, renderSubscriptionBlocked, renderDemoBanner, handleLogout, playKitchenBeep, notifyBrowser, getMinutesElapsed, showToast, mountBranchSelector, mountNextWaveFooter
     } from '/app.js';
     import { initPwaFeatures } from '/pwa.js';
     import { normalizePaymentStatus, getPaymentStatusMeta, getOrderBillNo } from '/billing.js';
 
     applyThemeFromStorage();
+    mountNextWaveFooter();
     initPwaFeatures({ mode: 'manager', showSplash: false });
     const urlRestParam = new URLSearchParams(location.search).get('restaurant');
     if (urlRestParam === 'demo' || urlRestParam === DEMO_RESTAURANT_ID) setActiveRestaurantId(DEMO_RESTAURANT_ID);

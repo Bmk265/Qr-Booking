@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MyQRorder" />
+  <meta name="apple-mobile-web-app-title" content="QR Order" />
   <title>Book a Table — Shree Annapurna</title>
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -118,10 +118,11 @@
       initBackend, getActiveRestaurantId, setActiveRestaurantId, getActiveBranchId, setActiveBranchId,
       subscribeDoc, subscribeCollection, setDocument, isSubscriptionBlocked, resolveTenantContext, isDemoRestaurant
     } from '/firebase-config.js';
-    import { applyThemeFromStorage, toggleDarkMode, formatINR, showToast, renderSubscriptionBlocked, renderRestaurantNotFound, renderDemoBanner } from '/app.js';
+    import { applyThemeFromStorage, toggleDarkMode, formatINR, showToast, renderSubscriptionBlocked, renderRestaurantNotFound, renderDemoBanner, mountNextWaveFooter } from '/app.js';
     import { initPwaFeatures } from '/pwa.js';
 
     applyThemeFromStorage();
+    mountNextWaveFooter();
     initPwaFeatures({ mode: 'customer', showSplash: false });
     document.getElementById('theme-toggle').onclick = () => toggleDarkMode();
 

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'qrorder-pwa-v13';
-const IMAGE_CACHE = 'qrorder-images-v13';
+const CACHE_NAME = 'qrorder-pwa-v14';
+const IMAGE_CACHE = 'qrorder-images-v14';
 
 const APP_SHELL = [
   '/',
@@ -100,7 +100,7 @@ self.addEventListener('fetch', (event) => {
   // 2. HTML Navigation (Homepage, /?restaurant={slug}&source=pwa, /r/{slug}, /manager, /super-admin)
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-store' })
         .then((res) => {
           if (res && res.status === 200 && url.origin === self.location.origin) {
             const clone = res.clone();

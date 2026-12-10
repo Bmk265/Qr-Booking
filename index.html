@@ -2,6 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    (function () {
+      var APP_VERSION = '2.0-landing-fix';
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('clear') === '1' || params.get('reset') === '1') {
+          localStorage.clear();
+          sessionStorage.clear();
+          localStorage.setItem('APP_VERSION', APP_VERSION);
+          if ('caches' in window) {
+            caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
+          }
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) { regs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+          }
+          window.location.replace('/');
+          return;
+        }
+        if (localStorage.getItem('APP_VERSION') !== APP_VERSION) {
+          localStorage.clear();
+          localStorage.setItem('APP_VERSION', APP_VERSION);
+          if ('caches' in window) {
+            caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
+          }
+        }
+      } catch (_) {}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0F3D2E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -615,7 +643,7 @@
     import {
       applyHomepageTheme, renderCustomerHeroBanner, getMenuGridClass, renderDishCardByTemplate, getHomepageTemplate
     } from '/homepage-themes.js';
-    import { initPwaFeatures, hidePwaSplash, canInstallPwa, promptInstallPwa, syncInstallBannerForCart } from '/pwa.js';
+    import { initPwaFeatures, hidePwaSplash, canInstallPwa, promptInstallPwa, syncInstallBannerForCart, registerServiceWorker } from '/pwa.js';
     import {
       formatCouponBadge, validateAndCalculateCoupon, calculateOrderTotals, getHappyHourDiscount, getTodayStr, normalizeCouponCode
     } from '/coupons.js';
@@ -689,8 +717,61 @@
       saasAdminPhone: ''
     };
 
-    applyThemeFromStorage();
-    setupOfflineBanner();
+    function isRootLandingRequest() {
+      const p = new URLSearchParams(location.search || '');
+      if ((p.get('restaurant') || p.get('restaurantId') || '').trim()) return false;
+      if (p.get('landing') === '1') return true;
+      const normPath = (location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+      const isLandingPath =
+        normPath === '/' ||
+        normPath === '/index' ||
+        normPath === '/index.html' ||
+        normPath === '/landing' ||
+        normPath === '/landing.html';
+      if (!isLandingPath) return false;
+      const host = (location.hostname || '').toLowerCase().replace(/^www\./, '');
+      return (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.run.app') ||
+        host.endsWith('.web.app') ||
+        host.endsWith('.firebaseapp.com') ||
+        host.endsWith('.netlify.app') ||
+        host.endsWith('.netlify.live') ||
+        host.endsWith('.vercel.app') ||
+        host.endsWith('.pages.dev')
+      );
+    }
+
+    let customerBootstrapDone = false;
+    async function ensureCustomerBootstrap() {
+      if (customerBootstrapDone) return;
+      customerBootstrapDone = true;
+      applyThemeFromStorage();
+      setupOfflineBanner();
+      document.getElementById('cust-name').value = localStorage.getItem('annapurna_cust_name') || '';
+      document.getElementById('cust-phone').value = localStorage.getItem('annapurna_cust_phone') || '';
+      const langSelectEl = document.getElementById('lang-select');
+      langSelectEl.value = getLang();
+      syncTopModeUI();
+      applyTranslations();
+      await initBackend();
+      onAuthStateChangedListener((authUser) => {
+        state.isSuperAdminUser = !!(authUser && isSuperAdminRole(authUser.role));
+        if (state.restaurant && isDemoRestaurant(state.restaurant)) {
+          renderDemoBanner(state.restaurant, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
+        }
+      });
+      subscribeDoc('settings', 'saasPayments', (pg) => {
+        if (pg?.whatsapp) {
+          state.saasAdminPhone = pg.whatsapp;
+          if (state.restaurant && isDemoRestaurant(state.restaurant)) {
+            renderDemoBanner(state.restaurant, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
+          }
+        }
+      });
+    }
 
     function syncHeaderStatusPill() {
       const el = document.getElementById('table-status-text');
@@ -739,13 +820,7 @@
       renderActiveOrder();
     };
 
-    // Restore saved customer info
-    document.getElementById('cust-name').value = localStorage.getItem('annapurna_cust_name') || '';
-    document.getElementById('cust-phone').value = localStorage.getItem('annapurna_cust_phone') || '';
-    syncTopModeUI();
-
     const langSelect = document.getElementById('lang-select');
-    langSelect.value = getLang();
     langSelect.onchange = () => {
       setLang(langSelect.value);
       applyTranslations();
@@ -766,7 +841,6 @@
       document.getElementById('submit-order-btn').textContent = t('placeOrder');
       document.getElementById('lbl-thank-you').textContent = t('thankYou');
     }
-    applyTranslations();
 
     document.getElementById('theme-toggle').onclick = () => {
       toggleDarkMode();
@@ -787,23 +861,6 @@
         });
         renderMenu();
       };
-    });
-
-    await initBackend();
-
-    onAuthStateChangedListener((authUser) => {
-      state.isSuperAdminUser = !!(authUser && isSuperAdminRole(authUser.role));
-      if (state.restaurant && isDemoRestaurant(state.restaurant)) {
-        renderDemoBanner(state.restaurant, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
-      }
-    });
-    subscribeDoc('settings', 'saasPayments', (pg) => {
-      if (pg?.whatsapp) {
-        state.saasAdminPhone = pg.whatsapp;
-        if (state.restaurant && isDemoRestaurant(state.restaurant)) {
-          renderDemoBanner(state.restaurant, { isSuperAdmin: state.isSuperAdminUser, superAdminPhone: state.saasAdminPhone });
-        }
-      }
     });
 
     function cleanupTenantDataListeners() {
@@ -880,7 +937,8 @@
       document.getElementById('cust-bottom-nav')?.classList.add('hidden');
       syncInstallBannerForCart(false);
       document.getElementById('saas-landing-view')?.classList.remove('hidden');
-      mountNextWaveFooter({ containerEl: document.getElementById('landing-nw-footer-slot') });
+      mountNextWaveFooter({ containerEl: document.getElementById('landing-nw-footer-slot'), staticOnly: true, showResetDemo: true });
+      registerServiceWorker();
       hidePwaSplash();
     }
 
@@ -1096,6 +1154,14 @@
 
     async function loadTenantRoute() {
       const token = ++routeLoadToken;
+      if (isRootLandingRequest()) {
+        showSaasLandingView();
+        return;
+      }
+
+      await ensureCustomerBootstrap();
+      if (token !== routeLoadToken) return;
+
       const { initialMode: nextMode } = parseUrlRouteParams();
       state.orderMode = nextMode;
       syncTopModeUI();

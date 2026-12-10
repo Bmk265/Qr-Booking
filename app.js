@@ -1583,7 +1583,7 @@ let _nwFooterMounted = false;
 let _nwCompanyData = { ...DEFAULT_COMPANY_DETAILS };
 let _nwAppDomain = getConfiguredPlatformDomain();
 
-export function mountNextWaveFooter({ containerEl = null, extraClass = '' } = {}) {
+export function mountNextWaveFooter({ containerEl = null, extraClass = '', staticOnly = false, showResetDemo = false } = {}) {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   let footerEl = document.getElementById('nw-global-footer');
@@ -1626,17 +1626,20 @@ export function mountNextWaveFooter({ containerEl = null, extraClass = '' } = {}
     const telHref = `tel:${supportPhone.replace(/[^\d+]/g, '')}`;
     const tagline = c.tagline || 'We build QR Ordering, Websites & Apps for Restaurants';
     const supportHours = c.supportHours || 'Support: Mon-Sat, 10 AM - 8 PM';
-    const domain = c.websiteDomain || _nwAppDomain || getConfiguredPlatformDomain();
+    const domain = c.websiteDomain || _nwAppDomain || '';
     const waBase = `https://wa.me/${waDigits}`;
     const demoText = encodeURIComponent(`Hi ${companyName}, I want a live QR Ordering demo for my restaurant!`);
     const contactText = encodeURIComponent(`Hi ${companyName}, I need assistance with your QR Ordering platform.`);
 
     footerEl.innerHTML = `
-      <button type="button" id="nw-footer-trigger" class="inline-flex flex-wrap items-center justify-center gap-1 text-[13px] text-white/95 hover:text-white cursor-pointer bg-transparent border-0 p-1">
-        <span>Made by</span>
-        <strong class="font-extrabold underline decoration-white/60 hover:decoration-white">${esc(companyName)}</strong>
-        ${domain ? `<span class="text-white/75">• Powered by ${esc(domain)}</span>` : ''}
-      </button>
+      <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <button type="button" id="nw-footer-trigger" class="inline-flex flex-wrap items-center justify-center gap-1 text-[13px] text-white/95 hover:text-white cursor-pointer bg-transparent border-0 p-1">
+          <span>Made by</span>
+          <strong class="font-extrabold underline decoration-white/60 hover:decoration-white">${esc(companyName)}</strong>
+          ${domain ? `<span class="text-white/75">• Powered by ${esc(domain)}</span>` : ''}
+        </button>
+        ${showResetDemo ? `<button type="button" id="landing-reset-demo-btn" class="text-[11px] text-white/65 hover:text-white underline bg-transparent border-0 px-1.5 py-1 cursor-pointer">Reset Demo</button>` : ''}
+      </div>
     `;
 
     sheetEl.innerHTML = `
@@ -1672,6 +1675,26 @@ export function mountNextWaveFooter({ containerEl = null, extraClass = '' } = {}
 
     const trigger = footerEl.querySelector('#nw-footer-trigger');
     if (trigger) trigger.onclick = () => sheetEl.classList.remove('hidden');
+    const resetBtn = footerEl.querySelector('#landing-reset-demo-btn');
+    if (resetBtn) {
+      resetBtn.onclick = async () => {
+        try { localStorage.clear(); } catch (_) {}
+        try { sessionStorage.clear(); } catch (_) {}
+        try {
+          if ('caches' in window) {
+            const ks = await caches.keys();
+            await Promise.all(ks.map(k => caches.delete(k)));
+          }
+        } catch (_) {}
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+        } catch (_) {}
+        window.location.replace('/');
+      };
+    }
     const c1 = sheetEl.querySelector('#nw-sheet-close');
     const c2 = sheetEl.querySelector('#nw-sheet-close-btn');
     if (c1) c1.onclick = () => sheetEl.classList.add('hidden');
@@ -1680,7 +1703,7 @@ export function mountNextWaveFooter({ containerEl = null, extraClass = '' } = {}
 
   renderFooterAndSheet();
 
-  if (!_nwFooterMounted) {
+  if (!staticOnly && !_nwFooterMounted) {
     _nwFooterMounted = true;
     try {
       subscribeDoc('settings', 'companyDetails', (doc) => {

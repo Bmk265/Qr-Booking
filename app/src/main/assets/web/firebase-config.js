@@ -59,8 +59,13 @@ export const DEFAULT_APP_SETTINGS = {
 
 let cachedPlatformDomain = '';
 try {
-  if (typeof localStorage !== 'undefined') {
-    cachedPlatformDomain = sanitizeDomain(localStorage.getItem(LS_KEYS.PLATFORM_DOMAIN) || '');
+  if (typeof localStorage !== 'undefined' && typeof window !== 'undefined') {
+    const p = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+    const s = new URLSearchParams(window.location.search || '');
+    const isLandingRoot = (p === '/' || p === '/index' || p === '/index.html' || p === '/landing' || p === '/landing.html') && !s.get('restaurant') && !s.get('restaurantId');
+    if (!isLandingRoot) {
+      cachedPlatformDomain = sanitizeDomain(localStorage.getItem(LS_KEYS.PLATFORM_DOMAIN) || '');
+    }
   }
 } catch (_) {}
 
@@ -301,6 +306,10 @@ export function subscribeRestaurantBySlug(slug, callback) {
 export async function resolveTenantContext({ allowDefaultOnPlatform = false } = {}) {
   const hint = detectTenantFromLocation();
   const norm = (v) => String(v || '').trim().toLowerCase();
+
+  if (hint.type === 'mainRoot') {
+    return { found: false, restaurant: null, matchedBy: 'mainRoot', hint, reason: 'Specify a restaurant path /r/{slug} or ?restaurant= parameter.' };
+  }
 
   if (hint.type === 'notFound') {
     return { found: false, restaurant: null, matchedBy: 'notFound', hint, reason: `Route "${hint.slug}" does not exist.` };

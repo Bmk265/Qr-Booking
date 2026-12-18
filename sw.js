@@ -1,5 +1,5 @@
-const CACHE_NAME = 'qrorder-pwa-v14';
-const IMAGE_CACHE = 'qrorder-images-v14';
+const CACHE_NAME = 'qrorder-pwa-v15';
+const IMAGE_CACHE = 'qrorder-images-v15';
 
 const APP_SHELL = [
   '/',

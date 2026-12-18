@@ -1636,7 +1636,6 @@ export function mountNextWaveFooter({ containerEl = null, extraClass = '', stati
         <button type="button" id="nw-footer-trigger" class="inline-flex flex-wrap items-center justify-center gap-1 text-[13px] text-white/95 hover:text-white cursor-pointer bg-transparent border-0 p-1">
           <span>Made by</span>
           <strong class="font-extrabold underline decoration-white/60 hover:decoration-white">${esc(companyName)}</strong>
-          ${domain ? `<span class="text-white/75">• Powered by ${esc(domain)}</span>` : ''}
         </button>
         ${showResetDemo ? `<button type="button" id="landing-reset-demo-btn" class="text-[11px] text-white/65 hover:text-white underline bg-transparent border-0 px-1.5 py-1 cursor-pointer">Reset Demo</button>` : ''}
       </div>

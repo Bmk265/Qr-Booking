@@ -486,8 +486,8 @@
     </div>
   </div>
 
-  <!-- Addon & Qty Selector Modal (Mounted dynamically & unmounted completely on close) -->
-  <div id="dish-modal" class="hidden fixed inset-0 z-[9990] bg-black/65 flex items-end sm:items-center justify-center no-print"></div>
+  <!-- Dish Detail Popup Mount Root (Backdrop + Card mounted dynamically & unmounted completely on close) -->
+  <div id="dish-modal-root" class="no-print"></div>
 
   <!-- View Bill & Pay at Table Modal (Also Printable & Downloadable PDF) -->
   <div id="bill-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center">
@@ -1219,7 +1219,11 @@
       state.tableCart = nextCart;
       renderCartBar();
       renderCartModalItems();
-      await setDocument('tableCarts', `${restId}_${bKey}_${tableNo || 'walkin'}`, { ...nextCart, restaurantId: restId, branchId: bKey, updatedAt: Date.now() }, false);
+      try {
+        await setDocument('tableCarts', `${restId}_${bKey}_${tableNo || 'walkin'}`, { ...nextCart, restaurantId: restId, branchId: bKey, updatedAt: Date.now() }, false);
+      } catch (err) {
+        console.warn('saveTableCart sync warning:', err);
+      }
     }
 
     function getEffectivePrice(item) {
@@ -1459,21 +1463,59 @@
       bindAddButtons(wrap);
     }
 
-    // Dish Addons Modal (Mount / Unmount cleanly, 3 close gestures, 360px-safe sticky bottom bar)
+    // DishDetailModal — Clean From-Scratch Rewrite
+    // Complete DOM mount/unmount, zero <form>, zero touch/animation hijacking, zero overlays.
     let dishModalOpen = false;
     let dishModalHistoryActive = false;
     let suppressNextPopState = false;
 
+    function getDishModalPricing() {
+      const item = state.modalItem;
+      if (!item) return { unitPrice: 0, totalPrice: 0, qty: 1, selectedAddons: [], addonNames: '' };
+      const base = getEffectivePrice(item);
+      const addons = Array.isArray(item.addons) ? item.addons : [];
+      let extra = 0;
+      const selectedAddons = [];
+      state.modalSelectedAddons.forEach((idx) => {
+        const addonObj = addons[idx];
+        if (addonObj) {
+          extra += Number(addonObj.price || 0);
+          selectedAddons.push(addonObj);
+        }
+      });
+      const qty = Math.max(1, Number(state.modalQty) || 1);
+      const unitPrice = Math.max(10, base + extra);
+      return {
+        unitPrice,
+        totalPrice: unitPrice * qty,
+        qty,
+        selectedAddons,
+        addonNames: selectedAddons.map((a) => a.name).filter(Boolean).join(', ')
+      };
+    }
+
+    function syncDishModalUI() {
+      const { totalPrice, qty } = getDishModalPricing();
+      const qtyEl = document.getElementById('dm-qty');
+      if (qtyEl) qtyEl.textContent = String(qty);
+      const addBtn = document.getElementById('dm-add-btn');
+      if (addBtn) {
+        addBtn.textContent = `${t('add')} • ${formatINR(totalPrice)}`;
+        addBtn.disabled = false;
+        addBtn.removeAttribute('disabled');
+        addBtn.removeAttribute('aria-disabled');
+      }
+    }
+
     function closeDishModal({ fromPopState = false } = {}) {
-      const modal = document.getElementById('dish-modal');
-      if (modal) {
-        modal.innerHTML = '';
-        modal.classList.add('hidden');
-        modal.onclick = null;
+      const root = document.getElementById('dish-modal-root');
+      if (root) {
+        root.innerHTML = '';
       }
       dishModalOpen = false;
       state.modalItem = null;
       state.modalQty = 1;
+      state.modalNote = '';
       state.modalSelectedAddons = new Set();
       document.body.style.overflow = '';
       if (dishModalHistoryActive) {
@@ -1485,96 +1527,177 @@
       }
     }
 
-    function updateDishModalPrice() {
-      if (!state.modalItem) return { unitPrice: 0, addonNames: '' };
-      const base = getEffectivePrice(state.modalItem);
-      const addons = state.modalItem.addons || [];
-      let extra = 0;
-      state.modalSelectedAddons.forEach(idx => { extra += Number(addons[idx]?.price || 0); });
-      const unitPrice = Math.max(10, base + extra);
-      const addBtn = document.getElementById('dm-add-btn');
-      if (addBtn) {
-        addBtn.textContent = `${t('add')} • ${formatINR(unitPrice * state.modalQty)}`;
+    function handleDishModalAdd() {
+      console.log('ADD clicked');
+      const targetItem = state.modalItem;
+      if (!targetItem) {
+        closeDishModal();
+        return;
       }
-      return {
-        unitPrice,
-        addonNames: Array.from(state.modalSelectedAddons).map(i => addons[i]?.name).filter(Boolean).join(', ')
-      };
+      const { unitPrice, qty, selectedAddons, addonNames } = getDishModalPricing();
+      const noteEl = document.getElementById('dm-note');
+      const note = String(state.modalNote || noteEl?.value || '').trim();
+      const prevCart = state.tableCart || { items: [], orderType: state.orderMode || 'dine_in' };
+      const items = Array.isArray(prevCart.items) ? [...prevCart.items] : [];
+      const existing = items.find((x) =>
+        x.itemId === targetItem.id &&
+        (x.addon || '') === addonNames &&
+        (x.note || '') === note
+      );
+      if (existing) {
+        existing.qty = (Number(existing.qty) || 0) + qty;
+      } else {
+        items.push({
+          itemId: targetItem.id,
+          dishId: targetItem.id,
+          name: targetItem.name,
+          categoryId: targetItem.categoryId,
+          prepTime: targetItem.prepTime || 15,
+          qty,
+          price: unitPrice,
+          addons: selectedAddons,
+          addon: addonNames,
+          cookingNote: note,
+          note
+        });
+      }
+      const nextCart = { ...prevCart, items };
+      saveTableCart(nextCart);
+      closeDishModal();
+      showToast(tableNo ? `Added to Cart (Table ${tableNo})` : 'Added to Cart', 'success');
     }
 
+    window.__dishModalBackdropClick = (e) => {
+      if (e && e.target && e.target.id === 'dish-modal') {
+        console.log('Backdrop clicked');
+        closeDishModal();
+      }
+    };
+    window.__dishModalCloseNow = () => {
+      console.log('X clicked');
+      closeDishModal();
+    };
+    window.__dishModalStepQty = (delta) => {
+      console.log(delta > 0 ? 'Plus clicked' : 'Minus clicked');
+      state.modalQty = Math.max(1, (Number(state.modalQty) || 1) + delta);
+      syncDishModalUI();
+    };
+    window.__dishModalToggleAddon = (idx, checked) => {
+      const n = Number(idx);
+      if (checked) state.modalSelectedAddons.add(n);
+      else state.modalSelectedAddons.delete(n);
+      syncDishModalUI();
+    };
+    window.__dishModalNote = (val) => {
+      state.modalNote = String(val ?? '');
+    };
+    window.__dishModalAdd = () => {
+      handleDishModalAdd();
+    };
+
     function openDishModal(itemId) {
-      const item = state.menuItems.find(i => i.id === itemId);
+      const item = state.menuItems.find((i) => i.id === itemId);
       if (!item || item.isAvailable === false) return;
-      const modal = document.getElementById('dish-modal');
-      if (!modal) return;
+      const root = document.getElementById('dish-modal-root');
+      if (!root) return;
 
       state.modalItem = item;
       state.modalQty = 1;
+      state.modalNote = '';
       state.modalSelectedAddons = new Set();
 
-      const addons = item.addons || [];
+      const addons = Array.isArray(item.addons) ? item.addons : [];
       const effPrice = getEffectivePrice(item);
       const displayName = item.teluguName ? `${item.name} (${item.teluguName})` : item.name;
       const addonsHtml = addons.length
-        ? `<p class="text-[11px] font-extrabold text-muted-warm uppercase tracking-wide">Customize / Add-ons</p>` + addons.map((a, idx) => `
-          <label class="flex items-center justify-between p-2.5 rounded-xl border border-warm bg-cream cursor-pointer text-sm">
-            <span class="flex items-center gap-2 min-w-0">
-              <input type="checkbox" data-addon-idx="${idx}" class="w-4 h-4 shrink-0 accent-[#0F3D2E]" />
-              <span class="truncate">${esc(a.name)}</span>
-            </span>
-            <span class="font-bold text-xs shrink-0 ml-2">${a.price >= 0 ? `+${formatINR(a.price)}` : formatINR(a.price)}</span>
-          </label>
-        `).join('')
+        ? `<p class="text-[11px] font-extrabold text-muted-warm uppercase tracking-wide">Customize / Add-ons</p>` +
+          addons.map((a, idx) => `
+            <label class="flex items-center justify-between p-2.5 rounded-xl border border-warm bg-cream cursor-pointer text-sm">
+              <span class="flex items-center gap-2 min-w-0">
+                <input type="checkbox" data-addon-idx="${idx}" onchange="window.__dishModalToggleAddon(${idx}, this.checked)" class="w-4 h-4 shrink-0 accent-[#0F3D2E]" />
+                <span class="truncate">${esc(a.name)}</span>
+              </span>
+              <span class="font-bold text-xs shrink-0 ml-2">${a.price >= 0 ? `+${formatINR(a.price)}` : formatINR(a.price)}</span>
+            </label>
+          `).join('')
         : '<p class="text-xs text-muted-warm">No extra add-ons for this dish.</p>';
 
-      modal.innerHTML = `
-        <div id="dish-modal-card" role="dialog" aria-modal="true" aria-labelledby="dm-name"
-          class="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative animate-slide-up">
-          <button id="dm-close" type="button" aria-label="Close dish popup"
-            style="position:absolute; top:12px; right:12px; width:44px; height:44px; min-width:44px; min-height:44px; z-index:9999; background:#FFFFFF; color:#000000; border:1px solid #D1D5DB; border-radius:9999px; font-weight:900; font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,0.22); cursor:pointer;">✕</button>
+      root.innerHTML = `
+        <div id="dish-modal"
+          onclick="window.__dishModalBackdropClick(event)"
+          class="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center no-print"
+          style="position:fixed; inset:0; z-index:9990; background:rgba(0,0,0,0.62); pointer-events:auto;">
+          <div id="dish-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dm-name"
+            onclick="event.stopPropagation()"
+            class="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative"
+            style="position:relative; z-index:9995; pointer-events:auto;">
 
-          <div id="dm-drag-header" class="px-4 pt-3 pb-3 pr-16 border-b border-warm shrink-0">
-            <div class="w-10 h-1 rounded-full bg-gray-300 mx-auto mb-2.5 sm:hidden"></div>
-            <div class="flex items-start gap-3">
-              ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-warm bg-muted-warm" />` : ''}
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
-                  <span class="text-xs font-extrabold text-brand-green">${formatINR(effPrice)}</span>
+            <button id="dm-close"
+              type="button"
+              aria-label="Close dish popup"
+              onclick="event.stopPropagation(); window.__dishModalCloseNow();"
+              style="position:absolute; top:12px; right:12px; width:44px; height:44px; min-width:44px; min-height:44px; z-index:9999; pointer-events:auto; background:#FFFFFF; color:#000000; border:1px solid #D1D5DB; border-radius:9999px; font-weight:900; font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,0.22); cursor:pointer;">✕</button>
+
+            <div class="px-4 pt-4 pb-3 pr-16 border-b border-warm shrink-0">
+              <div class="flex items-start gap-3">
+                ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-warm bg-muted-warm" />` : ''}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
+                    <span class="text-xs font-extrabold text-brand-green">${formatINR(effPrice)}</span>
+                  </div>
+                  <h3 id="dm-name" class="font-serif-display text-lg sm:text-xl font-bold leading-snug text-main mt-0.5">${esc(displayName)}</h3>
+                  ${item.description ? `<p id="dm-desc" class="text-xs text-muted-warm mt-0.5 line-clamp-2">${esc(item.description)}</p>` : ''}
                 </div>
-                <h3 id="dm-name" class="font-serif-display text-lg sm:text-xl font-bold leading-snug text-main mt-0.5">${esc(displayName)}</h3>
-                ${item.description ? `<p id="dm-desc" class="text-xs text-muted-warm mt-0.5 line-clamp-2">${esc(item.description)}</p>` : ''}
               </div>
             </div>
-          </div>
 
-          <div id="dm-scroll-body" class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-            <div id="dm-addons" class="space-y-2">${addonsHtml}</div>
-            <input id="dm-note" type="text" placeholder="Cooking note (e.g. Less spicy, no onion)"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-sm" />
-          </div>
+            <div id="dm-scroll-body" class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+              <div id="dm-addons" class="space-y-2">${addonsHtml}</div>
+              <input id="dm-note"
+                type="text"
+                autocomplete="off"
+                placeholder="Cooking note (e.g. Less spicy, no onion)"
+                onclick="event.stopPropagation()"
+                oninput="window.__dishModalNote(this.value)"
+                onchange="window.__dishModalNote(this.value)"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-base"
+                style="font-size:16px; pointer-events:auto; user-select:text; -webkit-user-select:text;" />
+            </div>
 
-          <div class="sticky bottom-0 z-20 bg-card border-t border-warm px-4 pt-3 shrink-0"
-            style="padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));">
-            <div class="flex items-center justify-between gap-2.5 w-full">
-              <div class="shrink-0 flex items-center bg-muted-warm border border-warm rounded-2xl px-1.5 gap-1" style="height:52px;">
-                <button id="dm-minus" type="button" aria-label="Decrease quantity"
-                  class="btn-compact w-9 h-10 rounded-xl font-black text-lg flex items-center justify-center">−</button>
-                <span id="dm-qty" class="font-extrabold text-base w-6 text-center">1</span>
-                <button id="dm-plus" type="button" aria-label="Increase quantity"
-                  class="btn-compact w-9 h-10 rounded-xl font-black text-lg flex items-center justify-center">+</button>
+            <div class="sticky bottom-0 bg-card border-t border-warm px-4 pt-3 shrink-0"
+              style="z-index:9998; pointer-events:auto; padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));">
+              <div class="flex items-center justify-between gap-2.5 w-full">
+                <div class="shrink-0 flex items-center bg-muted-warm border border-warm rounded-2xl px-1 gap-1"
+                  style="height:52px;">
+                  <button id="dm-minus"
+                    type="button"
+                    aria-label="Decrease quantity"
+                    onclick="event.stopPropagation(); window.__dishModalStepQty(-1);"
+                    class="btn-compact rounded-xl font-black text-xl flex items-center justify-center"
+                    style="width:44px; height:44px; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;">−</button>
+                  <span id="dm-qty" class="font-extrabold text-base w-7 text-center select-none">1</span>
+                  <button id="dm-plus"
+                    type="button"
+                    aria-label="Increase quantity"
+                    onclick="event.stopPropagation(); window.__dishModalStepQty(1);"
+                    class="btn-compact rounded-xl font-black text-xl flex items-center justify-center"
+                    style="width:44px; height:44px; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;">+</button>
+                </div>
+                <button id="dm-add-btn"
+                  type="button"
+                  onclick="event.stopPropagation(); window.__dishModalAdd();"
+                  class="flex-1 min-w-0 px-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center whitespace-nowrap"
+                  style="background-color:#EA580C; color:#FFFFFF; height:52px; min-height:52px; pointer-events:auto; cursor:pointer;">${t('add')} • ${formatINR(effPrice)}</button>
               </div>
-              <button id="dm-add-btn" type="button"
-                class="flex-1 min-w-0 px-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition"
-                style="background-color:#EA580C; color:#FFFFFF; height:52px; min-height:52px;">
-                ${t('add')} • ${formatINR(effPrice)}
-              </button>
             </div>
           </div>
         </div>
       `;
 
-      modal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       dishModalOpen = true;
       if (!window.history?.state?.dishModalOpen) {
@@ -1583,121 +1706,7 @@
           dishModalHistoryActive = true;
         } catch (_) {}
       }
-
-      const card = document.getElementById('dish-modal-card');
-      const closeBtn = document.getElementById('dm-close');
-      const minusBtn = document.getElementById('dm-minus');
-      const plusBtn = document.getElementById('dm-plus');
-      const addBtn = document.getElementById('dm-add-btn');
-      const addonsWrap = document.getElementById('dm-addons');
-      const scrollBody = document.getElementById('dm-scroll-body');
-
-      if (card) card.onclick = (e) => e.stopPropagation();
-      modal.onclick = (e) => {
-        if (e.target === modal) closeDishModal();
-      };
-      if (closeBtn) {
-        closeBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          closeDishModal();
-        };
-      }
-
-      // Swipe down to close (works cleanly when touching header or top of scroll area)
-      if (card) {
-        let touchStartY = 0;
-        let currentDeltaY = 0;
-        let trackingSwipe = false;
-        card.addEventListener('touchstart', (e) => {
-          if (e.touches.length !== 1) return;
-          const atScrollTop = !scrollBody || scrollBody.scrollTop <= 2;
-          if (!atScrollTop && !e.target.closest('#dm-drag-header')) return;
-          touchStartY = e.touches[0].clientY;
-          currentDeltaY = 0;
-          trackingSwipe = true;
-          card.style.transition = 'none';
-        }, { passive: true });
-        card.addEventListener('touchmove', (e) => {
-          if (!trackingSwipe || e.touches.length !== 1) return;
-          const dy = e.touches[0].clientY - touchStartY;
-          if (dy > 0) {
-            currentDeltaY = dy;
-            card.style.transform = `translateY(${Math.min(dy, 220)}px)`;
-          }
-        }, { passive: true });
-        card.addEventListener('touchend', () => {
-          if (!trackingSwipe) return;
-          trackingSwipe = false;
-          card.style.transition = 'transform 0.18s ease-out';
-          if (currentDeltaY > 70) {
-            card.style.transform = 'translateY(100%)';
-            setTimeout(() => closeDishModal(), 120);
-          } else {
-            card.style.transform = '';
-          }
-        }, { passive: true });
-      }
-
-      addonsWrap?.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-        cb.onchange = () => {
-          const idx = Number(cb.dataset.addonIdx);
-          if (cb.checked) state.modalSelectedAddons.add(idx);
-          else state.modalSelectedAddons.delete(idx);
-          updateDishModalPrice();
-        };
-      });
-
-      if (minusBtn) {
-        minusBtn.onclick = () => {
-          if (state.modalQty > 1) {
-            state.modalQty--;
-            const qtyEl = document.getElementById('dm-qty');
-            if (qtyEl) qtyEl.textContent = state.modalQty;
-            updateDishModalPrice();
-          }
-        };
-      }
-      if (plusBtn) {
-        plusBtn.onclick = () => {
-          state.modalQty++;
-          const qtyEl = document.getElementById('dm-qty');
-          if (qtyEl) qtyEl.textContent = state.modalQty;
-          updateDishModalPrice();
-        };
-      }
-      if (addBtn) {
-        addBtn.onclick = () => {
-          if (!state.modalItem) return closeDishModal();
-          const { unitPrice, addonNames } = updateDishModalPrice();
-          const note = (document.getElementById('dm-note')?.value || '').trim();
-          const targetItem = state.modalItem;
-          const addQty = state.modalQty;
-          const items = [...state.tableCart.items];
-          const existing = items.find(x => x.itemId === targetItem.id && x.addon === addonNames && x.note === note);
-          if (existing) existing.qty += addQty;
-          else {
-            items.push({
-              itemId: targetItem.id,
-              name: targetItem.name,
-              categoryId: targetItem.categoryId,
-              prepTime: targetItem.prepTime || 15,
-              qty: addQty,
-              price: unitPrice,
-              addon: addonNames,
-              note
-            });
-          }
-          const nextCart = { ...state.tableCart, items };
-          closeDishModal();
-          showToast(tableNo ? `Added ${targetItem.name} to Table ${tableNo} cart` : `Added ${targetItem.name} to cart`, 'success');
-          saveTableCart(nextCart).catch((err) => {
-            console.warn('saveTableCart sync warning:', err);
-          });
-        };
-      }
-
-      updateDishModalPrice();
+      syncDishModalUI();
     }
 
     window.addEventListener('keydown', (e) => {

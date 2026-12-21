@@ -1,5 +1,5 @@
 // Self-destroying Service Worker (v3.0-dish-rewrite test build)
-// Clears all caches, unregisters itself, and reloads open clients.
+// Clears all caches and unregisters itself WITHOUT forcing a client reload loop.
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -9,13 +9,6 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
       .then(() => self.registration.unregister())
-      .then(() => self.clients.matchAll({ type: 'window' }))
-      .then((clients) => {
-        clients.forEach((client) => {
-          if (client.url && 'navigate' in client) {
-            client.navigate(client.url);
-          }
-        });
-      })
+      .catch(() => {})
   );
 });

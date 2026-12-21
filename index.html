@@ -1,10 +1,11 @@
+html
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <script>
     (function () {
-      var APP_VERSION = '2.0-landing-fix';
+      var APP_VERSION = '2.1-dish-modal-fix';
       try {
         var params = new URLSearchParams(window.location.search || '');
         if (params.get('clear') === '1' || params.get('reset') === '1') {
@@ -226,7 +227,7 @@
   </div>
 
   <!-- Compact Mobile-First Sticky Top Header -->
-  <header id="cust-header" class="hidden sticky top-0 z-40 bg-brand-green text-white px-3 py-2 shadow-md no-print">
+  <header id="cust-header" class="hidden sticky top-0 z-30 bg-brand-green text-white px-3 py-2 shadow-md no-print">
     <div class="max-w-[480px] mx-auto space-y-1.5">
       <!-- Row 1: Logo (44x44) + Name & single Table/Open pill + EN dropdown & Dark mode -->
       <div class="flex items-center justify-between gap-2 flex-nowrap">
@@ -358,7 +359,7 @@
   </main>
 
   <!-- Sticky Bottom Cart Bar (56px Orange, sits cleanly above 60px Bottom Nav) -->
-  <div id="sticky-cart-bar" class="hidden fixed left-0 right-0 z-40 max-w-[480px] mx-auto no-print" style="bottom: calc(60px + env(safe-area-inset-bottom, 0px));">
+  <div id="sticky-cart-bar" class="hidden fixed left-0 right-0 z-30 max-w-[480px] mx-auto no-print" style="bottom: calc(60px + env(safe-area-inset-bottom, 0px));">
     <button id="open-cart-btn" class="btn-compact w-full h-[56px] bg-brand-terracotta text-white rounded-t-[14px] px-[12px] py-[10px] shadow-[0_-4px_16px_rgba(0,0,0,0.18)] flex items-center justify-between gap-2 flex-nowrap active:scale-[0.99] transition">
       <div id="cart-bar-left" class="text-[12px] font-bold truncate">0 items • Dine-In / Takeaway</div>
       <div class="flex items-center gap-2 shrink-0 flex-nowrap">
@@ -369,7 +370,7 @@
   </div>
 
   <!-- Fixed Bottom Navigation Bar (4 Customer Buttons: Home, Orders, Cart, Help) -->
-  <nav id="cust-bottom-nav" class="hidden fixed bottom-0 left-0 right-0 z-40 no-print">
+  <nav id="cust-bottom-nav" class="hidden fixed bottom-0 left-0 right-0 z-30 no-print">
     <div class="max-w-[480px] mx-auto bg-white dark:bg-[#1B2320] border-t border-warm shadow-[0_-4px_14px_rgba(0,0,0,0.08)]" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
       <div class="h-[60px] grid grid-cols-4 items-center text-center">
         <button id="bnav-home" type="button" class="flex flex-col items-center justify-center gap-0.5 h-full text-brand-green font-bold">
@@ -1518,6 +1519,11 @@
       state.modalNote = '';
       state.modalSelectedAddons = new Set();
       document.body.style.overflow = '';
+      const custMain = document.getElementById('cust-main');
+      if (custMain && !custMain.classList.contains('hidden')) {
+        document.getElementById('cust-bottom-nav')?.classList.remove('hidden');
+        renderCartBar();
+      }
       if (dishModalHistoryActive) {
         dishModalHistoryActive = false;
         if (!fromPopState && window.history?.state?.dishModalOpen) {
@@ -1567,33 +1573,50 @@
       showToast(tableNo ? `Added to Cart (Table ${tableNo})` : 'Added to Cart', 'success');
     }
 
-    window.__dishModalBackdropClick = (e) => {
-      if (e && e.target && e.target.id === 'dish-modal') {
-        console.log('Backdrop clicked');
+    // Document-level event delegation (registered ONCE at module top level, outside openDishModal)
+    document.addEventListener('click', (e) => {
+      if (!dishModalOpen) return;
+      if (e.target && e.target.id === 'dish-modal') {
         closeDishModal();
+        return;
       }
-    };
-    window.__dishModalCloseNow = () => {
-      console.log('X clicked');
-      closeDishModal();
-    };
-    window.__dishModalStepQty = (delta) => {
-      console.log(delta > 0 ? 'Plus clicked' : 'Minus clicked');
-      state.modalQty = Math.max(1, (Number(state.modalQty) || 1) + delta);
-      syncDishModalUI();
-    };
-    window.__dishModalToggleAddon = (idx, checked) => {
-      const n = Number(idx);
-      if (checked) state.modalSelectedAddons.add(n);
-      else state.modalSelectedAddons.delete(n);
-      syncDishModalUI();
-    };
-    window.__dishModalNote = (val) => {
-      state.modalNote = String(val ?? '');
-    };
-    window.__dishModalAdd = () => {
-      handleDishModalAdd();
-    };
+      if (e.target.closest('#dm-close')) {
+        alert("X");
+        closeDishModal();
+        return;
+      }
+      if (e.target.closest('#dm-minus')) {
+        alert("MINUS");
+        state.modalQty = Math.max(1, (Number(state.modalQty) || 1) - 1);
+        syncDishModalUI();
+        return;
+      }
+      if (e.target.closest('#dm-plus')) {
+        alert("PLUS");
+        state.modalQty = Math.max(1, (Number(state.modalQty) || 1) + 1);
+        syncDishModalUI();
+        return;
+      }
+      if (e.target.closest('#dm-add-btn')) {
+        alert("ADD");
+        handleDishModalAdd();
+      }
+    });
+    document.addEventListener('change', (e) => {
+      if (!dishModalOpen) return;
+      if (e.target.matches('#dm-addons input[type="checkbox"][data-addon-idx]')) {
+        const idx = Number(e.target.dataset.addonIdx);
+        if (e.target.checked) state.modalSelectedAddons.add(idx);
+        else state.modalSelectedAddons.delete(idx);
+        syncDishModalUI();
+      }
+    });
+    document.addEventListener('input', (e) => {
+      if (!dishModalOpen) return;
+      if (e.target.id === 'dm-note') {
+        state.modalNote = String(e.target.value ?? '');
+      }
+    });
 
     function openDishModal(itemId) {
       const item = state.menuItems.find((i) => i.id === itemId);
@@ -1614,7 +1637,7 @@
           addons.map((a, idx) => `
             <label class="flex items-center justify-between p-2.5 rounded-xl border border-warm bg-cream cursor-pointer text-sm">
               <span class="flex items-center gap-2 min-w-0">
-                <input type="checkbox" data-addon-idx="${idx}" onchange="window.__dishModalToggleAddon(${idx}, this.checked)" class="w-4 h-4 shrink-0 accent-[#0F3D2E]" />
+                <input type="checkbox" data-addon-idx="${idx}" class="w-4 h-4 shrink-0 accent-[#0F3D2E]" />
                 <span class="truncate">${esc(a.name)}</span>
               </span>
               <span class="font-bold text-xs shrink-0 ml-2">${a.price >= 0 ? `+${formatINR(a.price)}` : formatINR(a.price)}</span>
@@ -1624,22 +1647,19 @@
 
       root.innerHTML = `
         <div id="dish-modal"
-          onclick="window.__dishModalBackdropClick(event)"
           class="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center no-print"
-          style="position:fixed; inset:0; z-index:9990; background:rgba(0,0,0,0.62); pointer-events:auto;">
+          style="position:fixed; inset:0; z-index:10050; background:rgba(0,0,0,0.62); pointer-events:auto;">
           <div id="dish-modal-card"
             role="dialog"
             aria-modal="true"
             aria-labelledby="dm-name"
-            onclick="event.stopPropagation()"
             class="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative"
-            style="position:relative; z-index:9995; pointer-events:auto;">
+            style="position:relative; z-index:10051; pointer-events:auto;">
 
             <button id="dm-close"
               type="button"
               aria-label="Close dish popup"
-              onclick="event.stopPropagation(); window.__dishModalCloseNow();"
-              style="position:absolute; top:12px; right:12px; width:44px; height:44px; min-width:44px; min-height:44px; z-index:9999; pointer-events:auto; background:#FFFFFF; color:#000000; border:1px solid #D1D5DB; border-radius:9999px; font-weight:900; font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,0.22); cursor:pointer;">✕</button>
+              style="position:absolute; top:12px; right:12px; width:44px; height:44px; min-width:44px; min-height:44px; z-index:10055; pointer-events:auto; background:#FFFFFF; color:#000000; border:1px solid #D1D5DB; border-radius:9999px; font-weight:900; font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,0.22); cursor:pointer;">✕</button>
 
             <div class="px-4 pt-4 pb-3 pr-16 border-b border-warm shrink-0">
               <div class="flex items-start gap-3">
@@ -1661,35 +1681,29 @@
                 type="text"
                 autocomplete="off"
                 placeholder="Cooking note (e.g. Less spicy, no onion)"
-                onclick="event.stopPropagation()"
-                oninput="window.__dishModalNote(this.value)"
-                onchange="window.__dishModalNote(this.value)"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-base"
                 style="font-size:16px; pointer-events:auto; user-select:text; -webkit-user-select:text;" />
             </div>
 
-            <div class="sticky bottom-0 bg-card border-t border-warm px-4 pt-3 shrink-0"
-              style="z-index:9998; pointer-events:auto; padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));">
+            <div class="relative bg-card border-t border-warm px-4 pt-3 shrink-0"
+              style="z-index:10054; pointer-events:auto; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));">
               <div class="flex items-center justify-between gap-2.5 w-full">
                 <div class="shrink-0 flex items-center bg-muted-warm border border-warm rounded-2xl px-1 gap-1"
                   style="height:52px;">
                   <button id="dm-minus"
                     type="button"
                     aria-label="Decrease quantity"
-                    onclick="event.stopPropagation(); window.__dishModalStepQty(-1);"
                     class="btn-compact rounded-xl font-black text-xl flex items-center justify-center"
                     style="width:44px; height:44px; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;">−</button>
                   <span id="dm-qty" class="font-extrabold text-base w-7 text-center select-none">1</span>
                   <button id="dm-plus"
                     type="button"
                     aria-label="Increase quantity"
-                    onclick="event.stopPropagation(); window.__dishModalStepQty(1);"
                     class="btn-compact rounded-xl font-black text-xl flex items-center justify-center"
                     style="width:44px; height:44px; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;">+</button>
                 </div>
                 <button id="dm-add-btn"
                   type="button"
-                  onclick="event.stopPropagation(); window.__dishModalAdd();"
                   class="flex-1 min-w-0 px-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center whitespace-nowrap"
                   style="background-color:#EA580C; color:#FFFFFF; height:52px; min-height:52px; pointer-events:auto; cursor:pointer;">${t('add')} • ${formatINR(effPrice)}</button>
               </div>
@@ -1699,6 +1713,8 @@
       `;
 
       document.body.style.overflow = 'hidden';
+      document.getElementById('sticky-cart-bar')?.classList.add('hidden');
+      document.getElementById('cust-bottom-nav')?.classList.add('hidden');
       dishModalOpen = true;
       if (!window.history?.state?.dishModalOpen) {
         try {

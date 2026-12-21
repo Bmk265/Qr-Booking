@@ -4,29 +4,42 @@
   <meta charset="UTF-8" />
   <script>
     (function () {
-      var APP_VERSION = '2.1-dish-modal-fix';
+      var APP_VERSION = '3.0-dish-rewrite';
+      function wipeSwAndCaches() {
+        var tasks = [];
+        if ('caches' in window) {
+          tasks.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }).catch(function () {}));
+        }
+        if ('serviceWorker' in navigator) {
+          tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }).catch(function () {}));
+        }
+        return Promise.all(tasks);
+      }
       try {
         var params = new URLSearchParams(window.location.search || '');
         if (params.get('clear') === '1' || params.get('reset') === '1') {
           localStorage.clear();
           sessionStorage.clear();
           localStorage.setItem('APP_VERSION', APP_VERSION);
-          if ('caches' in window) {
-            caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
-          }
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (regs) { regs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
-          }
-          window.location.replace('/');
+          params.delete('clear');
+          params.delete('reset');
+          var qs = params.toString();
+          var nextUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+          wipeSwAndCaches().finally(function () {
+            window.location.replace(nextUrl);
+          });
           return;
         }
         if (localStorage.getItem('APP_VERSION') !== APP_VERSION) {
           localStorage.clear();
           localStorage.setItem('APP_VERSION', APP_VERSION);
-          if ('caches' in window) {
-            caches.keys().then(function (keys) { keys.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
-          }
         }
+        // Temporarily disabled SW for v3.0 dish popup test build: unregister all SW & clear caches on load
+        wipeSwAndCaches();
       } catch (_) {}
     })();
   </script>
@@ -239,6 +252,7 @@
                 <span id="open-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
                 <span id="table-status-text" class="truncate">Dine-In / Takeaway • Open Now</span>
               </span>
+              <span id="app-version-badge" class="ml-1.5 text-[10px] font-mono text-white/80 shrink-0">v3.0</span>
             </div>
           </div>
         </div>
@@ -486,9 +500,6 @@
     </div>
   </div>
 
-  <!-- Dish Detail Popup Mount Root (Backdrop + Card mounted dynamically & unmounted completely on close) -->
-  <div id="dish-modal-root" class="no-print"></div>
-
   <!-- View Bill & Pay at Table Modal (Also Printable & Downloadable PDF) -->
   <div id="bill-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center">
     <div class="bg-card w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] overflow-y-auto p-5 space-y-4 animate-slide-up">
@@ -688,9 +699,6 @@
       selectedCategory: 'all',
       dietFilter: 'all',
       search: '',
-      modalItem: null,
-      modalQty: 1,
-      modalSelectedAddons: new Set(),
       otpVerified: false,
       selectedRating: 5,
       isSuperAdminUser: false,
@@ -918,7 +926,8 @@
       syncInstallBannerForCart(false);
       document.getElementById('saas-landing-view')?.classList.remove('hidden');
       mountNextWaveFooter({ containerEl: document.getElementById('landing-nw-footer-slot'), staticOnly: true, showResetDemo: true });
-      registerServiceWorker();
+      // Temporarily disabled SW for v3.0 test build
+      // registerServiceWorker();
       hidePwaSplash();
     }
 
@@ -1386,7 +1395,7 @@
 
     function bindAddButtons(container) {
       container.querySelectorAll('[data-add-id]').forEach(btn => {
-        btn.onclick = () => openDishModal(btn.dataset.addId);
+        btn.onclick = () => openDish(btn.dataset.addId);
       });
     }
 
@@ -1463,27 +1472,26 @@
       bindAddButtons(wrap);
     }
 
-    // DishDetailModal — Clean From-Scratch Rewrite
-    // Complete DOM mount/unmount, zero <form>, zero touch/animation hijacking, zero overlays.
-    let dishModalOpen = false;
-    let dishModalHistoryActive = false;
-    let suppressNextPopState = false;
+    // ============================================================
+    // Dish Popup v3.0 — Clean From-Scratch Rewrite
+    // ============================================================
+    let dmState = { open: false, item: null, qty: 1, note: '', addons: new Set() };
 
-    function getDishModalPricing() {
-      const item = state.modalItem;
+    function dmTotal() {
+      const item = dmState.item;
       if (!item) return { unitPrice: 0, totalPrice: 0, qty: 1, selectedAddons: [], addonNames: '' };
       const base = getEffectivePrice(item);
-      const addons = Array.isArray(item.addons) ? item.addons : [];
+      const list = Array.isArray(item.addons) ? item.addons : [];
       let extra = 0;
       const selectedAddons = [];
-      state.modalSelectedAddons.forEach((idx) => {
-        const addonObj = addons[idx];
-        if (addonObj) {
-          extra += Number(addonObj.price || 0);
-          selectedAddons.push(addonObj);
+      dmState.addons.forEach((i) => {
+        const a = list[i];
+        if (a) {
+          extra += Number(a.price || 0);
+          selectedAddons.push(a);
         }
       });
-      const qty = Math.max(1, Number(state.modalQty) || 1);
+      const qty = Math.max(1, Number(dmState.qty) || 1);
       const unitPrice = Math.max(10, base + extra);
       return {
         unitPrice,
@@ -1494,58 +1502,104 @@
       };
     }
 
-    function syncDishModalUI() {
-      const { totalPrice, qty } = getDishModalPricing();
-      const qtyEl = document.getElementById('dm-qty');
-      if (qtyEl) qtyEl.textContent = String(qty);
-      const addBtn = document.getElementById('dm-add-btn');
-      if (addBtn) {
-        addBtn.textContent = `${t('add')} • ${formatINR(totalPrice)}`;
-        addBtn.disabled = false;
-        addBtn.removeAttribute('disabled');
-        addBtn.removeAttribute('aria-disabled');
-      }
-    }
-
-    function closeDishModal({ fromPopState = false } = {}) {
+    function renderDish() {
       const root = document.getElementById('dish-modal-root');
-      if (root) {
+      if (!root) return;
+      if (!dmState.open || !dmState.item) {
         root.innerHTML = '';
-      }
-      dishModalOpen = false;
-      state.modalItem = null;
-      state.modalQty = 1;
-      state.modalNote = '';
-      state.modalSelectedAddons = new Set();
-      document.body.style.overflow = '';
-      const custMain = document.getElementById('cust-main');
-      if (custMain && !custMain.classList.contains('hidden')) {
-        document.getElementById('cust-bottom-nav')?.classList.remove('hidden');
-        renderCartBar();
-      }
-      if (dishModalHistoryActive) {
-        dishModalHistoryActive = false;
-        if (!fromPopState && window.history?.state?.dishModalOpen) {
-          suppressNextPopState = true;
-          try { window.history.back(); } catch (_) { suppressNextPopState = false; }
-        }
-      }
-    }
-
-    function handleDishModalAdd() {
-      console.log('ADD clicked');
-      const targetItem = state.modalItem;
-      if (!targetItem) {
-        closeDishModal();
         return;
       }
-      const { unitPrice, qty, selectedAddons, addonNames } = getDishModalPricing();
-      const noteEl = document.getElementById('dm-note');
-      const note = String(state.modalNote || noteEl?.value || '').trim();
+      const item = dmState.item;
+      const { totalPrice, qty } = dmTotal();
+      const effPrice = getEffectivePrice(item);
+      const displayName = item.teluguName ? `${item.name} (${item.teluguName})` : item.name;
+      const addons = Array.isArray(item.addons) ? item.addons : [];
+
+      const addonsHtml = addons.length
+        ? `<p class="dm-section-label">Customize / Add-ons</p>` +
+          addons.map((a, idx) => `
+            <label class="dm-addon-row">
+              <span class="dm-addon-left">
+                <input type="checkbox" data-dm-addon="${idx}" ${dmState.addons.has(idx) ? 'checked' : ''} />
+                <span>${esc(a.name)}</span>
+              </span>
+              <span class="dm-addon-price">${Number(a.price) >= 0 ? `+${formatINR(a.price)}` : formatINR(a.price)}</span>
+            </label>
+          `).join('')
+        : `<p class="dm-empty-addons">No extra add-ons for this dish.</p>`;
+
+      root.innerHTML = `
+        <div id="dm-backdrop" data-dm-action="backdrop">
+          <div id="dm-card" role="dialog" aria-modal="true" aria-labelledby="dm-title">
+            <button id="dm-close" type="button" data-dm-action="close" aria-label="Close">✕</button>
+            <div class="dm-header">
+              ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="dm-thumb" />` : ''}
+              <div class="dm-header-meta">
+                <div class="dm-price-row">
+                  <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
+                  <span class="dm-base-price">${formatINR(effPrice)}</span>
+                </div>
+                <h3 id="dm-title">${esc(displayName)}</h3>
+                ${item.description ? `<p class="dm-desc">${esc(item.description)}</p>` : ''}
+              </div>
+            </div>
+            <div class="dm-body">
+              <div id="dm-addons">${addonsHtml}</div>
+              <input id="dm-note" type="text" autocomplete="off" value="${esc(dmState.note)}" placeholder="Cooking note (e.g. Less spicy, no onion)" />
+            </div>
+            <div class="dm-footer">
+              <div class="dm-qty-box">
+                <button id="dm-minus" type="button" data-dm-action="minus" aria-label="Decrease quantity">−</button>
+                <span id="dm-qty">${qty}</span>
+                <button id="dm-plus" type="button" data-dm-action="plus" aria-label="Increase quantity">+</button>
+              </div>
+              <button id="dm-add" type="button" data-dm-action="add">${t('add')} • ${formatINR(totalPrice)}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openDish(itemId) {
+      const item = state.menuItems.find((i) => i.id === itemId);
+      if (!item || item.isAvailable === false) return;
+      dmState = { open: true, item, qty: 1, note: '', addons: new Set() };
+      console.log('[DM]', 'open', item.name);
+      try {
+        document.body.style.overflow = 'hidden';
+        document.getElementById('sticky-cart-bar')?.classList.add('hidden');
+        document.getElementById('cust-bottom-nav')?.classList.add('hidden');
+      } catch (_) {}
+      renderDish();
+      try {
+        window.history.pushState({ dmOpen: true }, '');
+      } catch (_) {}
+    }
+
+    function closeDish() {
+      if (!dmState.open) return;
+      console.log('[DM]', 'close');
+      dmState = { open: false, item: null, qty: 1, note: '', addons: new Set() };
+      renderDish();
+      try {
+        document.body.style.overflow = '';
+        const custMain = document.getElementById('cust-main');
+        if (custMain && !custMain.classList.contains('hidden')) {
+          document.getElementById('cust-bottom-nav')?.classList.remove('hidden');
+          renderCartBar();
+        }
+      } catch (_) {}
+    }
+
+    function dmAddToCart() {
+      const item = dmState.item;
+      if (!item) { closeDish(); return; }
+      const { unitPrice, qty, selectedAddons, addonNames } = dmTotal();
+      const note = String(dmState.note || '').trim();
       const prevCart = state.tableCart || { items: [], orderType: state.orderMode || 'dine_in' };
       const items = Array.isArray(prevCart.items) ? [...prevCart.items] : [];
       const existing = items.find((x) =>
-        x.itemId === targetItem.id &&
+        x.itemId === item.id &&
         (x.addon || '') === addonNames &&
         (x.note || '') === note
       );
@@ -1553,11 +1607,11 @@
         existing.qty = (Number(existing.qty) || 0) + qty;
       } else {
         items.push({
-          itemId: targetItem.id,
-          dishId: targetItem.id,
-          name: targetItem.name,
-          categoryId: targetItem.categoryId,
-          prepTime: targetItem.prepTime || 15,
+          itemId: item.id,
+          dishId: item.id,
+          name: item.name,
+          categoryId: item.categoryId,
+          prepTime: item.prepTime || 15,
           qty,
           price: unitPrice,
           addons: selectedAddons,
@@ -1566,166 +1620,67 @@
           note
         });
       }
-      const nextCart = { ...prevCart, items };
-      saveTableCart(nextCart);
-      closeDishModal();
+      saveTableCart({ ...prevCart, items });
+      closeDish();
       showToast(tableNo ? `Added to Cart (Table ${tableNo})` : 'Added to Cart', 'success');
     }
 
-    // Document-level event delegation (registered ONCE at module top level, outside openDishModal)
+    window.openDish = openDish;
+
+    // Single delegated listeners registered ONCE at module top level
     document.addEventListener('click', (e) => {
-      if (!dishModalOpen) return;
-      if (e.target && e.target.id === 'dish-modal') {
-        closeDishModal();
+      if (!dmState.open) return;
+      if (e.target && e.target.id === 'dm-backdrop') {
+        console.log('[DM]', 'backdrop');
+        closeDish();
         return;
       }
-      if (e.target.closest('#dm-close')) {
-        alert("X");
-        closeDishModal();
-        return;
-      }
-      if (e.target.closest('#dm-minus')) {
-        alert("MINUS");
-        state.modalQty = Math.max(1, (Number(state.modalQty) || 1) - 1);
-        syncDishModalUI();
-        return;
-      }
-      if (e.target.closest('#dm-plus')) {
-        alert("PLUS");
-        state.modalQty = Math.max(1, (Number(state.modalQty) || 1) + 1);
-        syncDishModalUI();
-        return;
-      }
-      if (e.target.closest('#dm-add-btn')) {
-        alert("ADD");
-        handleDishModalAdd();
+      const actionEl = e.target.closest('[data-dm-action]');
+      if (!actionEl) return;
+      const action = actionEl.dataset.dmAction;
+      if (action === 'backdrop') return;
+      console.log('[DM]', action);
+      if (action === 'close') {
+        closeDish();
+      } else if (action === 'minus') {
+        dmState.qty = Math.max(1, (Number(dmState.qty) || 1) - 1);
+        const qtyEl = document.getElementById('dm-qty');
+        const addEl = document.getElementById('dm-add');
+        if (qtyEl) qtyEl.textContent = String(dmState.qty);
+        if (addEl) addEl.textContent = `${t('add')} • ${formatINR(dmTotal().totalPrice)}`;
+      } else if (action === 'plus') {
+        dmState.qty = (Number(dmState.qty) || 1) + 1;
+        const qtyEl = document.getElementById('dm-qty');
+        const addEl = document.getElementById('dm-add');
+        if (qtyEl) qtyEl.textContent = String(dmState.qty);
+        if (addEl) addEl.textContent = `${t('add')} • ${formatINR(dmTotal().totalPrice)}`;
+      } else if (action === 'add') {
+        dmAddToCart();
       }
     });
+
     document.addEventListener('change', (e) => {
-      if (!dishModalOpen) return;
-      if (e.target.matches('#dm-addons input[type="checkbox"][data-addon-idx]')) {
-        const idx = Number(e.target.dataset.addonIdx);
-        if (e.target.checked) state.modalSelectedAddons.add(idx);
-        else state.modalSelectedAddons.delete(idx);
-        syncDishModalUI();
+      if (!dmState.open) return;
+      if (e.target.matches('#dm-addons input[type="checkbox"][data-dm-addon]')) {
+        const i = Number(e.target.dataset.dmAddon);
+        if (e.target.checked) dmState.addons.add(i);
+        else dmState.addons.delete(i);
+        console.log('[DM]', 'addon', i, e.target.checked);
+        const addEl = document.getElementById('dm-add');
+        if (addEl) addEl.textContent = `${t('add')} • ${formatINR(dmTotal().totalPrice)}`;
       }
     });
+
     document.addEventListener('input', (e) => {
-      if (!dishModalOpen) return;
+      if (!dmState.open) return;
       if (e.target.id === 'dm-note') {
-        state.modalNote = String(e.target.value ?? '');
+        dmState.note = String(e.target.value ?? '');
+        console.log('[DM]', 'note');
       }
     });
-
-    function openDishModal(itemId) {
-      const item = state.menuItems.find((i) => i.id === itemId);
-      if (!item || item.isAvailable === false) return;
-      const root = document.getElementById('dish-modal-root');
-      if (!root) return;
-
-      state.modalItem = item;
-      state.modalQty = 1;
-      state.modalNote = '';
-      state.modalSelectedAddons = new Set();
-
-      const addons = Array.isArray(item.addons) ? item.addons : [];
-      const effPrice = getEffectivePrice(item);
-      const displayName = item.teluguName ? `${item.name} (${item.teluguName})` : item.name;
-      const addonsHtml = addons.length
-        ? `<p class="text-[11px] font-extrabold text-muted-warm uppercase tracking-wide">Customize / Add-ons</p>` +
-          addons.map((a, idx) => `
-            <label class="flex items-center justify-between p-2.5 rounded-xl border border-warm bg-cream cursor-pointer text-sm">
-              <span class="flex items-center gap-2 min-w-0">
-                <input type="checkbox" data-addon-idx="${idx}" class="w-4 h-4 shrink-0 accent-[#0F3D2E]" />
-                <span class="truncate">${esc(a.name)}</span>
-              </span>
-              <span class="font-bold text-xs shrink-0 ml-2">${a.price >= 0 ? `+${formatINR(a.price)}` : formatINR(a.price)}</span>
-            </label>
-          `).join('')
-        : '<p class="text-xs text-muted-warm">No extra add-ons for this dish.</p>';
-
-      root.innerHTML = `
-        <div id="dish-modal"
-          class="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center no-print"
-          style="position:fixed; inset:0; z-index:10050; background:rgba(0,0,0,0.62); pointer-events:auto;">
-          <div id="dish-modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="dm-name"
-            class="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative"
-            style="position:relative; z-index:10051; pointer-events:auto;">
-
-            <button id="dm-close"
-              type="button"
-              aria-label="Close dish popup"
-              style="position:absolute; top:12px; right:12px; width:44px; height:44px; min-width:44px; min-height:44px; z-index:10055; pointer-events:auto; background:#FFFFFF; color:#000000; border:1px solid #D1D5DB; border-radius:9999px; font-weight:900; font-size:18px; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,0.22); cursor:pointer;">✕</button>
-
-            <div class="px-4 pt-4 pb-3 pr-16 border-b border-warm shrink-0">
-              <div class="flex items-start gap-3">
-                ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-warm bg-muted-warm" />` : ''}
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="fssai-badge ${item.isVeg ? 'fssai-veg' : 'fssai-nonveg'}"></span>
-                    <span class="text-xs font-extrabold text-brand-green">${formatINR(effPrice)}</span>
-                  </div>
-                  <h3 id="dm-name" class="font-serif-display text-lg sm:text-xl font-bold leading-snug text-main mt-0.5">${esc(displayName)}</h3>
-                  ${item.description ? `<p id="dm-desc" class="text-xs text-muted-warm mt-0.5 line-clamp-2">${esc(item.description)}</p>` : ''}
-                </div>
-              </div>
-            </div>
-
-            <div id="dm-scroll-body" class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-              <div id="dm-addons" class="space-y-2">${addonsHtml}</div>
-              <input id="dm-note"
-                type="text"
-                autocomplete="off"
-                placeholder="Cooking note (e.g. Less spicy, no onion)"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-warm bg-cream text-base"
-                style="font-size:16px; pointer-events:auto; user-select:text; -webkit-user-select:text;" />
-            </div>
-
-            <div class="relative bg-card border-t border-warm px-4 pt-3 shrink-0"
-              style="z-index:10054; pointer-events:auto; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));">
-              <div class="flex items-center justify-between gap-2.5 w-full">
-                <div class="shrink-0 flex items-center bg-muted-warm border border-warm rounded-2xl px-1 gap-1"
-                  style="height:52px;">
-                  <button id="dm-minus"
-                    type="button"
-                    aria-label="Decrease quantity"
-                    class="btn-compact rounded-xl font-black text-xl flex items-center justify-center"
-                    style="width:44px; height:44px; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;">−</button>
-                  <span id="dm-qty" class="font-extrabold text-base w-7 text-center select-none">1</span>
-                  <button id="dm-plus"
-                    type="button"
-                    aria-label="Increase quantity"
-                    class="btn-compact rounded-xl font-black text-xl flex items-center justify-center"
-                    style="width:44px; height:44px; min-width:44px; min-height:44px; pointer-events:auto; cursor:pointer;">+</button>
-                </div>
-                <button id="dm-add-btn"
-                  type="button"
-                  class="flex-1 min-w-0 px-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center whitespace-nowrap"
-                  style="background-color:#EA580C; color:#FFFFFF; height:52px; min-height:52px; pointer-events:auto; cursor:pointer;">${t('add')} • ${formatINR(effPrice)}</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-
-      document.body.style.overflow = 'hidden';
-      document.getElementById('sticky-cart-bar')?.classList.add('hidden');
-      document.getElementById('cust-bottom-nav')?.classList.add('hidden');
-      dishModalOpen = true;
-      if (!window.history?.state?.dishModalOpen) {
-        try {
-          window.history.pushState({ ...(window.history.state || {}), dishModalOpen: true }, '');
-          dishModalHistoryActive = true;
-        } catch (_) {}
-      }
-      syncDishModalUI();
-    }
 
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && dishModalOpen) closeDishModal();
+      if (e.key === 'Escape' && dmState.open) closeDish();
     });
 
     // Cart Drawer Calculations (Subtotal - Coupon & Happy Hours Discount + GST = Total)
@@ -2547,16 +2502,13 @@
     };
 
     window.addEventListener('popstate', () => {
-      if (suppressNextPopState) {
-        suppressNextPopState = false;
-        return;
-      }
-      if (dishModalOpen) {
-        closeDishModal({ fromPopState: true });
+      if (dmState.open) {
+        closeDish();
         return;
       }
       loadTenantRoute();
     });
   </script>
+  <div id="dish-modal-root"></div>
 </body>
 </html>

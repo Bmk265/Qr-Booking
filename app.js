@@ -1,3 +1,4 @@
+```javascript
 /**
  * Shared UI Helpers, I18N (English/Hindi/Telugu), Dark Mode, Offline Sync Watcher, Audio Chime, & Staff Auth UI
  */
@@ -1723,3 +1724,4 @@ export function mountNextWaveFooter({ containerEl = null, extraClass = '', stati
     } catch (_) {}
   }
 }
+```

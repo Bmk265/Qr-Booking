@@ -220,7 +220,7 @@ export function showToast(msg, type = 'info') {
   if (!container) {
     container = document.createElement('div');
     container.id = 'toast-container';
-    container.className = 'fixed top-4 left-3 right-3 mx-auto w-auto max-w-[420px] z-[9999] flex flex-col items-center gap-2 pointer-events-none';
+    container.className = 'fixed top-4 left-3 right-3 mx-auto w-auto max-w-[420px] z-[10040] flex flex-col items-center gap-2 pointer-events-none';
     document.body.appendChild(container);
   }
   const el = document.createElement('div');
@@ -1723,4 +1723,3 @@ export function mountNextWaveFooter({ containerEl = null, extraClass = '', stati
     } catch (_) {}
   }
 }
-

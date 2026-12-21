@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,10 +38,35 @@
         if (localStorage.getItem('APP_VERSION') !== APP_VERSION) {
           localStorage.clear();
           localStorage.setItem('APP_VERSION', APP_VERSION);
+          wipeSwAndCaches();
         }
-        // Temporarily disabled SW for v3.0 dish popup test build: unregister all SW & clear caches on load
-        wipeSwAndCaches();
       } catch (_) {}
+    })();
+
+    // Temporary mobile error display on #route-loading
+    (function () {
+      function showBootError(msg) {
+        try {
+          var box = document.getElementById('route-loading');
+          if (!box) return;
+          var errEl = document.getElementById('route-loading-error');
+          if (!errEl) {
+            errEl = document.createElement('pre');
+            errEl.id = 'route-loading-error';
+            errEl.style.cssText = 'color:#DC2626;background:#FEE2E2;border:1px solid #FCA5A5;border-radius:12px;padding:10px;margin:12px auto 0;max-width:340px;font-size:11px;white-space:pre-wrap;word-break:break-word;text-align:left;';
+            box.querySelector('div')?.appendChild(errEl);
+          }
+          errEl.textContent += (errEl.textContent ? '\n' : '') + msg;
+        } catch (_) {}
+      }
+      window.onerror = function (message, source, lineno, colno) {
+        showBootError('ERR: ' + message + '\n' + (source || '') + ':' + (lineno || 0) + ':' + (colno || 0));
+      };
+      window.addEventListener('unhandledrejection', function (e) {
+        var reason = e && e.reason ? (e.reason.stack || e.reason.message || String(e.reason)) : 'Unknown promise rejection';
+        showBootError('PROMISE: ' + reason);
+      });
+      window.__showBootError = showBootError;
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -234,7 +260,7 @@
   <div id="route-loading" class="min-h-screen flex items-center justify-center p-6 bg-cream text-center no-print">
     <div class="space-y-3">
       <div class="w-10 h-10 border-4 border-brand-green border-t-transparent rounded-full animate-spin mx-auto"></div>
-      <p class="text-xs font-bold text-muted-warm">Loading restaurant menu...</p>
+      <p class="text-xs font-bold text-muted-warm">Loading restaurant menu... <span class="font-mono text-[10px] opacity-70">v3.0</span></p>
     </div>
   </div>
 
@@ -1220,7 +1246,12 @@
       loadTenantRoute();
     };
 
-    await loadTenantRoute();
+    try {
+      await loadTenantRoute();
+    } catch (err) {
+      console.error('loadTenantRoute failed:', err);
+      if (window.__showBootError) window.__showBootError('INIT: ' + (err && (err.stack || err.message) || String(err)));
+    }
 
     async function saveTableCart(nextCart) {
       if (!restId) return;
@@ -2512,3 +2543,4 @@
   <div id="dish-modal-root"></div>
 </body>
 </html>
+```
